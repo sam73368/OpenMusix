@@ -177,15 +177,20 @@ jobs:
             RANGE="-n 10"
           fi
           APP_VERSION_NAME="$(sed -n 's/^val baseVersionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
-          CHANGES="$(git log --no-merges --pretty='- %s' $RANGE | head -n 25 || true)"
+          if [ -f "release-notes/${APP_VERSION_NAME}.md" ]; then
+            # Hand-written notes for this version (French, shown in the app's update page).
+            CHANGES="$(cat "release-notes/${APP_VERSION_NAME}.md")"
+          else
+            CHANGES="$(git log --no-merges --pretty='- %s' $RANGE | head -n 25 || true)"
+          fi
           [ -n "$CHANGES" ] || CHANGES="- $(git log -1 --pretty=%s)"
 
           {
             echo "## OpenMusix ${APP_VERSION_NAME} — build ${VERSION_CODE_OVERRIDE} (${SHORT_SHA})"
             echo
-            echo "- Phone: \`app-gms-mobile-universal-nightly.apk\`"
-            echo "- TV (Android TV, Fire TV, Mi Box, Google TV): \`app-gms-tv-armeabi-nightly.apk\`"
-            echo "- Lite (old / low-RAM devices, Android 9+): \`app-gms-lite-armeabi-nightly.apk\`"
+            echo "- Téléphone : \`app-gms-mobile-universal-nightly.apk\`"
+            echo "- Télé (Android TV, Fire TV, Mi Box, Google TV) : \`app-gms-tv-armeabi-nightly.apk\`"
+            echo "- Lite (vieux appareils ou peu de mémoire, Android 9+) : \`app-gms-lite-armeabi-nightly.apk\`"
             echo
             echo "$CHANGES"
             echo

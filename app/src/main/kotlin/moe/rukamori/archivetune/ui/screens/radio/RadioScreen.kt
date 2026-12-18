@@ -68,6 +68,10 @@ import moe.rukamori.archivetune.radio.DirectoryStation
 import moe.rukamori.archivetune.radio.RadioRegion
 import moe.rukamori.archivetune.radio.RadioStations
 import moe.rukamori.archivetune.radio.toMediaMetadata
+import moe.rukamori.archivetune.radio.RadioFavorite
+import moe.rukamori.archivetune.radio.RadioFavorites
+import moe.rukamori.archivetune.constants.RadioFavoritesKey
+import moe.rukamori.archivetune.utils.rememberPreference
 
 @Composable
 fun RadioScreen(
@@ -82,6 +86,9 @@ fun RadioScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    var favoritesJson by rememberPreference(RadioFavoritesKey, "")
+    val favorites = remember(favoritesJson) { RadioFavorites.decode(favoritesJson) }
+    val favoriteIds = remember(favorites) { favorites.mapTo(HashSet()) { it.mediaId } }
 
     val scrollToTop =
         navController.currentBackStackEntry
@@ -121,6 +128,10 @@ fun RadioScreen(
             artwork = artwork,
             isCurrent = nowPlaying?.id == key,
             isPlaying = isPlaying,
+            isFavorite = key in favoriteIds,
+            onToggleFavorite = {
+                favoritesJson = RadioFavorites.toggle(favoritesJson, RadioFavorite(key, title, subtitle, artwork))
+            },
             onClick = { play(metadata()) },
         )
     }
@@ -162,6 +173,19 @@ fun RadioScreen(
                 StationItem(station.mediaId, station.name, station.describe(), station.favicon) { station.toMediaMetadata() }
             }
             return@LazyColumn
+        }
+
+        if (favorites.isNotEmpty()) {
+            header("favorites_header", R.string.radio_favorites)
+            items(favorites, key = { "fav_${it.mediaId}" }, contentType = { "station" }) { favorite ->
+                // A curated station picks up its directory logo once it is known.
+                val logo =
+                    favorite.artwork
+                        ?: RadioStations.forMediaId(favorite.mediaId)?.let { it.logoUrl ?: logos[it.id] }
+                StationItem(favorite.mediaId, favorite.name, favorite.subtitle, logo) {
+                    favorite.copy(artwork = logo).toMediaMetadata()
+                }
+            }
         }
 
         RadioRegion.entries.forEach { region ->
@@ -273,6 +297,8 @@ private fun StationRow(
     artwork: String?,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
 ) {
     ListItem(
@@ -294,7 +320,15 @@ private fun StationRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
                     LiveBadge()
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(4.dp))
+                }
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        painter = painterResource(if (isFavorite) R.drawable.favorite else R.drawable.favorite_border),
+                        contentDescription =
+                            stringResource(if (isFavorite) R.string.radio_unpin else R.string.radio_pin),
+                        tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Icon(
                     painter = painterResource(if (isCurrent && isPlaying) R.drawable.pause else R.drawable.play),

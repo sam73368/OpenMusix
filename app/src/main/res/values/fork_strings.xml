@@ -414,4 +414,7 @@
     <string name="radio_loading_failed">Couldn\'t load the station directory</string>
     <string name="radio_retry">Retry</string>
     <string name="radio_directory_credit">Extra stations and fallback streams come from the Radio Browser community directory (radio-browser.info).</string>
+    <string name="radio_favorites">Favorites</string>
+    <string name="radio_pin">Pin to favorites</string>
+    <string name="radio_unpin">Remove from favorites</string>
 </resources>
