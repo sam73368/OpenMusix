@@ -188,12 +188,12 @@ internal fun LooperExpressiveSlider(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = makeTimeString(displayPosition),
+                text = moe.rukamori.archivetune.ui.player.playerPositionText(displayPosition, safeDuration),
                 style = LooperTypography.labelMedium,
                 color = Color.White,
             )
             Text(
-                text = String.format(Locale.ROOT, "-%s", makeTimeString(safeDuration - displayPosition)),
+                text = moe.rukamori.archivetune.ui.player.playerEndTimeText(String.format(Locale.ROOT, "-%s", makeTimeString(safeDuration - displayPosition))),
                 style = LooperTypography.labelMedium,
                 color = Color.White,
             )

@@ -5918,6 +5918,7 @@ class MusicService :
         mediaId: String,
         playbackData: YTPlayerUtils.PlaybackData? = null,
     ) {
+        if (mediaId.isRadioMediaId()) return
         val song = database.song(mediaId).first()
         val mediaMetadata =
             withContext(Dispatchers.Main) {
@@ -7572,6 +7573,7 @@ class MusicService :
         }
 
     private suspend fun registerRemotePlaybackHistory(mediaId: String): Boolean {
+        if (mediaId.isRadioMediaId()) return false
         if (!dataStore.get(SyncPlaybackToYouTubeHistoryKey, true)) {
             Timber.tag("MusicService").d("Skipping remote YouTube history for %s (sync disabled)", mediaId)
             return false
@@ -8331,7 +8333,11 @@ class MusicService :
             }
         }
 
-        if (events.containsAny(EVENT_TIMELINE_CHANGED, EVENT_POSITION_DISCONTINUITY)) {
+        // A live stream refreshes its timeline every few seconds (sliding HLS window):
+        // only a real seek counts there, or Discord/ListenBrainz get updated non-stop.
+        val liveWindowRefreshOnly =
+            player.isCurrentMediaItemLive && !events.contains(EVENT_POSITION_DISCONTINUITY)
+        if (!liveWindowRefreshOnly && events.containsAny(EVENT_TIMELINE_CHANGED, EVENT_POSITION_DISCONTINUITY)) {
             currentMediaMetadata.value = player.currentMetadata
             requestDiscordSync(
                 reason = "timeline_or_position_discontinuity",

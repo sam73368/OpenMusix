@@ -7441,3 +7441,5 @@ Work Log:
 
 Stage Summary:
 - http-only stations (most community and Icecast stations) play.
+- Same 1.6 release also: live time labels (`ui/player/LiveTimeLabels.kt`) — for a radio item the left label shows "EN DIRECT" or the distance behind live ("−2:15") instead of the position inside the sliding HLS window (which sat at ~59:30 and jumped back on every window refresh), the right label is hidden; the slider still covers the window so rewinding works. Applied to the shared slider rows in PlayerComponents, AppleMusicPlayer, LyricsScreen, LooperSlider and the big-time view in Player.kt.
+- `MusicService`: live timeline refreshes (no position discontinuity) no longer trigger the Discord/ListenBrainz follow-up every few seconds; `recoverSong` and `registerRemotePlaybackHistory` return early for radio ids (the log showed a YouTube metadata request for `omradio:ici-premiere-mtl`).

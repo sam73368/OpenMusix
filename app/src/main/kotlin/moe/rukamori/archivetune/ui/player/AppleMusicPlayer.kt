@@ -2461,7 +2461,7 @@ private fun AppleMusicPositionSection(
 
         Box(Modifier.fillMaxWidth()) {
             Text(
-                text = makeTimeString(sliderPosition ?: currentPosition),
+                text = playerPositionText(sliderPosition ?: currentPosition, duration),
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.55f),
                 modifier = Modifier.align(Alignment.CenterStart),
@@ -2474,7 +2474,7 @@ private fun AppleMusicPositionSection(
                 )
             }
             Text(
-                text = "-" + makeTimeString((duration - (sliderPosition ?: currentPosition)).coerceAtLeast(0L)),
+                text = playerEndTimeText("-" + makeTimeString((duration - (sliderPosition ?: currentPosition)).coerceAtLeast(0L))),
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.55f),
                 modifier = Modifier.align(Alignment.CenterEnd),
