@@ -7,7 +7,6 @@
 
 package moe.rukamori.archivetune.playback
 
-import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import timber.log.Timber
@@ -34,6 +33,9 @@ object BlockingCallMonitor {
     private val calls = ConcurrentHashMap<Long, Call>()
     private val ids = AtomicLong()
 
+    // Monotonic clock that also works in plain JVM unit tests, where android.os.SystemClock is not available.
+    private fun nowMs(): Long = System.nanoTime() / 1_000_000L
+
     @Volatile
     private var cacheBypassUntil = 0L
 
@@ -46,7 +48,7 @@ object BlockingCallMonitor {
         block: () -> T,
     ): T {
         val id = ids.incrementAndGet()
-        calls[id] = Call(label, operation, Thread.currentThread(), SystemClock.elapsedRealtime())
+        calls[id] = Call(label, operation, Thread.currentThread(), nowMs())
         try {
             return block()
         } finally {
@@ -64,7 +66,7 @@ object BlockingCallMonitor {
             .minByOrNull { it.startedAt }
 
     fun cacheBypassActive(): Boolean {
-        val now = SystemClock.elapsedRealtime()
+        val now = nowMs()
         val stuck = oldest(CACHE, now, CACHE_STALL_MS)
         if (stuck != null) {
             if (now >= cacheBypassUntil) {
@@ -83,10 +85,10 @@ object BlockingCallMonitor {
     }
 
     fun cacheBusy(minAgeMs: Long = CACHE_BUSY_MS): Boolean =
-        cacheBypassActive() || oldest(CACHE, SystemClock.elapsedRealtime(), minAgeMs) != null
+        cacheBypassActive() || oldest(CACHE, nowMs(), minAgeMs) != null
 
     fun dumpPlaybackThreads(reason: String) {
-        val now = SystemClock.elapsedRealtime()
+        val now = nowMs()
         if (now - lastDumpAt < DUMP_INTERVAL_MS) return
         lastDumpAt = now
         val report = StringBuilder("Stall diagnostics (").append(reason).append(')')
