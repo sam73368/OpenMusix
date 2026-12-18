@@ -485,10 +485,17 @@ object Updater {
         release.body?.let { canaryBuildMarkerRegex.find(it)?.groupValues?.get(1)?.toIntOrNull() }
             ?: parseSemVerOrNull(release.name)?.patch
 
+    // Release titles are "OpenMusix <version> (build N)": show the release's own version, not the installed one.
+    private val releaseVersionNameRegex = Regex("""OpenMusix\s+(\d+(?:\.\d+)*)""")
+
+    internal fun releaseVersionName(release: ReleaseInfo): String? =
+        releaseVersionNameRegex.find(release.name)?.groupValues?.get(1)
+            ?: release.body?.let { releaseVersionNameRegex.find(it)?.groupValues?.get(1) }
+
     internal fun getCanaryReleaseVersionName(release: ReleaseInfo): String {
         val buildNumber = canaryBuildNumber(release)
         return if (buildNumber != null) {
-            "${BuildConfig.VERSION_NAME} (build $buildNumber)"
+            "${releaseVersionName(release) ?: BuildConfig.VERSION_NAME} (build $buildNumber)"
         } else {
             release.tagName.ifBlank { release.name }
         }
