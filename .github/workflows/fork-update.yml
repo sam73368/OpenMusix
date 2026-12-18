@@ -60,7 +60,7 @@ jobs:
 
       # Same number for both APKs: run number of this workflow run.
       - name: Compute version code
-        run: echo "VERSION_CODE_OVERRIDE=$((300000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+        run: echo "VERSION_CODE_OVERRIDE=$((400000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Set up build environment
         uses: ./.github/actions/setup-build
@@ -139,7 +139,7 @@ jobs:
           fetch-depth: 0
 
       - name: Compute version code
-        run: echo "VERSION_CODE_OVERRIDE=$((300000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+        run: echo "VERSION_CODE_OVERRIDE=$((400000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - uses: actions/download-artifact@v4
         with:
