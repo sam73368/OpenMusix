@@ -564,3 +564,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
+
+  # OpenMusix: the encrypted results (build logs, reports, screenshots) are also committed to the
+  # agent-results branch, under runs/<run id>/, for tools that cannot download Actions artifacts.
+  # Still encrypted with results_public.pem: nothing readable is published.
+  publish:
+    needs: [build-android, build-ios, android, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: arts }
+      - name: Commit to agent-results
+        env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.run_id }}" }
+        run: |
+          ls -R arts | head -50
+          git init -q pub && cd pub
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin agent-results; then git checkout -q -b agent-results FETCH_HEAD; else git checkout -q --orphan agent-results; fi
+          mkdir -p "runs/$RUN" && for d in ../arts/results-* ../arts/build-log-*; do [ -d "$d" ] && cp -R "$d" "runs/$RUN/"; done
+          git add runs && git -c user.name="agent-testers" -c user.email="actions@users.noreply.github.com" commit -qm "Encrypted results of run $RUN" && git push -q origin agent-results
