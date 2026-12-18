@@ -176,11 +176,12 @@ jobs:
           else
             RANGE="-n 10"
           fi
+          APP_VERSION_NAME="$(sed -n 's/^val baseVersionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
           CHANGES="$(git log --no-merges --pretty='- %s' $RANGE | head -n 25 || true)"
           [ -n "$CHANGES" ] || CHANGES="- $(git log -1 --pretty=%s)"
 
           {
-            echo "## Build ${VERSION_CODE_OVERRIDE} (${SHORT_SHA})"
+            echo "## OpenMusix ${APP_VERSION_NAME} — build ${VERSION_CODE_OVERRIDE} (${SHORT_SHA})"
             echo
             echo "- Phone: \`app-gms-mobile-universal-nightly.apk\`"
             echo "- TV (Android TV, Fire TV, Mi Box, Google TV): \`app-gms-tv-armeabi-nightly.apk\`"
@@ -194,8 +195,8 @@ jobs:
 
           gh release create "$TAG" dist/app-gms-mobile-universal-nightly.apk dist/app-gms-tv-armeabi-nightly.apk dist/app-gms-lite-armeabi-nightly.apk \
             --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "Build ${VERSION_CODE_OVERRIDE} (${SHORT_SHA})" \
+            --latest \
+            --title "OpenMusix ${APP_VERSION_NAME} (build ${VERSION_CODE_OVERRIDE})" \
             --notes-file release-notes.md
 
       - name: Prune old builds
@@ -209,3 +210,6 @@ jobs:
             | while read -r tag; do
                 [ -n "$tag" ] && gh release delete "$tag" --yes --cleanup-tag || true
               done
+          for tag in N202612181342 N202612181358; do
+            gh release delete "$tag" --yes --cleanup-tag || true
+          done

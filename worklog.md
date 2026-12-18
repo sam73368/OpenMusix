@@ -7409,3 +7409,4 @@ Work Log:
 
 Stage Summary:
 - Existing ArchiveTune installs update to OpenMusix through the in-app updater, keeping their data.
+- OpenMusix 1.0: `baseVersionName` is "1.0"; `fork-update.yml` publishes full releases marked latest, titled "OpenMusix <version> (build N)", N-tags unchanged so the updater still matches them. The prune step also removes the two orphan `app.openmusix` releases.
