@@ -10,7 +10,7 @@ import SwiftUI
 import UIKit
 
 @main
-struct ArchiveTuneApp: App {
+struct OpenMusixApp: App {
     /// One audio engine for the whole app lifetime (keeps playing in the background).
     private let engine = AudioEngineImpl()
     private let platform = PlatformServicesImpl()

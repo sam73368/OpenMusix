@@ -49,7 +49,9 @@ import moe.rukamori.archivetune.shared.ui.SigningInfoCard
 import moe.rukamori.archivetune.shared.ui.SigningStatus
 import moe.rukamori.archivetune.shared.ui.rememberSigningStatus
 import moe.rukamori.archivetune.shared.ui.AppIcons
-import moe.rukamori.archivetune.shared.ui.ArchiveTunePink
+import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
+import moe.rukamori.archivetune.shared.ui.OpenMusixNavy
+import moe.rukamori.archivetune.shared.ui.OpenMusixPink
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
@@ -63,16 +65,18 @@ import moe.rukamori.archivetune.shared.ui.screens.HomeScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlaylistScreen
 import moe.rukamori.archivetune.shared.ui.screens.SearchScreen
 
-private val ArchiveTuneColors =
+private val OpenMusixColors =
     darkColorScheme(
-        primary = ArchiveTunePink,
-        onPrimary = Color(0xFF5E1133),
-        primaryContainer = Color(0xFF7B2949),
-        secondary = Color(0xFFE2BDC7),
-        background = Color(0xFF141218),
-        surface = Color(0xFF141218),
-        surfaceVariant = Color(0xFF2B2930),
-        surfaceContainerHigh = Color(0xFF2B2930),
+        primary = OpenMusixCyan,
+        onPrimary = Color(0xFF00222B),
+        primaryContainer = Color(0xFF123A52),
+        onPrimaryContainer = Color(0xFFCDF6FF),
+        secondary = OpenMusixPink,
+        onSecondary = Color(0xFF3E0024),
+        background = OpenMusixNavy,
+        surface = OpenMusixNavy,
+        surfaceVariant = Color(0xFF1A2440),
+        surfaceContainerHigh = Color(0xFF1A2440),
     )
 
 @Composable
@@ -86,7 +90,7 @@ fun App(
             .components { add(KtorNetworkFetcherFactory()) }
             .build()
     }
-    MaterialTheme(colorScheme = ArchiveTuneColors) {
+    MaterialTheme(colorScheme = OpenMusixColors) {
         val navigator = remember { Navigator() }
         var playerExpanded by remember { mutableStateOf(false) }
         val signingStatus = rememberSigningStatus(platform)

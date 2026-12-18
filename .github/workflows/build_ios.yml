@@ -108,10 +108,19 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
+      # Same version as the Android app (baseVersionName) and the same build number scheme
+      # (400000 + run number), so SideStore and the release page line up with the APKs.
       - name: Stamp version
-        if: ${{ inputs.version }}
         working-directory: ios/iosApp
-        run: sed -i '' "s/MARKETING_VERSION = .*;/MARKETING_VERSION = ${{ inputs.version }};/" iosApp.xcodeproj/project.pbxproj
+        run: |
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="$(sed -n 's/^val baseVersionName = "\(.*\)"/\1/p' "$GITHUB_WORKSPACE/app/build.gradle.kts")"
+          fi
+          BUILD="$((400000 + GITHUB_RUN_NUMBER))"
+          echo "Version $VERSION, build $BUILD"
+          sed -i '' "s/MARKETING_VERSION = .*;/MARKETING_VERSION = ${VERSION};/" iosApp.xcodeproj/project.pbxproj
+          sed -i '' "s/CURRENT_PROJECT_VERSION = .*;/CURRENT_PROJECT_VERSION = ${BUILD};/" iosApp.xcodeproj/project.pbxproj
 
       - name: Build app (unsigned)
         working-directory: ios/iosApp
@@ -132,14 +141,14 @@ jobs:
           echo "App bundle: $APP"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
-          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/ArchiveTune-ios.ipa" Payload)
-          ls -lh "$GITHUB_WORKSPACE/ArchiveTune-ios.ipa"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/OpenMusix-ios.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/OpenMusix-ios.ipa"
 
       - name: Upload IPA
         uses: actions/upload-artifact@v7
         with:
-          name: ArchiveTune-ios-ipa
-          path: ArchiveTune-ios.ipa
+          name: OpenMusix-ios-ipa
+          path: OpenMusix-ios.ipa
           retention-days: 30
 
       # The Actions log API is not reachable from every tool used on this project, so failures

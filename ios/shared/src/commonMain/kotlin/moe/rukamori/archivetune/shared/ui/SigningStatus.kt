@@ -91,10 +91,10 @@ fun SigningExpiryBanner(
     var dismissed by remember { mutableStateOf(false) }
     val message =
         when (status) {
-            SigningStatus.Expired -> "La signature d'ArchiveTune a expiré. Rafraîchis-la dans SideStore."
+            SigningStatus.Expired -> "La signature d'OpenMusix a expiré. Rafraîchis-la dans SideStore."
             is SigningStatus.Valid ->
                 if (status.msLeft <= WARNING_THRESHOLD_MS) {
-                    "ArchiveTune expire dans ${describeTimeLeft(status.msLeft)}. Rafraîchis-la dans SideStore."
+                    "OpenMusix expire dans ${describeTimeLeft(status.msLeft)}. Rafraîchis-la dans SideStore."
                 } else {
                     null
                 }

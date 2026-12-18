@@ -279,7 +279,10 @@ fun ScreenHeader(
     }
 }
 
-val ArchiveTunePink = Color(0xFFFFB0CB)
+/** OpenMusix brand colours: the neon cyan → pink of the logo on dark navy. */
+val OpenMusixCyan = Color(0xFF4FE3FF)
+val OpenMusixPink = Color(0xFFFF5FB4)
+val OpenMusixNavy = Color(0xFF0B1428)
 
 /** Id of the song currently loaded in the player, observed as Compose state. */
 @Composable

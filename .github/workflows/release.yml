@@ -545,10 +545,10 @@ jobs:
           TAG="v${VERSION}"
 
           # iOS build from the build-ios job (unsigned IPA, signed on-device by SideStore/AltStore).
-          IOS_IPA_SRC=$(find downloaded_artifacts/ArchiveTune-ios-ipa -name "*.ipa" | head -n 1)
+          IOS_IPA_SRC=$(find downloaded_artifacts/OpenMusix-ios-ipa -name "*.ipa" | head -n 1)
           IOS_IPA=""
           if [ -n "$IOS_IPA_SRC" ]; then
-            IOS_IPA="ArchiveTune-${VERSION}-ios.ipa"
+            IOS_IPA="OpenMusix-${VERSION}-ios.ipa"
             cp "$IOS_IPA_SRC" "$IOS_IPA"
           fi
 
@@ -579,7 +579,7 @@ jobs:
           ## Downloads
 
           - **Android (GMS):** `app-gms-mobile-universal-release.apk`
-          - **iOS (preview):** `ArchiveTune-${VERSION}-ios.ipa` — unsigned; install it with SideStore or AltStore, which sign it with your own Apple ID.
+          - **iOS (preview):** `OpenMusix-${VERSION}-ios.ipa` — unsigned; install it with SideStore or AltStore, which sign it with your own Apple ID.
           EOF
 
           gh release create "$TAG" \
