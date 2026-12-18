@@ -1,0 +1,201 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared.library
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import moe.rukamori.archivetune.innertube.models.Album
+import moe.rukamori.archivetune.innertube.models.AlbumItem
+import moe.rukamori.archivetune.innertube.models.Artist
+import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.SongItem
+
+interface KeyValueStorage {
+    fun get(key: String): String?
+
+    fun set(
+        key: String,
+        value: String,
+    )
+}
+
+class InMemoryStorage : KeyValueStorage {
+    private val map = HashMap<String, String>()
+
+    override fun get(key: String): String? = map[key]
+
+    override fun set(
+        key: String,
+        value: String,
+    ) {
+        map[key] = value
+    }
+}
+
+@Serializable
+data class SavedArtist(
+    val name: String,
+    val id: String? = null,
+)
+
+@Serializable
+data class SavedSong(
+    val id: String,
+    val title: String,
+    val artists: List<SavedArtist> = emptyList(),
+    val albumName: String? = null,
+    val albumId: String? = null,
+    val duration: Int? = null,
+    val thumbnail: String = "",
+    val explicit: Boolean = false,
+) {
+    fun toSongItem(): SongItem =
+        SongItem(
+            id = id,
+            title = title,
+            artists = artists.map { Artist(it.name, it.id) },
+            album = if (albumName != null && albumId != null) Album(albumName, albumId) else null,
+            duration = duration,
+            thumbnail = thumbnail,
+            explicit = explicit,
+        )
+}
+
+@Serializable
+data class SavedAlbum(
+    val browseId: String,
+    val playlistId: String = "",
+    val title: String,
+    val artists: List<SavedArtist> = emptyList(),
+    val year: Int? = null,
+    val thumbnail: String = "",
+)
+
+@Serializable
+data class SavedPlaylist(
+    val id: String,
+    val title: String,
+    val author: String? = null,
+    val songCountText: String? = null,
+    val thumbnail: String? = null,
+)
+
+@Serializable
+data class LibraryData(
+    val likedSongs: List<SavedSong> = emptyList(),
+    val albums: List<SavedAlbum> = emptyList(),
+    val playlists: List<SavedPlaylist> = emptyList(),
+    val history: List<SavedSong> = emptyList(),
+)
+
+fun SongItem.toSaved(): SavedSong =
+    SavedSong(
+        id = id,
+        title = title,
+        artists = artists.map { SavedArtist(it.name, it.id) },
+        albumName = album?.name,
+        albumId = album?.id,
+        duration = duration,
+        thumbnail = thumbnail,
+        explicit = explicit,
+    )
+
+fun AlbumItem.toSaved(): SavedAlbum =
+    SavedAlbum(
+        browseId = browseId,
+        playlistId = playlistId,
+        title = title,
+        artists = artists.orEmpty().map { SavedArtist(it.name, it.id) },
+        year = year,
+        thumbnail = thumbnail,
+    )
+
+fun PlaylistItem.toSaved(): SavedPlaylist =
+    SavedPlaylist(
+        id = id,
+        title = title,
+        author = author?.name,
+        songCountText = songCountText,
+        thumbnail = thumbnail,
+    )
+
+class LibraryStore(
+    private val storage: KeyValueStorage,
+) {
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = false
+        }
+
+    private val _data = MutableStateFlow(load())
+    val data: StateFlow<LibraryData> = _data.asStateFlow()
+
+    private fun load(): LibraryData =
+        storage.get(KEY)?.let { runCatching { json.decodeFromString(LibraryData.serializer(), it) }.getOrNull() }
+            ?: LibraryData()
+
+    private inline fun update(change: (LibraryData) -> LibraryData) {
+        val updated = change(_data.value)
+        if (updated == _data.value) return
+        _data.value = updated
+        storage.set(KEY, json.encodeToString(LibraryData.serializer(), updated))
+    }
+
+    fun isLiked(songId: String): Boolean = _data.value.likedSongs.any { it.id == songId }
+
+    fun toggleLike(song: SongItem) =
+        update { data ->
+            if (data.likedSongs.any { it.id == song.id }) {
+                data.copy(likedSongs = data.likedSongs.filterNot { it.id == song.id })
+            } else {
+                data.copy(likedSongs = listOf(song.toSaved()) + data.likedSongs)
+            }
+        }
+
+    fun isAlbumSaved(browseId: String): Boolean = _data.value.albums.any { it.browseId == browseId }
+
+    fun toggleAlbum(album: AlbumItem) =
+        update { data ->
+            if (data.albums.any { it.browseId == album.browseId }) {
+                data.copy(albums = data.albums.filterNot { it.browseId == album.browseId })
+            } else {
+                data.copy(albums = listOf(album.toSaved()) + data.albums)
+            }
+        }
+
+    fun isPlaylistSaved(id: String): Boolean = _data.value.playlists.any { it.id == id }
+
+    fun togglePlaylist(playlist: PlaylistItem) =
+        update { data ->
+            if (data.playlists.any { it.id == playlist.id }) {
+                data.copy(playlists = data.playlists.filterNot { it.id == playlist.id })
+            } else {
+                data.copy(playlists = listOf(playlist.toSaved()) + data.playlists)
+            }
+        }
+
+    fun recordPlay(song: SongItem) =
+        update { data ->
+            val saved = song.toSaved()
+            data.copy(history = (listOf(saved) + data.history.filterNot { it.id == song.id }).take(HISTORY_LIMIT))
+        }
+
+    fun clearHistory() = update { it.copy(history = emptyList()) }
+
+    companion object {
+        const val KEY = "openmusix.library.v1"
+        const val HISTORY_LIMIT = 300
+    }
+}
+
+val LocalLibrary = staticCompositionLocalOf { LibraryStore(InMemoryStorage()) }

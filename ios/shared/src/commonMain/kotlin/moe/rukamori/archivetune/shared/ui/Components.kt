@@ -279,7 +279,6 @@ fun ScreenHeader(
     }
 }
 
-/** OpenMusix brand colours: the neon cyan → pink of the logo on dark navy. */
 val OpenMusixCyan = Color(0xFF4FE3FF)
 val OpenMusixPink = Color(0xFFFF5FB4)
 val OpenMusixNavy = Color(0xFF0B1428)

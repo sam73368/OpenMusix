@@ -7426,3 +7426,20 @@ Work Log:
 
 Stage Summary:
 - The Radio tab plays ICI Première / ICI Musique (HLS) and the commercial / community stations (StreamTheWorld candidates, directory fallback), plus any Canadian station found by search.
+
+---
+Task ID: IOS-OPENMUSIX
+Agent: Claude (Samy's fork)
+
+Task: Make OpenMusix available on iOS (same app as Android, installed with SideStore).
+
+Work Log:
+- Merged the `ios-port` branch (Kotlin Multiplatform `ios/shared` + SwiftUI `ios/iosApp`, steps 0-1) into the current main. `core` now points to sam73368/core `openmusix-ios`: the 18.0 core Android uses, without `java.util.Locale` in the shared parsers and with an explicit `JvmInline` import (Kotlin/Native).
+- iOS rebrand: OpenMusix name, app icon from the neon logo (asset catalog), cyan/pink/navy colour scheme, OpenMusix in the signing-expiry banner. IPA version = `baseVersionName`, build = 400000 + run number.
+- `fork-update.yml` calls `build_ios.yml` and attaches `OpenMusix-<version>-ios.ipa` and `openmusix-sidestore.json` (written by `.github/scripts/sidestore_source.py`) to each release; the iOS build is best effort and never blocks the Android release.
+- iOS library (step 2, first part): `shared/library/LibraryStore` (favourite songs, saved albums and playlists, listening history capped at 300; one JSON document in NSUserDefaults through `UserDefaultsStorage`), heart button in the full player, save button on album and playlist pages, Library tab with Favoris / Albums / Playlists / Historique. `LibraryStoreTest` (JVM).
+- Nothing compiled locally.
+
+Stage Summary:
+- Every release now carries an iPhone IPA; adding the SideStore source once gives automatic iOS updates.
+- Still missing on iOS: YouTube account sign-in, lyrics, downloads, settings.

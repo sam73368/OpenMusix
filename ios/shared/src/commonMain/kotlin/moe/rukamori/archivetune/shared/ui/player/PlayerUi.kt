@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.SongRow
@@ -127,6 +128,9 @@ fun FullPlayer(
     var showQueue by remember { mutableStateOf(false) }
     var seekPosition by remember { mutableStateOf<Float?>(null) }
     val song = queue.getOrNull(index)
+    val library = LocalLibrary.current
+    val libraryData by library.data.collectAsState()
+    val liked = song != null && libraryData.likedSongs.any { it.id == song.id }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -169,13 +173,25 @@ fun FullPlayer(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    song?.artists?.joinToString { it.name }.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        song?.artists?.joinToString { it.name }.orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (song != null) {
+                        IconButton(onClick = { library.toggleLike(song) }) {
+                            Icon(
+                                if (liked) AppIcons.Favorite else AppIcons.FavoriteBorder,
+                                contentDescription = if (liked) "Retirer des favoris" else "Ajouter aux favoris",
+                                tint = if (liked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
                 if (error != null) {
                     Text(
                         "Lecture impossible : $error",

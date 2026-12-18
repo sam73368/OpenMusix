@@ -10,14 +10,12 @@ package moe.rukamori.archivetune.shared
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
@@ -30,23 +28,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.network.ktor3.KtorNetworkFetcherFactory
+import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.platform.NoPlatformServices
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.SigningExpiryBanner
-import moe.rukamori.archivetune.shared.ui.SigningInfoCard
-import moe.rukamori.archivetune.shared.ui.SigningStatus
 import moe.rukamori.archivetune.shared.ui.rememberSigningStatus
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
@@ -62,6 +61,7 @@ import moe.rukamori.archivetune.shared.ui.screens.AlbumScreen
 import moe.rukamori.archivetune.shared.ui.screens.ArtistItemsScreen
 import moe.rukamori.archivetune.shared.ui.screens.ArtistScreen
 import moe.rukamori.archivetune.shared.ui.screens.HomeScreen
+import moe.rukamori.archivetune.shared.ui.screens.LibraryScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlaylistScreen
 import moe.rukamori.archivetune.shared.ui.screens.SearchScreen
 
@@ -83,6 +83,7 @@ private val OpenMusixColors =
 fun App(
     player: PlayerController,
     platform: PlatformServices = NoPlatformServices,
+    library: LibraryStore = remember { LibraryStore(InMemoryStorage()) },
 ) {
     setSingletonImageLoaderFactory { context ->
         ImageLoader
@@ -90,49 +91,51 @@ fun App(
             .components { add(KtorNetworkFetcherFactory()) }
             .build()
     }
-    MaterialTheme(colorScheme = OpenMusixColors) {
-        val navigator = remember { Navigator() }
-        var playerExpanded by remember { mutableStateOf(false) }
-        val signingStatus = rememberSigningStatus(platform)
+    CompositionLocalProvider(LocalLibrary provides library) {
+        MaterialTheme(colorScheme = OpenMusixColors) {
+            val navigator = remember { Navigator() }
+            var playerExpanded by remember { mutableStateOf(false) }
+            val signingStatus = rememberSigningStatus(platform)
 
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Box(Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                    SigningExpiryBanner(signingStatus, platform)
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                    ) {
-                        val padding = PaddingValues(bottom = 8.dp)
-                        when (val screen = navigator.current) {
-                            is Screen.Album -> AlbumScreen(screen, navigator, player, padding)
-                            is Screen.Artist -> ArtistScreen(screen, navigator, player, padding)
-                            is Screen.Playlist -> PlaylistScreen(screen, navigator, player, padding)
-                            is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
-                            null ->
-                                when (navigator.tab.value) {
-                                    Tab.HOME -> HomeScreen(navigator, player, padding)
-                                    Tab.SEARCH -> SearchScreen(navigator, player, padding)
-                                    Tab.LIBRARY -> LibraryPlaceholder(signingStatus, platform)
-                                }
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                        SigningExpiryBanner(signingStatus, platform)
+                        Box(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                        ) {
+                            val padding = PaddingValues(bottom = 8.dp)
+                            when (val screen = navigator.current) {
+                                is Screen.Album -> AlbumScreen(screen, navigator, player, padding)
+                                is Screen.Artist -> ArtistScreen(screen, navigator, player, padding)
+                                is Screen.Playlist -> PlaylistScreen(screen, navigator, player, padding)
+                                is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
+                                null ->
+                                    when (navigator.tab.value) {
+                                        Tab.HOME -> HomeScreen(navigator, player, padding)
+                                        Tab.SEARCH -> SearchScreen(navigator, player, padding)
+                                        Tab.LIBRARY -> LibraryScreen(navigator, player, padding, signingStatus, platform)
+                                    }
+                            }
+                        }
+                        MiniPlayer(player = player, onExpand = { playerExpanded = true })
+                        NavigationBar {
+                            TabItem(navigator, Tab.HOME, "Accueil") { Icon(AppIcons.Home, contentDescription = null) }
+                            TabItem(navigator, Tab.SEARCH, "Recherche") { Icon(AppIcons.Search, contentDescription = null) }
+                            TabItem(navigator, Tab.LIBRARY, "Bibliothèque") { Icon(AppIcons.Library, contentDescription = null) }
                         }
                     }
-                    MiniPlayer(player = player, onExpand = { playerExpanded = true })
-                    NavigationBar {
-                        TabItem(navigator, Tab.HOME, "Accueil") { Icon(AppIcons.Home, contentDescription = null) }
-                        TabItem(navigator, Tab.SEARCH, "Recherche") { Icon(AppIcons.Search, contentDescription = null) }
-                        TabItem(navigator, Tab.LIBRARY, "Bibliothèque") { Icon(AppIcons.Library, contentDescription = null) }
-                    }
-                }
 
-                AnimatedVisibility(
-                    visible = playerExpanded,
-                    enter = slideInVertically(initialOffsetY = { it }),
-                    exit = slideOutVertically(targetOffsetY = { it }),
-                ) {
-                    FullPlayer(player = player, onCollapse = { playerExpanded = false })
+                    AnimatedVisibility(
+                        visible = playerExpanded,
+                        enter = slideInVertically(initialOffsetY = { it }),
+                        exit = slideOutVertically(targetOffsetY = { it }),
+                    ) {
+                        FullPlayer(player = player, onCollapse = { playerExpanded = false })
+                    }
                 }
             }
         }
@@ -152,26 +155,4 @@ private fun androidx.compose.foundation.layout.RowScope.TabItem(
         icon = icon,
         label = { Text(label) },
     )
-}
-
-@Composable
-private fun LibraryPlaceholder(
-    signingStatus: SigningStatus,
-    platform: PlatformServices,
-) {
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader(title = "Bibliothèque", onBack = null)
-        SigningInfoCard(signingStatus, platform)
-        Column(
-            modifier = Modifier.fillMaxSize().padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                "Bientôt : tes favoris, playlists, historique, la connexion à ton compte YouTube Music et l'import des sauvegardes Android.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
 }

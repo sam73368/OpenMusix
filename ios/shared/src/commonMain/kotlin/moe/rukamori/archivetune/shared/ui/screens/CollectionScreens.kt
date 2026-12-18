@@ -24,12 +24,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,7 @@ import moe.rukamori.archivetune.innertube.pages.AlbumPage
 import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
 import moe.rukamori.archivetune.innertube.pages.ArtistPage
 import moe.rukamori.archivetune.innertube.pages.PlaylistPage
+import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.ErrorBox
@@ -87,6 +90,8 @@ private fun CollectionHeader(
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     onRadio: (() -> Unit)? = null,
+    saved: Boolean? = null,
+    onToggleSaved: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
@@ -124,6 +129,15 @@ private fun CollectionHeader(
                     Text("Radio")
                 }
             }
+            if (saved != null) {
+                IconButton(onClick = onToggleSaved) {
+                    Icon(
+                        if (saved) AppIcons.LibraryAddCheck else AppIcons.LibraryAdd,
+                        contentDescription = if (saved) "Retirer de la bibliothèque" else "Ajouter à la bibliothèque",
+                        tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
         }
     }
 }
@@ -137,6 +151,8 @@ fun AlbumScreen(
 ) {
     val (page, error, retry) = rememberLoad<AlbumPage>(screen.browseId) { YouTube.album(screen.browseId) }
     val currentId = player.currentSongIdState()
+    val library = LocalLibrary.current
+    val libraryData by library.data.collectAsState()
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = page?.album?.title ?: "Album", onBack = navigator::back) }
         when {
@@ -154,6 +170,8 @@ fun AlbumScreen(
                         details = listOfNotNull(album.year?.toString(), "${songs.size} titres", formatDuration(totalMs).takeIf { totalMs > 0 }).joinToString(" • "),
                         onPlay = { player.playQueue(songs, 0, title = album.title) },
                         onShuffle = { player.playQueue(songs.shuffled(), 0, title = album.title) },
+                        saved = libraryData.albums.any { it.browseId == album.browseId },
+                        onToggleSaved = { library.toggleAlbum(album) },
                     )
                 }
                 itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
@@ -186,6 +204,8 @@ fun PlaylistScreen(
     val (data, error, retry) =
         rememberLoad<Pair<PlaylistPage, List<SongItem>>>(screen.playlistId) { YouTube.playlistAllSongs(screen.playlistId) }
     val currentId = player.currentSongIdState()
+    val library = LocalLibrary.current
+    val libraryData by library.data.collectAsState()
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = data?.first?.playlist?.title ?: "Playlist", onBack = navigator::back) }
         when {
@@ -202,6 +222,8 @@ fun PlaylistScreen(
                         details = listOfNotNull(playlist.songCountText ?: "${songs.size} titres").joinToString(),
                         onPlay = { player.playQueue(songs, 0, title = playlist.title) },
                         onShuffle = { player.playQueue(songs.shuffled(), 0, title = playlist.title) },
+                        saved = libraryData.playlists.any { it.id == playlist.id },
+                        onToggleSaved = { library.togglePlaylist(playlist) },
                     )
                 }
                 itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->

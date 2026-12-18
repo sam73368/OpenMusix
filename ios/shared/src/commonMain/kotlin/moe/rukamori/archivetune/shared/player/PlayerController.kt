@@ -28,6 +28,7 @@ import moe.rukamori.archivetune.shared.ui.resizedThumbnail
 class PlayerController(
     private val engine: AudioEngine,
     private val scope: CoroutineScope,
+    private val onSongStarted: (SongItem) -> Unit = {},
 ) : AudioEngineListener {
     private val _queue = MutableStateFlow<List<SongItem>>(emptyList())
     val queue: StateFlow<List<SongItem>> = _queue.asStateFlow()
@@ -92,6 +93,7 @@ class PlayerController(
         _durationMs.value = (song.duration ?: 0) * 1000L
         _error.value = null
         engine.load(song.toPlayerTrack(), autoplay = true)
+        onSongStarted(song)
         updateNavigation()
         maybeExtendQueue()
     }
