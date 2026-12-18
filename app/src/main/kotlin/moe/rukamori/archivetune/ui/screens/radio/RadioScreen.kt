@@ -1,0 +1,359 @@
+/*
+ * OpenMusix (2026) — based on ArchiveTune
+ * GPL-3.0 License | Contributors: see git history
+ *
+ * Radio tab: live Québec stations (curated list) plus the Radio Browser
+ * directory (more Québec stations, and a search across Canada).
+ */
+
+package moe.rukamori.archivetune.ui.screens.radio
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
+import moe.rukamori.archivetune.LocalPlayerConnection
+import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.extensions.toMediaItem
+import moe.rukamori.archivetune.extensions.togglePlayPause
+import moe.rukamori.archivetune.models.MediaMetadata
+import moe.rukamori.archivetune.playback.queues.ListQueue
+import moe.rukamori.archivetune.radio.DirectoryStation
+import moe.rukamori.archivetune.radio.RadioRegion
+import moe.rukamori.archivetune.radio.RadioStations
+import moe.rukamori.archivetune.radio.toMediaMetadata
+
+@Composable
+fun RadioScreen(
+    navController: NavController,
+    viewModel: RadioViewModel = viewModel(),
+) {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val nowPlaying by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+    val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
+    val quebec by viewModel.quebec.collectAsStateWithLifecycle()
+    val logos by viewModel.logos.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+
+    val scrollToTop =
+        navController.currentBackStackEntry
+            ?.savedStateHandle
+            ?.getStateFlow("scrollToTop", false)
+            ?.collectAsStateWithLifecycle()
+    LaunchedEffect(scrollToTop?.value) {
+        if (scrollToTop?.value == true) {
+            listState.animateScrollToItem(0)
+            navController.currentBackStackEntry?.savedStateHandle?.set("scrollToTop", false)
+        }
+    }
+
+    val insets = LocalPlayerAwareWindowInsets.current
+    val topPadding = insets.asPaddingValues().calculateTopPadding()
+    val bottomPadding = insets.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + 12.dp
+
+    val play: (MediaMetadata) -> Unit = { metadata ->
+        if (nowPlaying?.id == metadata.id) {
+            playerConnection.player.togglePlayPause()
+        } else {
+            playerConnection.playQueue(ListQueue(title = metadata.title, items = listOf(metadata.toMediaItem())))
+        }
+    }
+
+    @Composable
+    fun StationItem(
+        key: String,
+        title: String,
+        subtitle: String?,
+        artwork: String?,
+        metadata: () -> MediaMetadata,
+    ) {
+        StationRow(
+            title = title,
+            subtitle = subtitle,
+            artwork = artwork,
+            isCurrent = nowPlaying?.id == key,
+            isPlaying = isPlaying,
+            onClick = { play(metadata()) },
+        )
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = topPadding + 8.dp, bottom = bottomPadding),
+    ) {
+        item(key = "search") {
+            OutlinedTextField(
+                value = query,
+                onValueChange = viewModel::onQueryChange,
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.radio_search_hint)) },
+                leadingIcon = { Icon(painterResource(R.drawable.search), contentDescription = null) },
+                trailingIcon =
+                    if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { viewModel.onQueryChange("") }) {
+                                Icon(painterResource(R.drawable.close), contentDescription = null)
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                shape = RoundedCornerShape(28.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+
+        val results = searchResults
+        if (results != null) {
+            header("search_header", R.string.radio_search_results)
+            directorySection("search", results, onRetry = { viewModel.onQueryChange(query) }) { station ->
+                StationItem(station.mediaId, station.name, station.describe(), station.favicon) { station.toMediaMetadata() }
+            }
+            return@LazyColumn
+        }
+
+        RadioRegion.entries.forEach { region ->
+            header(
+                "region_${region.name}",
+                when (region) {
+                    RadioRegion.MONTREAL -> R.string.radio_region_montreal
+                    RadioRegion.QUEBEC_CITY -> R.string.radio_region_quebec_city
+                    RadioRegion.REGIONS -> R.string.radio_region_regions
+                },
+            )
+            items(
+                RadioStations.all.filter { it.region == region },
+                key = { it.mediaId },
+                contentType = { "station" },
+            ) { station ->
+                val logo = station.logoUrl ?: logos[station.id]
+                StationItem(station.mediaId, station.name, station.subtitle, logo) { station.toMediaMetadata(logo) }
+            }
+        }
+
+        header("more_header", R.string.radio_more_quebec)
+        directorySection("more", quebec, onRetry = viewModel::loadQuebec) { station ->
+            StationItem(station.mediaId, station.name, station.describe(), station.favicon) { station.toMediaMetadata() }
+        }
+
+        item(key = "credit") {
+            Text(
+                text = stringResource(R.string.radio_directory_credit),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            )
+        }
+    }
+}
+
+private fun DirectoryStation.describe(): String? =
+    listOfNotNull(
+        city,
+        tags?.split(',')?.map { it.trim() }?.filter { it.isNotBlank() }?.take(2)?.joinToString(", ")?.takeIf { it.isNotBlank() },
+        codec?.let { if (bitrate > 0) "$it $bitrate kbps" else it },
+    ).joinToString(" · ").takeIf { it.isNotBlank() }
+
+private fun LazyListScope.header(
+    key: String,
+    titleRes: Int,
+) {
+    item(key = key, contentType = "header") {
+        Text(
+            text = stringResource(titleRes),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+        )
+    }
+}
+
+private fun LazyListScope.directorySection(
+    keyPrefix: String,
+    state: DirectoryState,
+    onRetry: () -> Unit,
+    row: @Composable (DirectoryStation) -> Unit,
+) {
+    when (state) {
+        DirectoryState.Loading ->
+            item(key = "${keyPrefix}_loading") {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                }
+            }
+
+        DirectoryState.Failed ->
+            item(key = "${keyPrefix}_failed") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.radio_loading_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.radio_retry)) }
+                }
+            }
+
+        is DirectoryState.Loaded ->
+            if (state.stations.isEmpty()) {
+                item(key = "${keyPrefix}_empty") {
+                    Text(
+                        stringResource(R.string.radio_no_results),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    )
+                }
+            } else {
+                items(state.stations, key = { "${keyPrefix}_${it.uuid}" }, contentType = { "station" }) { row(it) }
+            }
+    }
+}
+
+@Composable
+private fun StationRow(
+    title: String,
+    subtitle: String?,
+    artwork: String?,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        headlineContent = {
+            Text(
+                title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = if (isCurrent) FontWeight.Bold else null,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+        },
+        supportingContent =
+            subtitle?.let {
+                { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            },
+        leadingContent = { StationArtwork(artwork) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isCurrent) {
+                    LiveBadge()
+                    Spacer(Modifier.width(8.dp))
+                }
+                Icon(
+                    painter = painterResource(if (isCurrent && isPlaying) R.drawable.pause else R.drawable.play),
+                    contentDescription = null,
+                    tint = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        modifier =
+            Modifier
+                .padding(horizontal = 8.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick),
+    )
+}
+
+@Composable
+private fun StationArtwork(url: String?) {
+    Box(
+        modifier =
+            Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        var loaded by remember(url) { mutableStateOf(false) }
+        if (!loaded) {
+            Icon(
+                painter = painterResource(R.drawable.radio),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                onState = { loaded = it is AsyncImagePainter.State.Success },
+                modifier = Modifier.fillMaxSize().padding(4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveBadge() {
+    Text(
+        text = stringResource(R.string.radio_live),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onError,
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.error)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}

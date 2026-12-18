@@ -191,4 +191,16 @@
     <string name="about_position_openmusix_creator">Créateur d\'OpenMusix</string>
     <string name="about_position_archivetune_creator">Créateur d\'ArchiveTune</string>
     <string name="about_inspired_by_archivetune">Grandement inspiré d\'ArchiveTune · équipe d\'origine</string>
+    <string name="radio_tab">Radio</string>
+    <string name="radio_live">EN DIRECT</string>
+    <string name="radio_search_hint">Chercher une station au Canada</string>
+    <string name="radio_region_montreal">Montréal</string>
+    <string name="radio_region_quebec_city">Québec</string>
+    <string name="radio_region_regions">Ailleurs au Québec</string>
+    <string name="radio_more_quebec">Plus de radios du Québec</string>
+    <string name="radio_search_results">Résultats</string>
+    <string name="radio_no_results">Aucune station trouvée</string>
+    <string name="radio_loading_failed">Impossible de charger l\'annuaire des stations</string>
+    <string name="radio_retry">Réessayer</string>
+    <string name="radio_directory_credit">Les stations supplémentaires et les flux de secours viennent de l\'annuaire communautaire Radio Browser (radio-browser.info).</string>
 </resources>

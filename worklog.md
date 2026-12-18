@@ -7410,3 +7410,19 @@ Work Log:
 Stage Summary:
 - Existing ArchiveTune installs update to OpenMusix through the in-app updater, keeping their data.
 - OpenMusix 1.0: `baseVersionName` is "1.0"; `fork-update.yml` publishes full releases marked latest, titled "OpenMusix <version> (build N)", N-tags unchanged so the updater still matches them. The prune step also removes the two orphan `app.openmusix` releases.
+
+---
+Task ID: LIVE-RADIO
+Agent: Claude (Samy's fork)
+
+Task: Stream Québec radio stations live, from a "Radio" tab in the bottom bar (next to Home, Search, Library).
+
+Work Log:
+- New `radio/` package: `RadioStations` (curated Montréal / Québec City / regions list, `omradio:<id>` media ids, `toRadioMediaItem`), `RadioStreamResolver` (candidate URLs probed in order, then the Radio Browser directory by name as a self-healing fallback; directory search and Québec listing; remembers every host that served radio), `RadioDataSource` (uncached OkHttp source; resolves `omradio:` uris, retries once with a fresh resolution).
+- `MusicService`: `SchemeRoutingDataSource` sends `omradio:` uris AND http(s) uris on a known radio host (HLS variant playlists/segments) to the radio source, never to the song caches or the YouTube resolver; crossfade/AutoMix skipped for live items; cast resolves the stream URL. Every `isTelegramMediaId() || isPlexMediaId()` "not a YouTube id" guard now also checks `isRadioMediaId()` (lyrics, canvas, related queue, Discord, media info, Android Auto). Lyrics return not-found for radio.
+- `toMediaItem()` extensions rebuild radio items through `toRadioMediaItem`, so history and restored queues keep the HLS mime type.
+- `Screens.Radio` added to `MainScreens` (phone only; TV tabs unchanged), BitChord nav icon, `radio_filled` drawable, `ui/screens/radio/` screen + view model, en/fr strings.
+- Nothing compiled locally.
+
+Stage Summary:
+- The Radio tab plays ICI Première / ICI Musique (HLS) and the commercial / community stations (StreamTheWorld candidates, directory fallback), plus any Canadian station found by search.

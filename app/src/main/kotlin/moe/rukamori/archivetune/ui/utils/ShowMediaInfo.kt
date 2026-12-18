@@ -10,6 +10,7 @@
 package moe.rukamori.archivetune.ui.utils
 
 import android.content.ClipData
+import moe.rukamori.archivetune.radio.isRadioMediaId
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -267,7 +268,7 @@ fun ShowMediaInfo(videoId: String) {
         outputStats = AudioOutputStatsProvider.resolve(context)
     }
 
-    val isLocal = videoId.isLocalMediaId() || (videoId.isTelegramMediaId() || videoId.isPlexMediaId())
+    val isLocal = videoId.isLocalMediaId() || (videoId.isTelegramMediaId() || videoId.isPlexMediaId() || videoId.isRadioMediaId())
     val liveStreamInfo = streamInfo?.takeIf { it.mediaId == videoId }
     val codec = currentFormat.codecName()
     val bitrateKbps = currentFormat?.bitrate?.takeIf { it > 0 }?.let { it / 1000 }

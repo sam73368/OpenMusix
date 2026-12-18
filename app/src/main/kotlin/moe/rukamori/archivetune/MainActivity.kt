@@ -2657,6 +2657,7 @@ class MainActivity : ComponentActivity() {
                                 Screens.Home.route -> R.string.home
                                 Screens.Search.route -> R.string.search
                                 Screens.Library.route -> R.string.filter_library
+                                Screens.Radio.route -> R.string.radio_tab
                                 else -> null
                             }
                         }
@@ -3795,6 +3796,7 @@ class MainActivity : ComponentActivity() {
                                                         when (navigationItems[index].route) {
                                                             "home" -> moe.rukamori.archivetune.ui.component.BitChordHomeIcon
                                                             "search" -> moe.rukamori.archivetune.ui.component.BitChordSearchIcon
+                                                            "radio" -> moe.rukamori.archivetune.ui.component.BitChordRadioIcon
                                                             else -> moe.rukamori.archivetune.ui.component.BitChordLibraryIcon
                                                         }
                                                     },
