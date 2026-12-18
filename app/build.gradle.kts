@@ -44,7 +44,11 @@ if (localPropertiesFile.exists()) {
     localProperties.load(localPropertiesFile.inputStream())
 }
 
-val baseVersionName = "1.0"
+// OpenMusix release version, bumped by hand with every published update (Samy's rule):
+//   bug fix          -> +0.1  (1.0 -> 1.1)
+//   notable feature  -> +0.5  (1.0 -> 1.5)
+//   major overhaul   -> +1.0  (1.0 -> 2.0)
+val baseVersionName = "1.5"
 val baseVersionCode = 1751
 
 val discordApplicationId =
