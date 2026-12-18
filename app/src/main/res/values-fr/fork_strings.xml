@@ -203,4 +203,7 @@
     <string name="radio_loading_failed">Impossible de charger l\'annuaire des stations</string>
     <string name="radio_retry">Réessayer</string>
     <string name="radio_directory_credit">Les stations supplémentaires et les flux de secours viennent de l\'annuaire communautaire Radio Browser (radio-browser.info).</string>
+    <string name="radio_favorites">Favoris</string>
+    <string name="radio_pin">Épingler dans les favoris</string>
+    <string name="radio_unpin">Retirer des favoris</string>
 </resources>
