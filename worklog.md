@@ -7426,3 +7426,18 @@ Work Log:
 
 Stage Summary:
 - The Radio tab plays ICI Première / ICI Musique (HLS) and the commercial / community stations (StreamTheWorld candidates, directory fallback), plus any Canadian station found by search.
+
+---
+Task ID: LIVE-RADIO-CLEARTEXT
+Agent: Claude (Samy's fork)
+
+Task: Radio stations would not start (Samy's log: CHOI resolved to http://icecast-choi.rncm.ca/choi.aac, then "CLEARTEXT communication ... not permitted by network security policy" on every retry).
+
+Work Log:
+- `network_security_config.xml`: cleartext allowed in base-config, because Icecast/Shoutcast radio hosts are often http-only and not known in advance (directory results).
+- `RadioStreamResolver.resolve`: an http stream is upgraded to https when the same server answers on https.
+- Version 1.6 (bug fix, +0.1).
+- Nothing compiled locally.
+
+Stage Summary:
+- http-only stations (most community and Icecast stations) play.

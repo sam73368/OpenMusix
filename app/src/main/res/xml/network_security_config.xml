@@ -6,5 +6,12 @@
   ~ Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
+    <!--
+      Cleartext is allowed because many live radio stations (Icecast/Shoutcast
+      servers, including stations found through the Radio Browser directory)
+      only stream over plain http, and their hosts are not known in advance.
+      The radio resolver still upgrades a stream to https when the server
+      offers it; every other request of the app uses https URLs.
+    -->
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>
