@@ -3707,6 +3707,34 @@ class MainActivity : ComponentActivity() {
                                     Box {
                                         val areBottomBarsPaired = false
 
+                                        // OpenMusix 2.x: soft page-coloured fade behind the floating
+                                        // mini player / navigation bar, so list rows scrolling under
+                                        // them no longer show through sharply between the pills.
+                                        // Its height is exactly the player-aware bottom inset, so
+                                        // FABs and the settings search bar (placed above that inset)
+                                        // are never veiled.
+                                        if (!isTvDevice && !useRail) {
+                                            val bottomFadeColor = MaterialTheme.colorScheme.surface
+                                            val bottomFadeHeight =
+                                                playerAwareWindowInsets
+                                                    .asPaddingValues()
+                                                    .calculateBottomPadding()
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .align(Alignment.BottomCenter)
+                                                        .fillMaxWidth()
+                                                        .height(bottomFadeHeight)
+                                                        .background(
+                                                            Brush.verticalGradient(
+                                                                0f to bottomFadeColor.copy(alpha = 0f),
+                                                                0.35f to bottomFadeColor.copy(alpha = 0.7f),
+                                                                1f to bottomFadeColor.copy(alpha = 0.9f),
+                                                            ),
+                                                        ),
+                                            )
+                                        }
+
                                         ProvideVideoFullscreenState {
                                             BottomSheetPlayer(
                                                 state = playerBottomSheetState,

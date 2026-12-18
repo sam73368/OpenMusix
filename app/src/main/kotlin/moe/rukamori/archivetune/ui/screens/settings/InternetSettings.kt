@@ -620,37 +620,10 @@ private fun IpRotationPreference(
                         }
                     }
                 }
-                Switch(
+                moe.rukamori.archivetune.ui.component.SpringySwitch(
                     checked = checked,
                     onCheckedChange = onCheckedChange,
                     enabled = !isBusy,
-                    thumbContent = {
-                        AnimatedContent(
-                            targetState = checked,
-                            transitionSpec = {
-                                fadeIn(tween(100)) togetherWith fadeOut(tween(100))
-                            },
-                            label = "ipRotationSwitchThumbIcon",
-                        ) { isChecked ->
-                            Icon(
-                                painter =
-                                    painterResource(
-                                        id = if (isChecked) R.drawable.check else R.drawable.close,
-                                    ),
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        }
-                    },
-                    colors =
-                        SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedIconColor = MaterialTheme.colorScheme.primary,
-                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurface,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            uncheckedIconColor = MaterialTheme.colorScheme.surfaceVariant,
-                        ),
                 )
             }
         },
