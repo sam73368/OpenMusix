@@ -18,6 +18,9 @@ import java.time.ZoneOffset
 import java.util.Locale
 
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
+
+/** Pinned radio stations (JSON array, see radio/RadioFavorites). */
+val RadioFavoritesKey = stringPreferencesKey("radioFavorites")
 val CustomThemeColorKey = stringPreferencesKey("customThemeColor")
 val RandomThemeOnStartupKey = booleanPreferencesKey("randomThemeOnStartup")
 val DarkModeKey = stringPreferencesKey("darkMode")
