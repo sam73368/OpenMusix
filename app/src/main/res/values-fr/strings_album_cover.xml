@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_cover_change">Changer la pochette</string>
+    <string name="album_cover_close">Fermer</string>
+    <string name="album_cover_search_hint">Artiste et album, ou un lien d\'image</string>
+    <string name="album_cover_from_device">Depuis mon téléphone</string>
+    <string name="album_cover_restore">Pochette d\'origine</string>
+    <string name="album_cover_no_results">Aucune pochette trouvée. Essaie avec moins de mots, ou seulement le titre de l\'album.</string>
+    <string name="album_cover_preview">Utiliser cette pochette?</string>
+    <string name="album_cover_use">Utiliser cette pochette</string>
+    <string name="album_cover_updated">Pochette mise à jour</string>
+    <string name="album_cover_restored">Pochette d\'origine remise</string>
+    <string name="album_cover_import_failed">Impossible de lire cette image</string>
+</resources>
