@@ -8,7 +8,6 @@
 package moe.rukamori.archivetune.ui.screens
 
 import moe.rukamori.archivetune.ui.tv.tvSkipFocus
-import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -58,8 +57,6 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -108,9 +105,9 @@ import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.models.toMediaMetadata
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.playback.queues.YouTubeQueue
+import moe.rukamori.archivetune.ui.component.SettingsPageTopBar
 import moe.rukamori.archivetune.ui.component.ChoiceChipsRow
 import moe.rukamori.archivetune.ui.component.IconButton
-import moe.rukamori.archivetune.ui.component.FrostedHeaderPill
 import moe.rukamori.archivetune.ui.screens.settings.SettingsDimensions
 import moe.rukamori.archivetune.ui.component.ItemThumbnail
 import moe.rukamori.archivetune.ui.component.LocalAlbumsGrid
@@ -253,26 +250,10 @@ fun StatsScreen(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    FrostedHeaderPill(plain = true) {
-                        IconButton(
-                            modifier = Modifier.tvBackButtonFocus(),
-                            onClick = navController::navigateUp,
-                            onLongClick = navController::backToMain,
-                        ) {
-                            Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
-                        }
-                        Text(
-                            text = stringResource(R.string.stats),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            modifier = Modifier.padding(end = 4.dp),
-                        )
-                    }
-                },
+            SettingsPageTopBar(
+                titleText = stringResource(R.string.stats),
+                onBack = navController::navigateUp,
+                onBackLongClick = navController::backToMain,
                 actions = {
                     IconButton(
                         modifier = Modifier.tvSkipFocus(),
@@ -295,10 +276,6 @@ fun StatsScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
             )
         },
     ) { scaffoldPadding ->
@@ -646,26 +623,10 @@ private fun StatsStatusScreen(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    FrostedHeaderPill(plain = true) {
-                        IconButton(
-                            modifier = Modifier.tvBackButtonFocus(),
-                            onClick = navController::navigateUp,
-                            onLongClick = navController::backToMain,
-                        ) {
-                            Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
-                        }
-                        Text(
-                            text = stringResource(R.string.stats),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            modifier = Modifier.padding(end = 4.dp),
-                        )
-                    }
-                },
+            SettingsPageTopBar(
+                titleText = stringResource(R.string.stats),
+                onBack = navController::navigateUp,
+                onBackLongClick = navController::backToMain,
                 actions = {
                     IconButton(
                         onClick = { navController.navigateHome() },
@@ -678,10 +639,6 @@ private fun StatsStatusScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
             )
         },
     ) { contentPadding ->

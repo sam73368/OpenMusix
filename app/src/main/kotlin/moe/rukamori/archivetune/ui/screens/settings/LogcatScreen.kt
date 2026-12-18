@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.ui.component.SettingsPageTopBar
 import moe.rukamori.archivetune.utils.startActivitySafely
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import android.content.ClipData
@@ -377,34 +378,10 @@ private fun LogcatTopBar(
     onExport: () -> Unit,
     onSaveToDownloads: () -> Unit,
 ) {
-    TopAppBar(
-        title = {},
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-            ),
-        navigationIcon = {
-            FrostedHeaderPill(plain = true) {
-                ArchiveTuneIconButton(
-                    modifier = Modifier.tvBackButtonFocus(),
-                    onClick = onNavigateBack,
-                    onLongClick = onNavigateBackLongClick,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.arrow_back),
-                        contentDescription = null,
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.debug_logs),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-            }
-        },
+    SettingsPageTopBar(
+        titleText = stringResource(R.string.debug_logs),
+        onBack = onNavigateBack,
+        onBackLongClick = onNavigateBackLongClick,
         actions = {
             IconButton(
                 onClick = onTogglePaused,
