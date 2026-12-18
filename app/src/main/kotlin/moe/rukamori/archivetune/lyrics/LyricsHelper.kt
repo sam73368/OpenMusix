@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.lyrics
 
 import android.content.Context
+import moe.rukamori.archivetune.radio.isRadioMediaId
 import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
@@ -155,6 +156,8 @@ class LyricsHelper
             preferredProviderOnly: Boolean,
             forceRefresh: Boolean,
         ): LyricsResult {
+            // A live radio station has no lyrics: don't query every provider with the station name.
+            if (mediaMetadata.id.isRadioMediaId()) return LyricsResult(providerName = "", lyrics = LYRICS_NOT_FOUND)
             val cacheKey = mediaMetadata.lyricsCacheKey
 
             val prioritizeWordSynced =
@@ -557,7 +560,7 @@ class LyricsHelper
             provider: LyricsProvider,
             mediaId: String,
         ): Boolean {
-            val isNonYouTubeId = (mediaId.isTelegramMediaId() || mediaId.isPlexMediaId()) || mediaId.isLocalMediaId()
+            val isNonYouTubeId = (mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId()) || mediaId.isLocalMediaId()
             if (!isNonYouTubeId) return true
 
             return provider !is YouTubeLyricsProvider &&

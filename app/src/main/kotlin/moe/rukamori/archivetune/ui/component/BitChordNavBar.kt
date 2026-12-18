@@ -410,6 +410,40 @@ val BitChordLibraryIcon: ImageVector by lazy {
     }.build()
 }
 
+val BitChordRadioIcon: ImageVector by lazy {
+    ImageVector.Builder(name = "BitChordRadio", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+        path(
+            stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+            strokeLineWidth = 1.7f,
+            strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+            strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+        ) {
+            moveTo(6.4f, 7.2f)
+            lineTo(17.6f, 7.2f)
+            arcTo(2.6f, 2.6f, 0f, isMoreThanHalf = false, isPositiveArc = true, 20.2f, 9.8f)
+            lineTo(20.2f, 17.8f)
+            arcTo(2.6f, 2.6f, 0f, isMoreThanHalf = false, isPositiveArc = true, 17.6f, 20.4f)
+            lineTo(6.4f, 20.4f)
+            arcTo(2.6f, 2.6f, 0f, isMoreThanHalf = false, isPositiveArc = true, 3.8f, 17.8f)
+            lineTo(3.8f, 9.8f)
+            arcTo(2.6f, 2.6f, 0f, isMoreThanHalf = false, isPositiveArc = true, 6.4f, 7.2f)
+            close()
+            moveTo(6.8f, 7.2f)
+            lineTo(15.4f, 3.4f)
+            moveTo(14.0f, 11.6f)
+            lineTo(17.4f, 11.6f)
+            moveTo(14.0f, 15.6f)
+            lineTo(17.4f, 15.6f)
+        }
+        path(fill = androidx.compose.ui.graphics.SolidColor(Color.Black)) {
+            moveTo(5.8f, 13.8f)
+            arcTo(2.6f, 2.6f, 0f, isMoreThanHalf = true, isPositiveArc = true, 11.0f, 13.8f)
+            arcTo(2.6f, 2.6f, 0f, isMoreThanHalf = true, isPositiveArc = true, 5.8f, 13.8f)
+            close()
+        }
+    }.build()
+}
+
 val BitChordSearchIcon: ImageVector by lazy {
     ImageVector.Builder(name = "BitChordSearch", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
         path(

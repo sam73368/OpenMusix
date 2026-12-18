@@ -27,6 +27,8 @@ import moe.rukamori.archivetune.ui.utils.buildYTThumbnailUrl
 import moe.rukamori.archivetune.ui.utils.resize
 import moe.rukamori.archivetune.utils.NotificationArtworkSizePx
 import moe.rukamori.archivetune.utils.isLocalMediaId
+import moe.rukamori.archivetune.radio.isRadioMediaId
+import moe.rukamori.archivetune.radio.toRadioMediaItem
 
 const val ExtraIsMusicVideo = "moe.rukamori.archivetune.extra.IS_MUSIC_VIDEO"
 const val ExtraIsPodcast = "moe.rukamori.archivetune.extra.IS_PODCAST"
@@ -52,8 +54,8 @@ private fun MediaItem.Builder.setCacheKeyIfRemote(mediaId: String): MediaItem.Bu
 private fun healedLocalUriFor(mediaId: String): String =
     LocalMediaUriHeals.uriFor(mediaId) ?: mediaId
 
-fun Song.toMediaItem() =
-    MediaItem
+fun Song.toMediaItem(): MediaItem =
+    if (song.id.isRadioMediaId()) toMediaMetadata().toRadioMediaItem() else MediaItem
         .Builder()
         .setMediaId(song.id)
         .setUri(healedLocalUriFor(song.id))
@@ -114,8 +116,8 @@ fun SongItem.toMediaItem() =
 
 fun EpisodeItem.toMediaItem() = toMediaMetadata().toMediaItem()
 
-fun MediaMetadata.toMediaItem() =
-    MediaItem
+fun MediaMetadata.toMediaItem(): MediaItem =
+    if (id.isRadioMediaId()) toRadioMediaItem() else MediaItem
         .Builder()
         .setMediaId(id)
         .setUri(healedLocalUriFor(id))

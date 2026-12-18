@@ -402,4 +402,16 @@
     <string name="about_position_openmusix_creator">Creator of OpenMusix</string>
     <string name="about_position_archivetune_creator">Creator of ArchiveTune</string>
     <string name="about_inspired_by_archivetune">Largely inspired by ArchiveTune · original team</string>
+    <string name="radio_tab">Radio</string>
+    <string name="radio_live">LIVE</string>
+    <string name="radio_search_hint">Search a station in Canada</string>
+    <string name="radio_region_montreal">Montréal</string>
+    <string name="radio_region_quebec_city">Québec City</string>
+    <string name="radio_region_regions">Elsewhere in Québec</string>
+    <string name="radio_more_quebec">More Québec stations</string>
+    <string name="radio_search_results">Search results</string>
+    <string name="radio_no_results">No station found</string>
+    <string name="radio_loading_failed">Couldn\'t load the station directory</string>
+    <string name="radio_retry">Retry</string>
+    <string name="radio_directory_credit">Extra stations and fallback streams come from the Radio Browser community directory (radio-browser.info).</string>
 </resources>

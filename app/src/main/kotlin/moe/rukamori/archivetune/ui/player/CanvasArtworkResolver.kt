@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.ui.player
 
 import java.util.Collections
+import moe.rukamori.archivetune.radio.isRadioMediaId
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -72,7 +73,7 @@ internal suspend fun resolveCanvasArtworkForPlayback(
 
     spotifyTrackId: String? = null,
 ): CanvasArtwork? {
-    val strictIdentity = !((mediaId.isTelegramMediaId() || mediaId.isPlexMediaId()) || mediaId.isLocalMediaId())
+    val strictIdentity = !((mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId()) || mediaId.isLocalMediaId())
 
     val preferArchiveTuneCanvasFirst = CanvasProviderPriority.preferArchiveTuneCanvasFirst
 
@@ -320,7 +321,7 @@ internal suspend fun hasAnyCanvasSource(
     if (CanvasArtworkPlaybackCache.hasEntry(mediaId)) return true
     if (CanvasResolutionMissCache.isRecentlyMissed(mediaId, requireVertical = false)) return false
 
-    val strictIdentity = !((mediaId.isTelegramMediaId() || mediaId.isPlexMediaId()) || mediaId.isLocalMediaId())
+    val strictIdentity = !((mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId()) || mediaId.isLocalMediaId())
 
     if (includeAppleMusic) {
         val appleMusic =
@@ -371,7 +372,7 @@ internal suspend fun refetchCanvasArtworkForPlayback(
                 storefront = storefront,
                 requireVertical = requireVertical,
                 forceRefresh = true,
-                strictIdentity = !((mediaId.isTelegramMediaId() || mediaId.isPlexMediaId()) || mediaId.isLocalMediaId()),
+                strictIdentity = !((mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId()) || mediaId.isLocalMediaId()),
                 albumTitle = albumTitle,
             ) ?: return@withContext null
 
