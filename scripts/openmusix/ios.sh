@@ -9,9 +9,10 @@ SRC="$RUNNER_TEMP/openmusix-ios"
 rm -rf "$SRC" && git clone --depth 1 --branch "$REF" "https://github.com/$REPO.git" "$SRC"
 cd "$SRC" && git submodule update --init --depth 1 core
 # Same Xcode as the project's own iOS workflow (Kotlin 2.4 / Compose MP 1.12 need Xcode 26)
-XC="$(ls -d /Applications/Xcode_26.4*.app 2>/dev/null | sort -V | tail -1)"
-[ -n "$XC" ] || XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)"
-[ -n "$XC" ] && sudo xcode-select -s "$XC"
+ls -d /Applications/Xcode*.app || true
+XC="$(ls -d /Applications/Xcode_26.4*.app 2>/dev/null | sort -V | tail -1 || true)"
+[ -n "$XC" ] || XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1 || true)"
+if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
 xcodebuild -version
 export JAVA_HOME="${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-$JAVA_HOME}}"
 cd ios && ./gradlew --no-daemon --stacktrace :shared:linkReleaseFrameworkIosSimulatorArm64
