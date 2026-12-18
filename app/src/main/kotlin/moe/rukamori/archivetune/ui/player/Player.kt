@@ -3743,8 +3743,11 @@ private fun LittlePlayerContent(
 
         val displayPositionMs = sliderPosition ?: positionMs
 
+        val liveRadio = isLiveRadioPlayback()
+        val liveLabel = androidx.compose.ui.res.stringResource(R.string.radio_live)
         val timeText =
-            remember(displayPositionMs, durationMs) {
+            remember(displayPositionMs, durationMs, liveRadio) {
+                if (liveRadio) return@remember liveOffsetText(displayPositionMs, durationMs, liveLabel)
                 val positionText = makeTimeString(displayPositionMs)
                 val durationText = if (durationMs != C.TIME_UNSET) makeTimeString(durationMs) else ""
                 if (durationText.isBlank()) positionText else "$positionText/$durationText"

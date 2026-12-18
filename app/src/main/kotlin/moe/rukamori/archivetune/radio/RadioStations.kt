@@ -330,7 +330,17 @@ fun MediaMetadata.toRadioMediaItem(): MediaItem =
         .setMediaId(id)
         .setUri(id)
         .setMimeType(if (RadioStations.isHls(id)) MimeTypes.APPLICATION_M3U8 else null)
-        .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build())
+        // 45 s behind live: enough margin that a slow segment or a playlist refresh never empties the buffer.
+        // Speed fixed at 1x: Media3 would otherwise speed up/slow down the audio to hold that offset.
+        .setLiveConfiguration(
+            MediaItem.LiveConfiguration
+                .Builder()
+                .setTargetOffsetMs(45_000)
+                .setMinOffsetMs(30_000)
+                .setMinPlaybackSpeed(1f)
+                .setMaxPlaybackSpeed(1f)
+                .build(),
+        )
         .setTag(this)
         .setMediaMetadata(
             androidx.media3.common.MediaMetadata

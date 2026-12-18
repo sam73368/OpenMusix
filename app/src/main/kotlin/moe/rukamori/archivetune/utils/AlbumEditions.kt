@@ -142,7 +142,7 @@ object AlbumEditions {
     fun isStudioLike(trackTitle: String): Boolean {
         val folded = fold(trackTitle).replace(" \u2013 ", " - ")
         val bracketText = capturedBracketGroups.findAll(folded).joinToString(" ") { it.value }
-        val dashText = folded.substringAfter(" - ", "").substringAfter(" – ", "")
+        val dashText = folded.substringAfter(" - ", "")
         val suffix = " " + (bracketText + " " + dashText).replace(nonWordRuns, " ").trim() + " "
         if (nonStudioMarkers.any { " $it " in suffix }) return false
         val head = words(trackTitle).take(2).joinToString(" ")

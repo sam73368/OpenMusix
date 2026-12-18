@@ -646,7 +646,7 @@ fun PlayerTimeLabel(
                 .padding(horizontal = PlayerHorizontalPadding + 4.dp),
     ) {
         Text(
-            text = makeTimeString(sliderPosition ?: position),
+            text = playerPositionText(sliderPosition ?: position, duration),
             style = MaterialTheme.typography.labelMedium,
             color = textBackgroundColor,
             maxLines = 1,
@@ -665,7 +665,9 @@ fun PlayerTimeLabel(
 
         Text(
             text =
-                if (duration != C.TIME_UNSET) {
+                if (isLiveRadioPlayback()) {
+                    ""
+                } else if (duration != C.TIME_UNSET) {
                     if (showRemainingTime) {
                         val remaining = duration - (sliderPosition ?: position)
                         "-${makeTimeString(remaining.coerceAtLeast(0))}"
@@ -1549,7 +1551,7 @@ private fun V8PlaybackProgress(
                     .padding(top = 8.dp),
         ) {
             Text(
-                text = makeTimeString(sliderPosition ?: position),
+                text = playerPositionText(sliderPosition ?: position, duration),
                 style = MaterialTheme.typography.labelMedium,
                 color = foreground,
                 maxLines = 1,
@@ -1566,7 +1568,7 @@ private fun V8PlaybackProgress(
             }
 
             Text(
-                text = if (duration != C.TIME_UNSET) makeTimeString(duration) else "",
+                text = playerEndTimeText(if (duration != C.TIME_UNSET) makeTimeString(duration) else ""),
                 style = MaterialTheme.typography.labelMedium,
                 color = foreground,
                 maxLines = 1,
@@ -2185,7 +2187,7 @@ private fun V9PortraitContent(
                         .padding(top = 4.dp)
                 ) {
                     Text(
-                        text = makeTimeString(sliderPosition ?: displayedPosition.value),
+                        text = playerPositionText(sliderPosition ?: displayedPosition.value, duration),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = textBackgroundColor.copy(alpha = 0.78f),
@@ -2194,7 +2196,7 @@ private fun V9PortraitContent(
                     )
 
                     Text(
-                        text = if (duration != C.TIME_UNSET) makeTimeString(duration) else "",
+                        text = playerEndTimeText(if (duration != C.TIME_UNSET) makeTimeString(duration) else ""),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = textBackgroundColor.copy(alpha = 0.78f),
@@ -2623,7 +2625,7 @@ private fun V9PlaybackProgress(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = makeTimeString(sliderPosition ?: displayedPosition.value),
+                text = playerPositionText(sliderPosition ?: displayedPosition.value, duration),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor.copy(alpha = 0.78f),
@@ -2631,7 +2633,7 @@ private fun V9PlaybackProgress(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (duration != C.TIME_UNSET) makeTimeString(duration) else "",
+                text = playerEndTimeText(if (duration != C.TIME_UNSET) makeTimeString(duration) else ""),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor.copy(alpha = 0.78f),
