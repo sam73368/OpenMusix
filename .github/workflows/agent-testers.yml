@@ -193,7 +193,7 @@ jobs:
   build-ios:
     needs: plan
     if: needs.plan.outputs.ios != '[]'
-    runs-on: macos-26
+    runs-on: ${{ vars.IOS_BUILD_RUNNER || 'macos-15' }}   # macos-26 has long queues; macos-15 also ships Xcode 26
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
