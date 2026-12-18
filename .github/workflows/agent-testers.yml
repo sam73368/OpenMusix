@@ -575,11 +575,12 @@ jobs:
     permissions: { contents: write, actions: read }
     steps:
       - uses: actions/download-artifact@v4
+        continue-on-error: true   # nothing to download when every build was cancelled
         with: { path: arts }
       - name: Commit to agent-results
         env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.run_id }}" }
         run: |
-          ls -R arts | head -50
+          ls -R arts 2>/dev/null | head -50; ls arts/results-* arts/build-log-* >/dev/null 2>&1 || { echo "Nothing to publish"; exit 0; }
           git init -q pub && cd pub
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           if git fetch -q --depth 1 origin agent-results; then git checkout -q -b agent-results FETCH_HEAD; else git checkout -q --orphan agent-results; fi
