@@ -1302,12 +1302,12 @@ private fun AppleMusicControls(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = makeTimeString(currentPosition),
+                    text = playerPositionText(currentPosition, duration),
                     style = MaterialTheme.typography.labelMedium,
                     color = foregroundColor.copy(alpha = 0.54f),
                 )
                 Text(
-                    text = if (hasDuration) "-${makeTimeString(remainingPosition)}" else "",
+                    text = playerEndTimeText(if (hasDuration) "-${makeTimeString(remainingPosition)}" else ""),
                     style = MaterialTheme.typography.labelMedium,
                     color = foregroundColor.copy(alpha = 0.54f),
                 )

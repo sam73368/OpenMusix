@@ -110,9 +110,11 @@ object RadioStreamResolver {
         resolutions[mediaId]?.takeIf { now - it.at < RESOLUTION_TTL_MS }?.let { return it.url }
 
         val url =
-            RadioStations.forMediaId(mediaId)?.let(::resolveCurated)
-                ?: RadioStations.directoryUuid(mediaId)?.let(::resolveDirectoryUuid)
-                ?: throw IOException("No live stream found for $mediaId")
+            (
+                RadioStations.forMediaId(mediaId)?.let(::resolveCurated)
+                    ?: RadioStations.directoryUuid(mediaId)?.let(::resolveDirectoryUuid)
+                    ?: throw IOException("No live stream found for $mediaId")
+            ).let(::preferHttps)
         Uri.parse(url).host?.let(::rememberHost)
         resolutions[mediaId] = Resolution(url, now)
         return url
@@ -139,6 +141,13 @@ object RadioStreamResolver {
             }
         }
         return station.streamUrls.firstOrNull()
+    }
+
+    /** Many directory entries are plain http: use the https address when the same server offers it. */
+    private fun preferHttps(url: String): String {
+        if (!url.startsWith("http://", ignoreCase = true)) return url
+        val secure = "https://" + url.substring("http://".length)
+        return if (probe(secure) == ProbeResult.OK) secure else url
     }
 
     private fun bestMatch(
