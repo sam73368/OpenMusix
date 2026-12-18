@@ -8472,6 +8472,16 @@ class MusicService :
         super.onPositionDiscontinuity(oldPosition, newPosition, reason)
         val isSeekDiscontinuity =
             reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+        if (reason == Player.DISCONTINUITY_REASON_SEEK && player.isCurrentMediaItemLive) {
+            // Dragging a live radio to the end of its window lands at the very live edge, where no
+            // segment is buffered yet: playback stalls ("cuts"). Snap such seeks back to the live
+            // position, which keeps the safety margin of LiveConfiguration.targetOffsetMs.
+            val windowDuration = player.duration
+            if (windowDuration != C.TIME_UNSET && windowDuration - newPosition.positionMs < RADIO_LIVE_SNAP_MS) {
+                player.seekToDefaultPosition()
+                return
+            }
+        }
         if (isSeekDiscontinuity) {
             if (!crossfadeHandoffInProgress) {
                 cancelCrossfade(resetVolume = true, resetPauseAtEnd = true)
@@ -14412,3 +14422,6 @@ class MusicService :
         private const val DIRECT_STREAM_CACHE_TTL_MS = 5L * 60L * 1000L
     }
 }
+
+/** A seek closer than this to the end of a live window snaps back to the live position (keep it below the 45 s target offset, or the snap would snap again). */
+private const val RADIO_LIVE_SNAP_MS = 30_000L

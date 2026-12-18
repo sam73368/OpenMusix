@@ -24,7 +24,7 @@ import moe.rukamori.archivetune.radio.isRadioMediaId
 import moe.rukamori.archivetune.utils.makeTimeString
 
 /** Behind the live edge by less than this counts as "live" (HLS keeps a few segments of margin). */
-private const val LIVE_EDGE_TOLERANCE_MS = 45_000L
+private const val LIVE_EDGE_TOLERANCE_MS = 60_000L
 
 @Composable
 fun isLiveRadioPlayback(): Boolean {
