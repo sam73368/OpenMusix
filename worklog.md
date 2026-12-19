@@ -7553,6 +7553,17 @@ Work Log:
 - UI: Library › Plex (account card, artists), Plex artist and album screens, "Sur ton Plex" in search showing only artists (and their albums and tracks) that YouTube Music did not return.
 - Lyrics chain: LrcLib exact, SimpMusic (by video id, duration within 10 s), LrcLib search, YouTube Music plain lyrics.
 - `PlexTest` (JVM). Nothing compiled locally.
+
+---
+Task ID: IOS-IMMERSIVE
+Agent: Claude (Samy's fork)
+
+Task: Immersive player, sleep timer and playback speed on iOS.
+
+Work Log:
+- `FullPlayer`: "Immersion" look like Android's V7 player (Samy's choice): black background, the cover cropped across the top, a blurred copy behind, gradient into black, white text and controls (player-local colour scheme), white play button. Queue and lyrics dim the backdrop. `AppSettings.immersivePlayer` (default on) with a switch in Réglages; off gives the previous classic layout.
+- `PlayerController`: sleep timer (15 to 90 minutes or end of the song) and playback speed (0.5× to 2×). `AudioEngine.setPlaybackRate`; Swift keeps the rate across tracks (`playImmediately(atRate:)`) and reports it to the lock screen.
+- Nothing compiled locally.
 ---
 Task ID: home-topbar-shortcuts
 Agent: Claude (thread "Repenser le menu d'accueil et réparer Nouveautés")
@@ -7560,4 +7571,4 @@ Task: Samy asked for the shortcuts in the top bar next to the avatar and setting
 Work Log:
 - Removed the in-page `HomeShortcutsRow`; `rememberHomeTopBarShortcuts` (ui/screens/HomeShortcuts.kt) feeds New Releases, Listen Together (`ListenTogetherInTopBarKey`) and Music recognition buttons into the home top bar actions, before Settings, in both the liquid-glass and frosted pill variants. Phone only (not on TV devices).
 - Dropped the now-unused shortcut title strings.
-Stage Summary: version 7.5, notes in release-notes/7.5.md.
+Stage Summary: version 8.0, notes in release-notes/8.0.md.

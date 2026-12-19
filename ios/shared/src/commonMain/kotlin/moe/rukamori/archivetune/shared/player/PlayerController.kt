@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.shared.player
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ import moe.rukamori.archivetune.shared.plex.isPlexId
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.ui.resizedThumbnail
+import kotlin.time.Clock
 
 /**
  * Queue logic shared with every platform; the actual audio goes through [AudioEngine].
@@ -58,6 +60,17 @@ class PlayerController(
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    private val _sleepEndsAtMs = MutableStateFlow<Long?>(null)
+    val sleepEndsAtMs: StateFlow<Long?> = _sleepEndsAtMs.asStateFlow()
+
+    private val _sleepAtSongEnd = MutableStateFlow(false)
+    val sleepAtSongEnd: StateFlow<Boolean> = _sleepAtSongEnd.asStateFlow()
+
+    private val _speed = MutableStateFlow(1f)
+    val speed: StateFlow<Float> = _speed.asStateFlow()
+
+    private var sleepJob: Job? = null
 
     private var autoRadio = true
     private var radioJob: Job? = null
@@ -160,6 +173,35 @@ class PlayerController(
             }
             engine.load(station.toPlayerTrack().copy(streamUrl = url, durationMs = 0L), autoplay = true)
         }
+    }
+
+    fun setSleepTimer(minutes: Int) {
+        cancelSleepTimer()
+        val durationMs = minutes * 60_000L
+        _sleepEndsAtMs.value = Clock.System.now().toEpochMilliseconds() + durationMs
+        sleepJob =
+            scope.launch {
+                delay(durationMs)
+                engine.pause()
+                _sleepEndsAtMs.value = null
+            }
+    }
+
+    fun sleepAtEndOfSong() {
+        cancelSleepTimer()
+        _sleepAtSongEnd.value = true
+    }
+
+    fun cancelSleepTimer() {
+        sleepJob?.cancel()
+        sleepJob = null
+        _sleepEndsAtMs.value = null
+        _sleepAtSongEnd.value = false
+    }
+
+    fun setSpeed(rate: Float) {
+        _speed.value = rate
+        engine.setPlaybackRate(rate)
     }
 
     fun togglePlayPause() {
@@ -275,6 +317,11 @@ class PlayerController(
     }
 
     override fun onTrackEnded() {
+        if (_sleepAtSongEnd.value) {
+            _sleepAtSongEnd.value = false
+            engine.pause()
+            return
+        }
         next()
     }
 

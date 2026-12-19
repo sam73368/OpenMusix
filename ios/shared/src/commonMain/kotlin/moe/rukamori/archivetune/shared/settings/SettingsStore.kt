@@ -21,6 +21,7 @@ data class AppSettings(
     val radioWhenQueueEnds: Boolean = true,
     val recordHistory: Boolean = true,
     val showLyricsButton: Boolean = true,
+    val immersivePlayer: Boolean = true,
 )
 
 class SettingsStore(

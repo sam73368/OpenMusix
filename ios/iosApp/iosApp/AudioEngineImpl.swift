@@ -27,6 +27,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     private var currentTrack: PlayerTrack?
     private var nowPlaying: [String: Any] = [:]
     private var artworkTask: URLSessionDataTask?
+    private var playbackRate: Float = 1.0
 
     override init() {
         super.init()
@@ -98,7 +99,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
 
     func play() {
         try? AVAudioSession.sharedInstance().setActive(true)
-        player.play()
+        player.playImmediately(atRate: playbackRate)
     }
 
     func pause() {
@@ -118,6 +119,14 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         player.replaceCurrentItem(with: nil)
         currentTrack = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    func setPlaybackRate(rate: Float) {
+        playbackRate = rate
+        if player.timeControlStatus != .paused {
+            player.rate = rate
+        }
+        updateNowPlayingPlayback()
     }
 
     func setQueueNavigation(hasNext: Bool, hasPrevious: Bool) {
@@ -256,7 +265,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         if let duration = player.currentItem?.duration.seconds, duration.isFinite, duration > 0 {
             nowPlaying[MPMediaItemPropertyPlaybackDuration] = duration
         }
-        nowPlaying[MPNowPlayingInfoPropertyPlaybackRate] = player.timeControlStatus == .playing ? 1.0 : 0.0
+        nowPlaying[MPNowPlayingInfoPropertyPlaybackRate] = player.timeControlStatus == .playing ? Double(playbackRate) : 0.0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlaying
     }
 

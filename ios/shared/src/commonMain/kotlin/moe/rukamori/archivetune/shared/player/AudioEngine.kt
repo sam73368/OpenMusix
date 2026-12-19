@@ -41,6 +41,8 @@ interface AudioEngine {
 
     fun stop()
 
+    fun setPlaybackRate(rate: Float)
+
     /** Tells the lock screen whether next/previous are available. */
     fun setQueueNavigation(
         hasNext: Boolean,
