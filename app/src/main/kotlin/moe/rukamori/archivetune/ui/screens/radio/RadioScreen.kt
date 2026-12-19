@@ -78,6 +78,13 @@ import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
 import moe.rukamori.archivetune.ui.tv.tvFocusRing
 import moe.rukamori.archivetune.utils.rememberPreference
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 
 @Composable
 fun RadioScreen(
@@ -328,6 +335,10 @@ private fun StationRow(
     // remote shows clearly whether OK plays the station or pins it.
     val rowFocus = rememberTvFocusState()
     val heartFocus = rememberTvFocusState()
+    // The heart sits inside the row's bounds, so D-pad focus search never reaches it
+    // (the TV crawl showed RIGHT doing nothing): RIGHT/LEFT jump between them by hand.
+    val rowRequester = remember { FocusRequester() }
+    val heartRequester = remember { FocusRequester() }
     ListItem(
         headlineContent = {
             Text(
@@ -355,6 +366,11 @@ private fun StationRow(
                         if (tv) {
                             Modifier
                                 .tvFocusRing(heartFocus, 20.dp, 2.dp)
+                                .onPreviewKeyEvent { event ->
+                                    if (event.key != Key.DirectionLeft) return@onPreviewKeyEvent false
+                                    if (event.type == KeyEventType.KeyDown) runCatching { rowRequester.requestFocus() }
+                                    true
+                                }.focusRequester(heartRequester)
                                 .onFocusChanged { heartFocus.focused = it.isFocused }
                         } else {
                             Modifier
@@ -383,6 +399,12 @@ private fun StationRow(
                         Modifier
                             .padding(vertical = 2.dp)
                             .tvFocusRing(rowFocus, 16.dp, 2.dp)
+                            .onPreviewKeyEvent { event ->
+                                // Only while the row itself is focused (not the heart inside it).
+                                if (!rowFocus.focused || event.key != Key.DirectionRight) return@onPreviewKeyEvent false
+                                if (event.type == KeyEventType.KeyDown) runCatching { heartRequester.requestFocus() }
+                                true
+                            }.focusRequester(rowRequester)
                             .onFocusChanged { rowFocus.focused = it.isFocused }
                     } else {
                         Modifier
