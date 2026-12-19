@@ -78,7 +78,6 @@ import moe.rukamori.archivetune.constants.SoundCloudEnabledKey
 import moe.rukamori.archivetune.constants.SpotifyDirectEnabledKey
 import moe.rukamori.archivetune.constants.SpotifyDirectQuality
 import moe.rukamori.archivetune.constants.SpotifyFillGapsKey
-import moe.rukamori.archivetune.constants.SpotifyDirectQualityKey
 import moe.rukamori.archivetune.constants.SpotifyResolveMethod
 import moe.rukamori.archivetune.constants.SpotifyResolveMethodKey
 import moe.rukamori.archivetune.constants.SpotifySpDcKey
@@ -179,8 +178,6 @@ internal fun PlaybackSourceSections(
     val (soundCloudAuthToken, onSoundCloudAuthTokenChange) = rememberPreference(SoundCloudAuthTokenKey, "")
     val (spotifyDirectEnabled, onSpotifyDirectEnabledChange) = rememberPreference(SpotifyDirectEnabledKey, false)
     val (spotifyFillGaps, onSpotifyFillGapsChange) = rememberPreference(SpotifyFillGapsKey, true)
-    val (spotifyDirectQuality, onSpotifyDirectQualityChange) =
-        rememberEnumPreference(SpotifyDirectQualityKey, SpotifyDirectQuality.AAC_128)
     val (spotifyResolveMethod, onSpotifyResolveMethodChange) =
         rememberEnumPreference(SpotifyResolveMethodKey, SpotifyResolveMethod.STOPIFY)
     val (spotifySpDc) = rememberPreference(SpotifySpDcKey, defaultValue = "")
@@ -506,10 +503,10 @@ internal fun PlaybackSourceSections(
         item {
             PreferenceEntry(
                 modifier = positions.modifierFor("tidal_manage_instances"),
-                title = { Text(stringResource(R.string.tidal_manage_instances)) },
-                description = stringResource(R.string.manage_in_integration),
+                title = { Text(stringResource(R.string.tidal_account_and_instances)) },
+                description = stringResource(R.string.source_account_page_desc),
                 icon = { Icon(painterResource(R.drawable.integration), null) },
-                onClick = { navController.navigate("settings/integration") },
+                onClick = { navController.navigate("settings/tidal") },
             )
         }
 
@@ -551,10 +548,10 @@ internal fun PlaybackSourceSections(
         item {
             PreferenceEntry(
                 modifier = positions.modifierFor("qobuz_manage_instances"),
-                title = { Text(stringResource(R.string.qobuz_manage_instances)) },
-                description = stringResource(R.string.manage_in_integration),
+                title = { Text(stringResource(R.string.qobuz_account_and_instances)) },
+                description = stringResource(R.string.source_account_page_desc),
                 icon = { Icon(painterResource(R.drawable.integration), null) },
-                onClick = { navController.navigate("settings/integration") },
+                onClick = { navController.navigate("settings/qobuz") },
             )
         }
 
@@ -714,6 +711,16 @@ internal fun PlaybackSourceSections(
         }
 
         item {
+            PreferenceEntry(
+                modifier = positions.modifierFor("deezer_account"),
+                title = { Text(stringResource(R.string.deezer_account_page)) },
+                description = stringResource(R.string.source_account_page_desc),
+                icon = { Icon(painterResource(R.drawable.integration), null) },
+                onClick = { navController.navigate("settings/deezer") },
+            )
+        }
+
+        item {
             SourceCheckRow(source = AudioSourceType.DEEZER, positions = positions)
         }
     }
@@ -744,6 +751,7 @@ internal fun PlaybackSourceSections(
 
         item {
             PreferenceEntry(
+                modifier = positions.modifierFor("jiosaavn_credit"),
                 title = { Text(stringResource(R.string.jiosaavn_credit)) },
                 description = stringResource(R.string.jiosaavn_credit_description),
                 icon = { Icon(painterResource(R.drawable.info), null) },
@@ -986,22 +994,6 @@ internal fun PlaybackSourceSections(
                 icon = { Icon(painterResource(R.drawable.logout), null) },
                 onClick = { spotifyAccountViewModel.logout() },
                 isEnabled = !spotifyState.isLoading,
-            )
-        }
-
-        item {
-            EnumListPreference(
-                modifier = positions.modifierFor("spotify_direct_quality"),
-                title = { Text(stringResource(R.string.spotify_direct_audio_quality)) },
-                icon = { Icon(painterResource(R.drawable.play), null) },
-                selectedValue = spotifyDirectQuality,
-                onValueSelected = onSpotifyDirectQualityChange,
-                isEnabled = spotifyDirectEnabled && spotifyDirectLoggedIn,
-                valueText = { quality ->
-                    when (quality) {
-                        SpotifyDirectQuality.AAC_128 -> stringResource(R.string.spotify_direct_quality_aac_128)
-                    }
-                },
             )
         }
 

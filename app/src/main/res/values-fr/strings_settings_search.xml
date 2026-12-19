@@ -144,4 +144,12 @@
     <string name="settings_search_wakelock">Garder le processeur éveillé</string>
     <string name="settings_search_youlyplus_lyrics">Paroles YouLyPlus</string>
     <string name="settings_search_ytm_sync">Synchro YouTube Music</string>
+    <string name="tv_settings_search_clear">Effacer la recherche</string>
+    <string name="source_playback_in_sources">Activation et qualité : dans Sources</string>
+    <string name="source_playback_on">Qobuz est activé comme source. Ça se règle dans Sources.</string>
+    <string name="source_playback_off">Qobuz est désactivé comme source. Ça s\'active dans Sources.</string>
+    <string name="tidal_account_and_instances">Compte et instances Tidal</string>
+    <string name="qobuz_account_and_instances">Compte, jetons et instances Qobuz</string>
+    <string name="deezer_account_page">Compte Deezer</string>
+    <string name="source_account_page_desc">Connexion, jetons et serveurs</string>
 </resources>

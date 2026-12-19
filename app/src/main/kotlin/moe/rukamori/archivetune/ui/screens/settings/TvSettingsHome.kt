@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import moe.rukamori.archivetune.ui.tv.TvTextEntryPill
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +104,10 @@ val LocalTvSettingsGraph = compositionLocalOf<TvSettingsGraphBuilder?> { null }
 
 private val TvHiddenSettingKeys = setOf("android_auto", "default_links", "discord_experimental")
 
+// Phone-only pages: their search results are left out on TV.
+private val TvPhoneOnlyRoutes =
+    listOf("settings/appearance/aod_customized", "settings/appearance/navigation_bar", "settings/appearance/liquid_glass", "settings/android_auto")
+
 private val TvSettingsListWidth = 340.dp
 private val TvSettingsStripWidth = 96.dp
 private const val TvSettingsBlankRoute = "tv_settings_blank"
@@ -125,7 +130,22 @@ fun TvSettingsHome(
     routeFor: (parentKey: String, scrollKey: String?) -> String?,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    searchResults: (String) -> List<SearchResultItem> = { emptyList() },
 ) {
+    // Remote-friendly search: a pill opens the app's TV keyboard, results replace the categories.
+    var query by rememberSaveable { mutableStateOf("") }
+    val results =
+        remember(query) {
+            if (query.isBlank()) {
+                emptyList()
+            } else {
+                searchResults(query).filterNot { result ->
+                    result.parentKey in TvHiddenSettingKeys ||
+                        TvPhoneOnlyRoutes.any { result.parentRoute?.startsWith(it) == true }
+                }
+            }
+        }
+    val searching = query.isNotBlank()
     val rows =
         remember(groups) {
             buildList {
@@ -305,7 +325,47 @@ fun TvSettingsHome(
                         modifier = Modifier.padding(start = 12.dp, bottom = 16.dp).alpha(labelAlpha),
                     )
                 }
-                rows.forEachIndexed { index, row ->
+                item(key = "tv_settings_search") {
+                    TvTextEntryPill(
+                        text = query,
+                        placeholder = stringResource(R.string.search_settings),
+                        onTextChange = { query = it },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
+                                .alpha(labelAlpha)
+                                .focusProperties { canFocus = !(entered && !leaving) },
+                    )
+                }
+                if (searching) {
+                    item(key = "tv_settings_search_clear") {
+                        TvSettingsDetailRow(
+                            title = stringResource(R.string.tv_settings_search_clear),
+                            accent = true,
+                            onClick = { query = "" },
+                        )
+                    }
+                    if (results.isEmpty()) {
+                        item(key = "tv_settings_search_empty") {
+                            Text(
+                                text = stringResource(R.string.no_results_found),
+                                style = TvTokens.Body,
+                                color = TvTokens.OnSurfaceMuted,
+                                modifier = Modifier.padding(start = 12.dp, top = 12.dp),
+                            )
+                        }
+                    }
+                    results.forEachIndexed { index, result ->
+                        item(key = "r_${index}_${result.parentKey}_${result.scrollKey}") {
+                            TvSettingsSearchResultRow(
+                                result = result,
+                                onClick = { result.parentRoute?.let(onNavigate) ?: result.onClick() },
+                            )
+                        }
+                    }
+                }
+                if (!searching) rows.forEachIndexed { index, row ->
                     when (row) {
                         is TvSettingsRow.Header ->
                             item(key = "h_$index") {
@@ -635,6 +695,44 @@ private fun TvSettingsDetailRow(
                 null,
                 tint = if (focused) TvTokens.Background else TvTokens.OnSurfaceMuted,
                 modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TvSettingsSearchResultRow(
+    result: SearchResultItem,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (focused) TvTokens.OnSurface else TvTokens.Surface)
+                .onFocusChanged { focused = it.isFocused }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClick,
+                ).padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = result.title,
+            style = TvTokens.BodyBold,
+            color = if (focused) TvTokens.Background else TvTokens.OnSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (result.parentTitle.isNotBlank()) {
+            Text(
+                text = result.parentTitle,
+                style = TvTokens.Caption,
+                color = if (focused) TvTokens.Background.copy(alpha = 0.7f) else TvTokens.OnSurfaceMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

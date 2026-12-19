@@ -144,4 +144,12 @@
     <string name="settings_search_wakelock">Wakelock</string>
     <string name="settings_search_youlyplus_lyrics">YouLyPlus Lyrics</string>
     <string name="settings_search_ytm_sync">YTM sync</string>
+    <string name="tv_settings_search_clear">Clear search</string>
+    <string name="source_playback_in_sources">Turn on and quality: in Sources</string>
+    <string name="source_playback_on">Qobuz is on as a source. Change it in Sources.</string>
+    <string name="source_playback_off">Qobuz is off as a source. Turn it on in Sources.</string>
+    <string name="tidal_account_and_instances">Tidal account and instances</string>
+    <string name="qobuz_account_and_instances">Qobuz account, tokens and instances</string>
+    <string name="deezer_account_page">Deezer account</string>
+    <string name="source_account_page_desc">Sign in, tokens and servers</string>
 </resources>
