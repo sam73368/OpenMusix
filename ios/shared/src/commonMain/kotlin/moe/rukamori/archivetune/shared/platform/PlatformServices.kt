@@ -7,8 +7,11 @@
 
 package moe.rukamori.archivetune.shared.platform
 
+import moe.rukamori.archivetune.shared.download.DownloadCallback
+import moe.rukamori.archivetune.shared.download.SongFiles
+
 /** Small platform hooks the shared UI needs (implemented in Swift on iOS). */
-interface PlatformServices {
+interface PlatformServices : SongFiles {
     /**
      * When the app's code signature stops being valid, in epoch milliseconds; 0 when unknown.
      * For a sideloaded build this is the expiry of the provisioning profile SideStore signed it with.
@@ -17,6 +20,8 @@ interface PlatformServices {
 
     /** Opens SideStore (or AltStore) so the user can refresh the app; false if neither is installed. */
     fun openSideStore(): Boolean
+
+    fun appVersion(): String
 
     fun startYouTubeLogin(callback: YouTubeLoginCallback)
 
@@ -40,6 +45,8 @@ object NoPlatformServices : PlatformServices {
 
     override fun openSideStore(): Boolean = false
 
+    override fun appVersion(): String = "dev"
+
     private val secrets = HashMap<String, String>()
 
     override fun startYouTubeLogin(callback: YouTubeLoginCallback) = callback.onLoginFinished(null)
@@ -54,4 +61,13 @@ object NoPlatformServices : PlatformServices {
     ) {
         if (value == null) secrets.remove(key) else secrets[key] = value
     }
+
+    override fun downloadSong(
+        videoId: String,
+        callback: DownloadCallback,
+    ) = callback.onFinished(videoId, "Téléchargement indisponible")
+
+    override fun deleteDownload(videoId: String) = Unit
+
+    override fun downloadedSongIds(): List<String> = emptyList()
 }

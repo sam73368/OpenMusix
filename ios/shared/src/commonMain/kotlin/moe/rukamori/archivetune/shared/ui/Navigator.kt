@@ -30,6 +30,8 @@ sealed interface Screen {
         val playlistId: String,
     ) : Screen
 
+    data object Settings : Screen
+
     data class ArtistItems(
         val title: String,
         val endpoint: BrowseEndpoint,

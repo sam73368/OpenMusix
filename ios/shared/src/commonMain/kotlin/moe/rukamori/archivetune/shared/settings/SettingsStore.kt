@@ -1,0 +1,57 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared.settings
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.library.KeyValueStorage
+
+@Serializable
+data class AppSettings(
+    val radioWhenQueueEnds: Boolean = true,
+    val recordHistory: Boolean = true,
+    val showLyricsButton: Boolean = true,
+)
+
+class SettingsStore(
+    private val storage: KeyValueStorage,
+) {
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+
+    private val _settings =
+        MutableStateFlow(
+            storage.get(KEY)?.let { runCatching { json.decodeFromString(AppSettings.serializer(), it) }.getOrNull() }
+                ?: AppSettings(),
+        )
+    val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    val current: AppSettings
+        get() = _settings.value
+
+    fun update(change: (AppSettings) -> AppSettings) {
+        val updated = change(_settings.value)
+        if (updated == _settings.value) return
+        _settings.value = updated
+        storage.set(KEY, json.encodeToString(AppSettings.serializer(), updated))
+    }
+
+    companion object {
+        const val KEY = "openmusix.settings.v1"
+    }
+}
+
+val LocalSettings = staticCompositionLocalOf { SettingsStore(InMemoryStorage()) }

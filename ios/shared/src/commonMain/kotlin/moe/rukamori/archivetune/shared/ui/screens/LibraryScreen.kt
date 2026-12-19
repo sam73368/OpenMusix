@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import moe.rukamori.archivetune.shared.download.DownloadState
+import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.library.SavedSong
 import moe.rukamori.archivetune.shared.platform.PlatformServices
@@ -56,6 +58,7 @@ enum class LibrarySection(
     val label: String,
 ) {
     LIKED("Favoris"),
+    DOWNLOADS("Téléchargés"),
     YOUTUBE("YouTube Music"),
     ALBUMS("Albums"),
     PLAYLISTS("Playlists"),
@@ -74,9 +77,18 @@ fun LibraryScreen(
     val data by library.data.collectAsState()
     var section by rememberSaveable { mutableStateOf(LibrarySection.LIKED) }
     val currentId = player.currentSongIdState()
+    val downloads = LocalDownloads.current
+    val downloadedSongs by downloads.songs.collectAsState()
+    val downloadStates by downloads.states.collectAsState()
 
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Bibliothèque", onBack = null) }
+        item {
+            ScreenHeader(title = "Bibliothèque", onBack = null) {
+                IconButton(onClick = { navigator.push(Screen.Settings) }) {
+                    Icon(AppIcons.Settings, contentDescription = "Réglages")
+                }
+            }
+        }
         item { SigningInfoCard(signingStatus, platform) }
         item { AccountCard() }
         item {
@@ -103,6 +115,30 @@ fun LibraryScreen(
                     empty = "Touche le cœur dans le lecteur pour garder une chanson ici.",
                     player = player,
                 )
+            LibrarySection.DOWNLOADS -> {
+                val active = downloadStates.count { it.value !is DownloadState.Failed }
+                val failed = downloadStates.count { it.value is DownloadState.Failed }
+                if (active > 0 || failed > 0) {
+                    item {
+                        Text(
+                            listOfNotNull(
+                                "$active en cours".takeIf { active > 0 },
+                                "$failed en échec (touche ⬇ dans le lecteur pour réessayer)".takeIf { failed > 0 },
+                            ).joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                songSection(
+                    songs = downloadedSongs,
+                    currentId = currentId,
+                    title = "Téléchargés",
+                    empty = "Touche ⬇ dans le lecteur, ou « Télécharger » sur un album ou une playlist, pour écouter sans connexion.",
+                    player = player,
+                )
+            }
             LibrarySection.HISTORY -> {
                 if (data.history.isNotEmpty()) {
                     item {

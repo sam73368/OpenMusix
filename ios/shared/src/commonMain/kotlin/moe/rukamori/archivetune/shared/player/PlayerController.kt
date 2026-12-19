@@ -29,6 +29,7 @@ class PlayerController(
     private val engine: AudioEngine,
     private val scope: CoroutineScope,
     private val onSongStarted: (SongItem) -> Unit = {},
+    private val radioWhenQueueEnds: () -> Boolean = { true },
 ) : AudioEngineListener {
     private val _queue = MutableStateFlow<List<SongItem>>(emptyList())
     val queue: StateFlow<List<SongItem>> = _queue.asStateFlow()
@@ -74,7 +75,7 @@ class PlayerController(
     ) {
         if (songs.isEmpty()) return
         radioJob?.cancel()
-        autoRadio = continueWithRadio
+        autoRadio = continueWithRadio && radioWhenQueueEnds()
         _queue.value = songs
         _queueTitle.value = title
         playIndex(startIndex.coerceIn(songs.indices))

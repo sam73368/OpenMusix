@@ -57,7 +57,10 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.isSignedIn
 import moe.rukamori.archivetune.innertube.likeVideo
+import moe.rukamori.archivetune.shared.download.DownloadState
+import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.SongRow
@@ -131,12 +134,18 @@ fun FullPlayer(
     val error by player.error.collectAsState()
     val queueTitle by player.queueTitle.collectAsState()
     var showQueue by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
     var seekPosition by remember { mutableStateOf<Float?>(null) }
     val song = queue.getOrNull(index)
     val library = LocalLibrary.current
     val libraryData by library.data.collectAsState()
     val liked = song != null && libraryData.likedSongs.any { it.id == song.id }
     val scope = rememberCoroutineScope()
+    val downloads = LocalDownloads.current
+    val appSettings by LocalSettings.current.settings.collectAsState()
+    val showLyricsButton = appSettings.showLyricsButton
+    val downloadedSongs by downloads.songs.collectAsState()
+    val downloadStates by downloads.states.collectAsState()
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -153,12 +162,41 @@ fun FullPlayer(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { showQueue = !showQueue }) {
+                if (showLyricsButton) {
+                    IconButton(
+                        onClick = {
+                            showLyrics = !showLyrics
+                            if (showLyrics) showQueue = false
+                        },
+                    ) {
+                        Icon(AppIcons.Lyrics, contentDescription = "Paroles", tint = if (showLyrics) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        showQueue = !showQueue
+                        if (showQueue) showLyrics = false
+                    },
+                ) {
                     Icon(AppIcons.Queue, contentDescription = "File d'attente", tint = if (showQueue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                 }
             }
 
-            if (showQueue) {
+            if (showLyrics) {
+                Text(
+                    song?.title.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                LyricsView(
+                    song = song,
+                    positionMs = position,
+                    onSeek = player::seekTo,
+                    modifier = Modifier.weight(1f),
+                )
+            } else if (showQueue) {
                 val listState = rememberLazyListState()
                 LaunchedEffect(Unit) { if (index > 0) listState.scrollToItem(index) }
                 LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
@@ -189,6 +227,12 @@ fun FullPlayer(
                         modifier = Modifier.weight(1f),
                     )
                     if (song != null) {
+                        DownloadButton(
+                            downloaded = downloadedSongs.any { it.id == song.id },
+                            state = downloadStates[song.id],
+                            onDownload = { downloads.download(song) },
+                            onDelete = { downloads.delete(song.id) },
+                        )
                         IconButton(
                             onClick = {
                                 library.toggleLike(song)
@@ -250,5 +294,40 @@ fun FullPlayer(
             }
             Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.background))
         }
+    }
+}
+
+@Composable
+fun DownloadButton(
+    downloaded: Boolean,
+    state: DownloadState?,
+    onDownload: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    when {
+        downloaded ->
+            IconButton(onClick = onDelete) {
+                Icon(AppIcons.DownloadDone, contentDescription = "Supprimer le téléchargement", tint = MaterialTheme.colorScheme.primary)
+            }
+        state is DownloadState.Running ->
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if (state.fraction > 0.0) {
+                    CircularProgressIndicator(progress = { state.fraction.toFloat() }, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+            }
+        state is DownloadState.Queued ->
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        else ->
+            IconButton(onClick = onDownload) {
+                Icon(
+                    AppIcons.Download,
+                    contentDescription = "Télécharger",
+                    tint = if (state is DownloadState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+            }
     }
 }
