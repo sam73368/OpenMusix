@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.constants.PlexLastSyncKey
+import moe.rukamori.archivetune.covers.AlbumCoverOverrides
 import moe.rukamori.archivetune.constants.PlexServerMachineIdKey
 import moe.rukamori.archivetune.constants.PlexServerTokenKey
 import moe.rukamori.archivetune.constants.PlexSyncVersionKey
@@ -212,7 +213,10 @@ object PlexLibrarySync {
                 val albumArtistId = artistIdOf(albumArtistName)
                 val songArtists = songArtistNames(track.artist, albumArtistName).map { it to artistIdOf(it) }
                 val albumId = track.albumKey?.let { "$PLEX_ALBUM_ID_PREFIX$it" }
-                val albumThumb = PlexClient.thumbUrl(baseUri, token, track.albumThumb)
+                // A cover chosen by hand in the album menu wins over Plex's own (or missing) art.
+                val albumThumb =
+                    AlbumCoverOverrides.coverFor(albumId)
+                        ?: PlexClient.thumbUrl(baseUri, token, track.albumThumb)
                 val durationSeconds = track.durationMs?.let { (it / 1000L).toInt() } ?: -1
 
                 if (writtenArtists.add(albumArtistId)) {

@@ -7446,6 +7446,8 @@ Stage Summary:
 - Same 1.6 release: radio cuts. The log showed stalls at 3576000 ms of a 3600000 ms window with nothing buffered (live edge). Radio MediaItems now carry a LiveConfiguration with a 45 s target offset (30 s min) and speed fixed at 1x, and a user seek within 30 s of the end of a live window snaps to `seekToDefaultPosition()` (`onPositionDiscontinuity`).
 - Same 1.6 release: the update page showed "1.0 (build 400008)" for the 1.5 release because `getCanaryReleaseVersionName` used the INSTALLED `BuildConfig.VERSION_NAME`; it now reads the version from the release title ("OpenMusix 1.5 (build N)"). Release notes: `fork-update.yml` uses hand-written French notes from `release-notes/<baseVersionName>.md` when present (1.6 and 1.7 added), and the APK list is in French. Shipped as 1.7 (1.6 was already published from e67d32e).
 - 1.7 also: radio favorites. `radio/RadioFavorites.kt` (JSON list in DataStore `RadioFavoritesKey`: media id, name, subtitle, artwork), heart button on every station row, "Favoris" section at the top of the Radio tab (hidden while searching).
+- 2.2: change album cover (PR #4). `covers/` package: `AlbumCoverSearch` (iTunes, Deezer, MusicBrainz/Cover Art Archive), `AlbumCoverPickerDialog` from AlbumMenu, `AlbumCoverOverrides` (SharedPreferences `album_cover_overrides`, consulted by Plex sync, DAO album insert/update, song metadata) and `AlbumCoverEditor` (writes album + songs, phone image copied to filesDir/album_covers, restore original).
+
 
 Task ID: IOS-OPENMUSIX
 Agent: Claude (Samy's fork)

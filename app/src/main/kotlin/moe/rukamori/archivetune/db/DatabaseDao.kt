@@ -64,6 +64,7 @@ import moe.rukamori.archivetune.extensions.toSQLiteQuery
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.pages.AlbumPage
+import moe.rukamori.archivetune.covers.AlbumCoverOverrides
 import moe.rukamori.archivetune.innertube.pages.ArtistPage
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.models.toMediaMetadata
@@ -1675,6 +1676,21 @@ interface DatabaseDao {
     @Query("SELECT id FROM song WHERE blockedAt IS NOT NULL")
     suspend fun getBlockedSongIds(): List<String>
 
+    @Query("UPDATE album SET thumbnailUrl = :thumbnailUrl WHERE id = :albumId")
+    suspend fun setAlbumThumbnail(
+        albumId: String,
+        thumbnailUrl: String?,
+    )
+
+    @Query(
+        "UPDATE song SET thumbnailUrl = :thumbnailUrl WHERE albumId = :albumId " +
+            "OR id IN (SELECT songId FROM song_album_map WHERE albumId = :albumId)",
+    )
+    suspend fun setAlbumSongsThumbnail(
+        albumId: String,
+        thumbnailUrl: String?,
+    )
+
     @Query("UPDATE song SET blockedAt = :blockedAt WHERE id = :songId")
     suspend fun setSongBlockedAt(songId: String, blockedAt: LocalDateTime?)
 
@@ -1792,7 +1808,9 @@ interface DatabaseDao {
                     playlistId = albumPage.album.playlistId,
                     title = albumPage.album.title,
                     year = albumPage.album.year,
-                    thumbnailUrl = albumPage.album.thumbnail,
+                    thumbnailUrl =
+                        AlbumCoverOverrides.coverFor(albumPage.album.browseId)
+                            ?: albumPage.album.thumbnail,
                     songCount = albumPage.songs.size,
                     duration = albumPage.songs.sumOf { song -> song.duration ?: 0 },
                     explicit = albumPage.album.explicit || albumPage.songs.any { it.explicit },
@@ -1843,7 +1861,9 @@ interface DatabaseDao {
             song.song.copy(
                 title = if (song.song.titleOverride) song.song.title else mediaMetadata.title,
                 duration = mediaMetadata.duration,
-                thumbnailUrl = mediaMetadata.thumbnailUrl,
+                thumbnailUrl =
+                    AlbumCoverOverrides.coverFor(mediaMetadata.album?.id)
+                        ?: mediaMetadata.thumbnailUrl,
                 albumId = mediaMetadata.album?.id,
                 albumName = mediaMetadata.album?.title,
                 explicit = mediaMetadata.explicit,
@@ -1918,7 +1938,9 @@ interface DatabaseDao {
                 playlistId = albumPage.album.playlistId,
                 title = albumPage.album.title,
                 year = albumPage.album.year,
-                thumbnailUrl = albumPage.album.thumbnail,
+                thumbnailUrl =
+                    AlbumCoverOverrides.coverFor(albumPage.album.browseId)
+                        ?: albumPage.album.thumbnail,
                 songCount = albumPage.songs.size,
                 duration = albumPage.songs.sumOf { song -> song.duration ?: 0 },
                 explicit = albumPage.album.explicit || albumPage.songs.any { it.explicit },
