@@ -7483,4 +7483,35 @@ Stage Summary:
 - iPhone users can sign in to YouTube Music and see their playlists, albums and liked songs.
 - If Google refuses the in-app web sign-in, the paste-cookie path still works.
 - 5.2: Radio tab regions + North America (Samy: collapse sections, choose region, more Québec/Canada/USA stations). `RadioArea` chips, foldable `RadioRegion` sections persisted in DataStore, 15 more curated Québec/Canada stations and 11 US ones (directory fallback per country), lazy directory sections per province/state, search across CA+US, bottom padding floor (nav bar + mini player) and an opaque status-bar strip. Built on top of the TV branch (4.7) (PR #6).
-- 5.3: TV check of the 5.2 radio regions (tv-crawl `radio_regions` scenario). Fixed: country chips had no visible focus on TV (tvFocusRing), DOWN from the search pill landed on the chip nearest the pill centre (chip row is now a focusGroup whose `enter` goes to the selected country), section-header chevrons sat at ragged positions (two weights split the free space; title + count now share one weighted Row).
+- 5.8: TV check of the 5.2 radio regions (tv-crawl `radio_regions` scenario). Fixed: country chips had no visible focus on TV (tvFocusRing), DOWN from the search pill landed on the chip nearest the pill centre (chip row is now a focusGroup whose `enter` goes to the selected country), section-header chevrons sat at ragged positions (two weights split the free space; title + count now share one weighted Row).
+
+
+---
+Task ID: IOS-LYRICS
+Agent: Claude (Samy's fork)
+
+Task: Lyrics in the iOS player.
+
+Work Log:
+- `shared/lyrics/Lyrics.kt`: `LrcParser` (multi-tag LRC lines, 1-3 digit fractions, binary search for the current line). `LyricsRepository`: LrcLib `/api/get` (title, first artist, album, duration) then `/api/search` with a 5 s duration tolerance, synced first, plain or instrumental otherwise; video suffixes stripped from titles; in-memory cache per song id.
+- `ui/player/LyricsView.kt`: lyrics button in the full player header (exclusive with the queue), synced lines highlighted and auto-scrolled, tap a line to seek.
+- `LyricsTest` (JVM). Nothing compiled locally.
+
+Stage Summary:
+- iPhone shows synced lyrics from LrcLib. Android's other lyrics providers are not ported yet.
+
+---
+Task ID: IOS-DOWNLOADS-SETTINGS
+Agent: Claude (Samy's fork)
+
+Task: Offline downloads and a settings screen on iOS.
+
+Work Log:
+- `shared/download/DownloadStore`: queue with two parallel downloads, states (queued, running with progress, failed), downloaded songs kept as JSON in NSUserDefaults (`openmusix.downloads.v1`) and reconciled at launch with the files really on disk. `SongFiles` (part of `PlatformServices`) is the platform hook.
+- iOS `Downloads.swift`: resolves the stream with `StreamResolver`, downloads it in 4 MB Range chunks to Application Support/OpenMusixDownloads/<id>.m4a (excluded from iCloud backup). `AudioEngineImpl.load` plays the local file first when it exists.
+- UI: download button in the full player (tap again to delete), "Tout télécharger" on album and playlist pages with an "x sur y" counter, "Téléchargés" section in the Library.
+- `shared/settings/SettingsStore` (`openmusix.settings.v1`) and `SettingsScreen` (gear in the Library header): radio when the queue ends, lyrics button, listening history on/off, clear history, delete all downloads, account card, version, SideStore signing info, about (Samy, inspired by ArchiveTune, GPL-3.0, LrcLib credit). `PlatformServices.appVersion()`.
+- `DownloadStoreTest` (JVM). Nothing compiled locally.
+
+Stage Summary:
+- iPhone can keep songs for offline listening and has a settings screen. Downloads only run while the app is open.

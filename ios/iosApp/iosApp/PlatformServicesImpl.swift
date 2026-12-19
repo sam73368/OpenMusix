@@ -28,6 +28,13 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         return false
     }
 
+    func appVersion() -> String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (build \(build))"
+    }
+
     func startYouTubeLogin(callback: YouTubeLoginCallback) {
         DispatchQueue.main.async {
             YouTubeLoginController.present { cookie in
@@ -52,6 +59,28 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         } else {
             Keychain.delete(key)
         }
+    }
+
+    func downloadSong(videoId: String, callback: DownloadCallback) {
+        Task {
+            do {
+                try await Downloads.download(videoId: videoId) { fraction in
+                    DispatchQueue.main.async { callback.onProgress(videoId: videoId, fraction: fraction) }
+                }
+                await MainActor.run { callback.onFinished(videoId: videoId, error: nil) }
+            } catch {
+                let message = error.localizedDescription
+                await MainActor.run { callback.onFinished(videoId: videoId, error: message) }
+            }
+        }
+    }
+
+    func deleteDownload(videoId: String) {
+        Downloads.delete(videoId)
+    }
+
+    func downloadedSongIds() -> [String] {
+        Downloads.allIds()
     }
 }
 

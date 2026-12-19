@@ -49,6 +49,7 @@ import moe.rukamori.archivetune.innertube.pages.AlbumPage
 import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
 import moe.rukamori.archivetune.innertube.pages.ArtistPage
 import moe.rukamori.archivetune.innertube.pages.PlaylistPage
+import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -92,6 +93,9 @@ private fun CollectionHeader(
     onRadio: (() -> Unit)? = null,
     saved: Boolean? = null,
     onToggleSaved: () -> Unit = {},
+    downloadedCount: Int = 0,
+    totalCount: Int = 0,
+    onDownloadAll: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
@@ -138,6 +142,24 @@ private fun CollectionHeader(
                     )
                 }
             }
+            if (onDownloadAll != null && totalCount > 0) {
+                val complete = downloadedCount >= totalCount
+                IconButton(onClick = onDownloadAll, enabled = !complete) {
+                    Icon(
+                        if (complete) AppIcons.DownloadDone else AppIcons.Download,
+                        contentDescription = if (complete) "Tout est téléchargé" else "Tout télécharger",
+                        tint = if (complete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+        if (onDownloadAll != null && downloadedCount in 1 until totalCount) {
+            Text(
+                "$downloadedCount sur $totalCount téléchargés",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
@@ -153,6 +175,8 @@ fun AlbumScreen(
     val currentId = player.currentSongIdState()
     val library = LocalLibrary.current
     val libraryData by library.data.collectAsState()
+    val downloads = LocalDownloads.current
+    val downloadedSongs by downloads.songs.collectAsState()
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = page?.album?.title ?: "Album", onBack = navigator::back) }
         when {
@@ -172,6 +196,9 @@ fun AlbumScreen(
                         onShuffle = { player.playQueue(songs.shuffled(), 0, title = album.title) },
                         saved = libraryData.albums.any { it.browseId == album.browseId },
                         onToggleSaved = { library.toggleAlbum(album) },
+                        downloadedCount = songs.count { song -> downloadedSongs.any { it.id == song.id } },
+                        totalCount = songs.size,
+                        onDownloadAll = { downloads.downloadAll(songs) },
                     )
                 }
                 itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
@@ -206,6 +233,8 @@ fun PlaylistScreen(
     val currentId = player.currentSongIdState()
     val library = LocalLibrary.current
     val libraryData by library.data.collectAsState()
+    val downloads = LocalDownloads.current
+    val downloadedSongs by downloads.songs.collectAsState()
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = data?.first?.playlist?.title ?: "Playlist", onBack = navigator::back) }
         when {
@@ -224,6 +253,9 @@ fun PlaylistScreen(
                         onShuffle = { player.playQueue(songs.shuffled(), 0, title = playlist.title) },
                         saved = libraryData.playlists.any { it.id == playlist.id },
                         onToggleSaved = { library.togglePlaylist(playlist) },
+                        downloadedCount = songs.count { song -> downloadedSongs.any { it.id == song.id } },
+                        totalCount = songs.size,
+                        onDownloadAll = { downloads.downloadAll(songs) },
                     )
                 }
                 itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
