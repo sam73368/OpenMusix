@@ -7,6 +7,19 @@
 
 package moe.rukamori.archivetune.shared.ui.player
 
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.delay
+import kotlin.time.Clock
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import moe.rukamori.archivetune.shared.ui.resizedThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -151,156 +164,223 @@ fun FullPlayer(
     val downloadedSongs by downloads.songs.collectAsState()
     val downloadStates by downloads.states.collectAsState()
 
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onCollapse) { Icon(AppIcons.ExpandMore, contentDescription = "Réduire") }
-                Text(
-                    text = queueTitle ?: "Lecture en cours",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (showLyricsButton) {
-                    IconButton(
-                        onClick = {
-                            showLyrics = !showLyrics
-                            if (showLyrics) showQueue = false
-                        },
-                    ) {
-                        Icon(AppIcons.Lyrics, contentDescription = "Paroles", tint = if (showLyrics) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-                IconButton(
-                    onClick = {
-                        showQueue = !showQueue
-                        if (showQueue) showLyrics = false
-                    },
-                ) {
-                    Icon(AppIcons.Queue, contentDescription = "File d'attente", tint = if (showQueue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                }
-            }
+    val immersive = appSettings.immersivePlayer
+    val baseColors = MaterialTheme.colorScheme
+    val playerColors =
+        if (immersive) {
+            baseColors.copy(
+                background = Color.Transparent,
+                onBackground = Color.White,
+                onSurface = Color.White,
+                onSurfaceVariant = Color.White.copy(alpha = 0.72f),
+                primary = Color.White,
+                onPrimary = Color.Black,
+                surfaceContainerHigh = Color.White.copy(alpha = 0.12f),
+                surfaceContainerHighest = Color.White.copy(alpha = 0.24f),
+            )
+        } else {
+            baseColors
+        }
 
-            if (showLyrics && !isRadio) {
-                Text(
-                    song?.title.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                LyricsView(
-                    song = song,
-                    positionMs = position,
-                    onSeek = player::seekTo,
-                    modifier = Modifier.weight(1f),
-                )
-            } else if (showQueue) {
-                val listState = rememberLazyListState()
-                LaunchedEffect(Unit) { if (index > 0) listState.scrollToItem(index) }
-                LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
-                    itemsIndexed(queue, key = { i, item -> "$i-${item.id}" }) { i, item ->
-                        SongRow(song = item, isCurrent = i == index, onClick = { player.playIndex(i) })
-                    }
-                }
-            } else {
-                Spacer(Modifier.weight(0.1f))
-                Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-                    Thumbnail(song?.thumbnail, 320.dp, shape = RoundedCornerShape(20.dp))
-                }
-                Spacer(Modifier.weight(0.1f))
-                Text(
-                    song?.title.orEmpty(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        song?.artists?.joinToString { it.name }.orEmpty(),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (song != null && !isRadio) {
-                        if (!isPlex) {
-                            DownloadButton(
-                                downloaded = downloadedSongs.any { it.id == song.id },
-                                state = downloadStates[song.id],
-                                onDownload = { downloads.download(song) },
-                                onDelete = { downloads.delete(song.id) },
-                            )
+    Surface(color = if (immersive) Color.Black else baseColors.background, modifier = Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
+            if (immersive) ImmersiveBackdrop(song?.thumbnail, dimmed = showQueue || showLyrics)
+            MaterialTheme(colorScheme = playerColors) {
+                Column(
+                    modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onCollapse) { Icon(AppIcons.ExpandMore, contentDescription = "Réduire") }
+                        Text(
+                            text = queueTitle ?: "Lecture en cours",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (showLyricsButton) {
+                            IconButton(
+                                onClick = {
+                                    showLyrics = !showLyrics
+                                    if (showLyrics) showQueue = false
+                                },
+                            ) {
+                                Icon(AppIcons.Lyrics, contentDescription = "Paroles", tint = if (showLyrics) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                            }
                         }
                         IconButton(
                             onClick = {
-                                library.toggleLike(song)
-                                if (YouTube.isSignedIn && !isPlex) scope.launch { YouTube.likeVideo(song.id, !liked) }
+                                showQueue = !showQueue
+                                if (showQueue) showLyrics = false
                             },
                         ) {
-                            Icon(
-                                if (liked) AppIcons.Favorite else AppIcons.FavoriteBorder,
-                                contentDescription = if (liked) "Retirer des favoris" else "Ajouter aux favoris",
-                                tint = if (liked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                            Icon(AppIcons.Queue, contentDescription = "File d'attente", tint = if (showQueue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+
+                    if (showLyrics && !isRadio) {
+                        Text(
+                            song?.title.orEmpty(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        LyricsView(
+                            song = song,
+                            positionMs = position,
+                            onSeek = player::seekTo,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else if (showQueue) {
+                        val listState = rememberLazyListState()
+                        LaunchedEffect(Unit) { if (index > 0) listState.scrollToItem(index) }
+                        LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
+                            itemsIndexed(queue, key = { i, item -> "$i-${item.id}" }) { i, item ->
+                                SongRow(song = item, isCurrent = i == index, onClick = { player.playIndex(i) })
+                            }
+                        }
+                    } else {
+                        if (immersive) {
+                            Spacer(Modifier.weight(1f))
+                        } else {
+                            Spacer(Modifier.weight(0.1f))
+                            Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                                Thumbnail(song?.thumbnail, 320.dp, shape = RoundedCornerShape(20.dp))
+                            }
+                            Spacer(Modifier.weight(0.1f))
+                        }
+                        Text(
+                            song?.title.orEmpty(),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                song?.artists?.joinToString { it.name }.orEmpty(),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (song != null && !isRadio) {
+                                if (!isPlex) {
+                                    DownloadButton(
+                                        downloaded = downloadedSongs.any { it.id == song.id },
+                                        state = downloadStates[song.id],
+                                        onDownload = { downloads.download(song) },
+                                        onDelete = { downloads.delete(song.id) },
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        library.toggleLike(song)
+                                        if (YouTube.isSignedIn && !isPlex) scope.launch { YouTube.likeVideo(song.id, !liked) }
+                                    },
+                                ) {
+                                    Icon(
+                                        if (liked) AppIcons.Favorite else AppIcons.FavoriteBorder,
+                                        contentDescription = if (liked) "Retirer des favoris" else "Ajouter aux favoris",
+                                        tint = if (liked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                        if (error != null) {
+                            Text(
+                                "Lecture impossible : $error",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 4.dp),
                             )
                         }
                     }
-                }
-                if (error != null) {
-                    Text(
-                        "Lecture impossible : $error",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
 
-            Spacer(Modifier.height(12.dp))
-            val sliderMax = duration.coerceAtLeast(1L).toFloat()
-            Slider(
-                value = (seekPosition ?: position.toFloat()).coerceIn(0f, sliderMax),
-                onValueChange = { seekPosition = it },
-                onValueChangeFinished = {
-                    seekPosition?.let { player.seekTo(it.toLong()) }
-                    seekPosition = null
-                },
-                valueRange = 0f..sliderMax,
-            )
-            Row(Modifier.fillMaxWidth()) {
-                Text(formatDuration((seekPosition ?: position.toFloat()).toLong()), style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.weight(1f))
-                Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall)
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = player::previous, modifier = Modifier.size(56.dp)) {
-                    Icon(AppIcons.Previous, contentDescription = "Précédent", modifier = Modifier.size(36.dp))
-                }
-                FilledIconButton(onClick = player::togglePlayPause, modifier = Modifier.size(76.dp), shape = CircleShape) {
-                    if (isBuffering) {
-                        CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp, color = MaterialTheme.colorScheme.onPrimary)
-                    } else {
-                        Icon(if (isPlaying) AppIcons.Pause else AppIcons.Play, contentDescription = "Lecture/Pause", modifier = Modifier.size(40.dp))
+                    Spacer(Modifier.height(12.dp))
+                    val sliderMax = duration.coerceAtLeast(1L).toFloat()
+                    Slider(
+                        value = (seekPosition ?: position.toFloat()).coerceIn(0f, sliderMax),
+                        onValueChange = { seekPosition = it },
+                        onValueChangeFinished = {
+                            seekPosition?.let { player.seekTo(it.toLong()) }
+                            seekPosition = null
+                        },
+                        valueRange = 0f..sliderMax,
+                    )
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(formatDuration((seekPosition ?: position.toFloat()).toLong()), style = MaterialTheme.typography.labelSmall)
+                        Spacer(Modifier.weight(1f))
+                        Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall)
                     }
-                }
-                IconButton(onClick = player::next, modifier = Modifier.size(56.dp)) {
-                    Icon(AppIcons.Next, contentDescription = "Suivant", modifier = Modifier.size(36.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = player::previous, modifier = Modifier.size(56.dp)) {
+                            Icon(AppIcons.Previous, contentDescription = "Précédent", modifier = Modifier.size(36.dp))
+                        }
+                        FilledIconButton(onClick = player::togglePlayPause, modifier = Modifier.size(76.dp), shape = CircleShape) {
+                            if (isBuffering) {
+                                CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp, color = MaterialTheme.colorScheme.onPrimary)
+                            } else {
+                                Icon(if (isPlaying) AppIcons.Pause else AppIcons.Play, contentDescription = "Lecture/Pause", modifier = Modifier.size(40.dp))
+                            }
+                        }
+                        IconButton(onClick = player::next, modifier = Modifier.size(56.dp)) {
+                            Icon(AppIcons.Next, contentDescription = "Suivant", modifier = Modifier.size(36.dp))
+                        }
+                    }
+                    PlayerExtrasRow(player)
+                    Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.background))
                 }
             }
-            Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.background))
         }
     }
+}
+
+@Composable
+private fun ImmersiveBackdrop(
+    thumbnail: String?,
+    dimmed: Boolean,
+) {
+    val dim by animateFloatAsState(if (dimmed) 0.65f else 0f)
+    Crossfade(targetState = thumbnail?.resizedThumbnail(1080), modifier = Modifier.fillMaxSize()) { url ->
+        Box(Modifier.fillMaxSize()) {
+            if (url != null) {
+                AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.6f,
+                    modifier = Modifier.fillMaxSize().blur(48.dp),
+                )
+                AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(0.9f).align(Alignment.TopCenter),
+                )
+            }
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.45f),
+                0.14f to Color.Transparent,
+                0.38f to Color.Transparent,
+                0.62f to Color.Black.copy(alpha = 0.82f),
+                1f to Color.Black,
+            ),
+        ),
+    )
+    if (dim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
 }
 
 @Composable
@@ -336,4 +416,83 @@ fun DownloadButton(
                 )
             }
     }
+}
+
+@Composable
+private fun PlayerExtrasRow(player: PlayerController) {
+    val sleepEndsAt by player.sleepEndsAtMs.collectAsState()
+    val sleepAtSongEnd by player.sleepAtSongEnd.collectAsState()
+    val speed by player.speed.collectAsState()
+    var now by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
+    var sleepMenu by remember { mutableStateOf(false) }
+    var speedMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(sleepEndsAt) {
+        while (sleepEndsAt != null) {
+            now = Clock.System.now().toEpochMilliseconds()
+            delay(15_000)
+        }
+    }
+    val sleepLabel =
+        when {
+            sleepAtSongEnd -> "Fin de la chanson"
+            sleepEndsAt != null -> "${(((sleepEndsAt ?: now) - now) / 60_000 + 1).coerceAtLeast(1)} min"
+            else -> "Minuterie"
+        }
+    val active = sleepAtSongEnd || sleepEndsAt != null
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Box {
+            TextButton(onClick = { sleepMenu = true }) {
+                Icon(AppIcons.Timer, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Text(sleepLabel, color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = sleepMenu, onDismissRequest = { sleepMenu = false }) {
+                listOf(15, 30, 45, 60, 90).forEach { minutes ->
+                    DropdownMenuItem(text = { Text("$minutes minutes") }, onClick = {
+                        player.setSleepTimer(minutes)
+                        sleepMenu = false
+                    })
+                }
+                DropdownMenuItem(text = { Text("À la fin de la chanson") }, onClick = {
+                    player.sleepAtEndOfSong()
+                    sleepMenu = false
+                })
+                if (active) {
+                    DropdownMenuItem(text = { Text("Arrêter la minuterie") }, onClick = {
+                        player.cancelSleepTimer()
+                        sleepMenu = false
+                    })
+                }
+            }
+        }
+        Box {
+            TextButton(onClick = { speedMenu = true }) {
+                Text(
+                    "Vitesse ${formatSpeed(speed)}",
+                    color = if (speed != 1f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
+                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { rate ->
+                    DropdownMenuItem(text = { Text(formatSpeed(rate)) }, onClick = {
+                        player.setSpeed(rate)
+                        speedMenu = false
+                    })
+                }
+            }
+        }
+    }
+}
+
+private fun formatSpeed(rate: Float): String {
+    val hundredths = (rate * 100).toInt()
+    val whole = hundredths / 100
+    val frac = hundredths % 100
+    val text =
+        when {
+            frac == 0 -> "$whole"
+            frac % 10 == 0 -> "$whole,${frac / 10}"
+            else -> "$whole,$frac"
+        }
+    return "${text}×"
 }
