@@ -155,6 +155,7 @@ fun UpdateScreen(
             defaultValue = defaultUpdateChannel,
         )
 
+    val isTvLayout = moe.rukamori.archivetune.ui.tv.LocalTvLayout.current
     var commits by remember { mutableStateOf<List<GitCommit>>(emptyList()) }
     var isLoadingCommits by remember { mutableStateOf(true) }
     var latestVersion by remember { mutableStateOf<String?>(null) }
@@ -493,13 +494,16 @@ fun UpdateScreen(
             }
         }
 
-        Updater
-            .getCommitHistory(50, commitRef)
-            .onSuccess {
-                commits = it
-            }.onFailure {
-                commits = emptyList()
-            }
+        // TV: the commit list is a phone extra (each row opens a browser); skip the network call.
+        if (!isTvLayout) {
+            Updater
+                .getCommitHistory(50, commitRef)
+                .onSuccess {
+                    commits = it
+                }.onFailure {
+                    commits = emptyList()
+                }
+        }
         isLoadingCommits = false
     }
 
@@ -646,7 +650,7 @@ fun UpdateScreen(
                 }
             }
 
-            item(key = "commit_history", contentType = "commit_history") {
+            if (!isTvLayout) item(key = "commit_history", contentType = "commit_history") {
                 CommitHistorySection(
                     commits = commits,
                     isLoading = isLoadingCommits,

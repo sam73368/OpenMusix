@@ -151,11 +151,19 @@ object PlexClient {
         "https://app.plex.tv/auth#?clientID=${enc(clientId)}&code=${enc(code)}" +
             "&context%5Bdevice%5D%5Bproduct%5D=${enc(PRODUCT)}"
 
-    suspend fun createPin(clientId: String): PlexPin =
+    /**
+     * [strong] PINs are long codes meant for the browser flow ([authUrl]). A short (non-strong)
+     * PIN is the 4-character code people type at plex.tv/link, used on TV where no browser is
+     * reachable with a remote.
+     */
+    suspend fun createPin(
+        clientId: String,
+        strong: Boolean = true,
+    ): PlexPin =
         withContext(Dispatchers.IO) {
             val body =
                 call(
-                    request(clientId, null, "$PLEX_TV/api/v2/pins?strong=true")
+                    request(clientId, null, "$PLEX_TV/api/v2/pins?strong=$strong")
                         .post(ByteArray(0).toRequestBody())
                         .build(),
                 ).jsonObject

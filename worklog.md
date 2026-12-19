@@ -7483,6 +7483,7 @@ Stage Summary:
 - iPhone users can sign in to YouTube Music and see their playlists, albums and liked songs.
 - If Google refuses the in-app web sign-in, the paste-cookie path still works.
 - 5.2: Radio tab regions + North America (Samy: collapse sections, choose region, more Québec/Canada/USA stations). `RadioArea` chips, foldable `RadioRegion` sections persisted in DataStore, 15 more curated Québec/Canada stations and 11 US ones (directory fallback per country), lazy directory sections per province/state, search across CA+US, bottom padding floor (nav bar + mini player) and an opaque status-bar strip. Built on top of the TV branch (4.7) (PR #6).
+- 5.8: TV check of the 5.2 radio regions (tv-crawl `radio_regions` scenario). Fixed: country chips had no visible focus on TV (tvFocusRing), DOWN from the search pill landed on the chip nearest the pill centre (chip row is now a focusGroup whose `enter` goes to the selected country), section-header chevrons sat at ragged positions (two weights split the free space; title + count now share one weighted Row).
 
 
 ---
@@ -7516,6 +7517,15 @@ Stage Summary:
 - iPhone can keep songs for offline listening and has a settings screen. Downloads only run while the app is open.
 
 ---
+Task ID: home-shortcuts-new-releases
+Agent: Claude (thread "Repenser le menu d'accueil et réparer Nouveautés")
+Task: Make the features hidden behind the home avatar menu discoverable and stop New Releases from listing old releases of followed artists.
+Work Log:
+- Added `HomeShortcutsRow` (ui/screens/HomeShortcuts.kt) under the welcome header on phones: New Releases, Listen Together (respects `ListenTogetherInTopBarKey`), Music recognition, Last.fm stats, News (unread badge from the activity-scoped `NewsViewModel`).
+- `ProfileMenuDialog` rows now carry an accent icon bubble and a one-line description.
+- New Releases: the subscribed-artist sweep kept every release of the last two calendar years, so old singles showed as new. `NewReleaseSweepTracker` records the first sweep of an artist as a baseline (hidden) and only shows releases that appear later, for 30 days. State in `NewReleaseSweepSeenKey` / `NewReleaseSweptArtistsKey`.
+Stage Summary: version 6.9, notes in release-notes/6.9.md. TV home unchanged (no shortcut row; the TV rail is the navigation surface there).
+
 Task ID: IOS-RADIO
 Agent: Claude (Samy's fork)
 

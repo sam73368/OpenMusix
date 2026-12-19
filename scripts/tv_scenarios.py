@@ -146,6 +146,9 @@ SETTINGS_DRILL_KEYS = ["RIGHT", "DOWN", "DOWN", "RIGHT", "DOWN", "DOWN", "DOWN",
 # Radio tab on TV: rail -> list, move through stations, pin one (heart), play one, open the player.
 RADIO_KEYS = ["RIGHT", "DOWN", "DOWN", "DOWN", "RIGHT", "CENTER", "LEFT", "CENTER", "DOWN", "DOWN", "UP", "EXPAND", "DOWN", "BACK", "BACK"]
 
+# Radio country chips (Quebec / Canada / USA) and collapsible region headers, remote only.
+RADIO_REGION_KEYS = ["RIGHT", "DOWN", "RIGHT", "CENTER", "RIGHT", "CENTER", "LEFT", "LEFT", "CENTER", "DOWN", "CENTER", "DOWN", "DOWN", "UP", "UP", "CENTER", "DOWN", "DOWN", "DOWN"]
+
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),
     ("top_songs_page", f"artist/{ARTIST}", TOP_SONGS_KEYS, "all"),
@@ -157,6 +160,10 @@ SCENARIOS = [
     ("player_lyrics", f"artist/{ARTIST}", LYRICS_KEYS, "all"),
     ("player_queue", f"artist/{ARTIST}", QUEUE_KEYS, "all"),
     ("radio_tab", "radio", RADIO_KEYS, "all"),
+    ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
+    # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.
+    # The pill sits above the first category: UP from Account, OK opens the TV keyboard, type "CACHE".
+    ("settings_search", "settings", ["UP", "CENTER", "TAP:c", "TAP:a", "TAP:c", "TAP:h", "TAP:e", "TAP:Done", "DOWN", "DOWN", "CENTER", "BACK", "UP", "UP", "CENTER", "BACK"], "all"),
 ]
 
 # CRAWL_ONLY="radio_tab,player_nav" runs just those scenarios (quick checks of one screen).

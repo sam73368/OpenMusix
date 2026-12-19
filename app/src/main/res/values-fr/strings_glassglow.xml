@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_bar_glass_glow">Halo de verre</string>
+    <string name="navigation_bar_glass_glow_desc">Liseré lumineux et léger reflet sur la barre de navigation et les commandes compactes</string>
+    <string name="navigation_bar_glass_glow_intensity">Intensité du halo de verre</string>
+    <string name="navigation_bar_glass_glow_intensity_desc">Règle la force du liseré et du reflet de la barre de navigation et des commandes compactes. 100 % correspond à l\'aspect par défaut.</string>
+</resources>

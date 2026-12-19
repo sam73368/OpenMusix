@@ -640,7 +640,7 @@
     <string name="hide_scrollbar_desc">Masque les barres de défilement dans toute l\'application</string>
     <string name="hide_search_chrome_while_scrolling">Masquer la barre de recherche et les filtres au défilement</string>
     <string name="hide_search_chrome_while_scrolling_desc">Fait glisser la barre de recherche et les filtres hors de l\'écran pendant le défilement des résultats, et les ramène quand la liste s\'arrête</string>
-    <string name="fork_warning_unofficial">Ceci est un fork non officiel d\'OpenMusix, réalisé uniquement pour mon usage personnel. En cas de problème, je ne le corrigerai probablement jamais, sauf s\'il est grave</string>
+    <string name="fork_warning_unofficial">OpenMusix est basé sur ArchiveTune (GPL-3.0). Ce n\'est pas une application officielle d\'ArchiveTune : signale les problèmes à OpenMusix, pas à l\'équipe d\'ArchiveTune.</string>
     <string name="external_sources">Sources externes</string>
     <string name="telegram_bots_title">Bots Telegram</string>
     <string name="telegram_bots_summary">Collez un bot une fois, puis envoyez-lui des liens de titres pour récupérer des fichiers sans perte.</string>
