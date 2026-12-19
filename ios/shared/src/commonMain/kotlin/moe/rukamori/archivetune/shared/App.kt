@@ -1,0 +1,158 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.platform.NoPlatformServices
+import moe.rukamori.archivetune.shared.platform.PlatformServices
+import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.ui.SigningExpiryBanner
+import moe.rukamori.archivetune.shared.ui.rememberSigningStatus
+import moe.rukamori.archivetune.shared.ui.AppIcons
+import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
+import moe.rukamori.archivetune.shared.ui.OpenMusixNavy
+import moe.rukamori.archivetune.shared.ui.OpenMusixPink
+import moe.rukamori.archivetune.shared.ui.Navigator
+import moe.rukamori.archivetune.shared.ui.Screen
+import moe.rukamori.archivetune.shared.ui.ScreenHeader
+import moe.rukamori.archivetune.shared.ui.Tab
+import moe.rukamori.archivetune.shared.ui.player.FullPlayer
+import moe.rukamori.archivetune.shared.ui.player.MiniPlayer
+import moe.rukamori.archivetune.shared.ui.screens.AlbumScreen
+import moe.rukamori.archivetune.shared.ui.screens.ArtistItemsScreen
+import moe.rukamori.archivetune.shared.ui.screens.ArtistScreen
+import moe.rukamori.archivetune.shared.ui.screens.HomeScreen
+import moe.rukamori.archivetune.shared.ui.screens.LibraryScreen
+import moe.rukamori.archivetune.shared.ui.screens.PlaylistScreen
+import moe.rukamori.archivetune.shared.ui.screens.SearchScreen
+
+private val OpenMusixColors =
+    darkColorScheme(
+        primary = OpenMusixCyan,
+        onPrimary = Color(0xFF00222B),
+        primaryContainer = Color(0xFF123A52),
+        onPrimaryContainer = Color(0xFFCDF6FF),
+        secondary = OpenMusixPink,
+        onSecondary = Color(0xFF3E0024),
+        background = OpenMusixNavy,
+        surface = OpenMusixNavy,
+        surfaceVariant = Color(0xFF1A2440),
+        surfaceContainerHigh = Color(0xFF1A2440),
+    )
+
+@Composable
+fun App(
+    player: PlayerController,
+    platform: PlatformServices = NoPlatformServices,
+    library: LibraryStore = remember { LibraryStore(InMemoryStorage()) },
+) {
+    setSingletonImageLoaderFactory { context ->
+        ImageLoader
+            .Builder(context)
+            .components { add(KtorNetworkFetcherFactory()) }
+            .build()
+    }
+    CompositionLocalProvider(LocalLibrary provides library) {
+        MaterialTheme(colorScheme = OpenMusixColors) {
+            val navigator = remember { Navigator() }
+            var playerExpanded by remember { mutableStateOf(false) }
+            val signingStatus = rememberSigningStatus(platform)
+
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                        SigningExpiryBanner(signingStatus, platform)
+                        Box(
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                        ) {
+                            val padding = PaddingValues(bottom = 8.dp)
+                            when (val screen = navigator.current) {
+                                is Screen.Album -> AlbumScreen(screen, navigator, player, padding)
+                                is Screen.Artist -> ArtistScreen(screen, navigator, player, padding)
+                                is Screen.Playlist -> PlaylistScreen(screen, navigator, player, padding)
+                                is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
+                                null ->
+                                    when (navigator.tab.value) {
+                                        Tab.HOME -> HomeScreen(navigator, player, padding)
+                                        Tab.SEARCH -> SearchScreen(navigator, player, padding)
+                                        Tab.LIBRARY -> LibraryScreen(navigator, player, padding, signingStatus, platform)
+                                    }
+                            }
+                        }
+                        MiniPlayer(player = player, onExpand = { playerExpanded = true })
+                        NavigationBar {
+                            TabItem(navigator, Tab.HOME, "Accueil") { Icon(AppIcons.Home, contentDescription = null) }
+                            TabItem(navigator, Tab.SEARCH, "Recherche") { Icon(AppIcons.Search, contentDescription = null) }
+                            TabItem(navigator, Tab.LIBRARY, "Bibliothèque") { Icon(AppIcons.Library, contentDescription = null) }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = playerExpanded,
+                        enter = slideInVertically(initialOffsetY = { it }),
+                        exit = slideOutVertically(targetOffsetY = { it }),
+                    ) {
+                        FullPlayer(player = player, onCollapse = { playerExpanded = false })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.TabItem(
+    navigator: Navigator,
+    tab: Tab,
+    label: String,
+    icon: @Composable () -> Unit,
+) {
+    NavigationBarItem(
+        selected = navigator.tab.value == tab,
+        onClick = { navigator.selectTab(tab) },
+        icon = icon,
+        label = { Text(label) },
+    )
+}
