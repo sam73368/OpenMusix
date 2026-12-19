@@ -64,6 +64,14 @@ fun SettingsScreen(
         item { SettingsSection("Lecture") }
         item {
             SwitchRow(
+                title = "Lecteur immersif",
+                subtitle = "La pochette remplit l'écran du lecteur, avec les commandes en blanc par-dessus.",
+                checked = settings.immersivePlayer,
+                onChange = { value -> settingsStore.update { it.copy(immersivePlayer = value) } },
+            )
+        }
+        item {
+            SwitchRow(
                 title = "Continuer avec la radio",
                 subtitle = "Quand la file se termine, enchaîner avec des chansons semblables.",
                 checked = settings.radioWhenQueueEnds,
