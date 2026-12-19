@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_shortcuts_title">SHORTCUTS</string>
     <string name="home_shortcut_new_releases_subtitle">Latest albums and singles</string>
     <string name="home_shortcut_listen_together_subtitle">Listen with friends in sync</string>
-    <string name="home_shortcut_recognition_title">Identify a song</string>
     <string name="home_shortcut_recognition_subtitle">Find what is playing around you</string>
-    <string name="home_shortcut_lastfm_title">My stats</string>
     <string name="home_shortcut_lastfm_subtitle">Your Last.fm listening</string>
-    <string name="home_shortcut_news_title">News</string>
     <string name="home_shortcut_news_subtitle">What is new in the app</string>
 </resources>
