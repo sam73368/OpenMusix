@@ -14,9 +14,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.radio.DirectoryStation
+import moe.rukamori.archivetune.radio.RadioRegion
 import moe.rukamori.archivetune.radio.RadioStations
 import moe.rukamori.archivetune.radio.RadioStreamResolver
 import java.text.Normalizer
@@ -34,8 +36,9 @@ sealed interface DirectoryState {
 
 @OptIn(FlowPreview::class)
 class RadioViewModel : ViewModel() {
-    private val _quebec = MutableStateFlow<DirectoryState>(DirectoryState.Loading)
-    val quebec: StateFlow<DirectoryState> = _quebec.asStateFlow()
+    /** Directory stations of each section that has been opened (see [RadioRegion.hasDirectory]). */
+    private val _directory = MutableStateFlow<Map<RadioRegion, DirectoryState>>(emptyMap())
+    val directory: StateFlow<Map<RadioRegion, DirectoryState>> = _directory.asStateFlow()
 
     /** Logo found in the directory for each curated station id. */
     private val _logos = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -48,33 +51,50 @@ class RadioViewModel : ViewModel() {
     val searchResults: StateFlow<DirectoryState?> = _searchResults.asStateFlow()
 
     private var searchJob: Job? = null
+    private val loading = HashSet<RadioRegion>()
 
     init {
-        loadQuebec()
+        // Québec's directory list also gives the curated Québec stations their logos: load it right away.
+        load(RadioRegion.QUEBEC_MORE)
     }
 
-    fun loadQuebec() {
-        _quebec.value = DirectoryState.Loading
+    /** Loads a section's directory stations the first time it is opened. */
+    fun ensureLoaded(region: RadioRegion) {
+        if (!region.hasDirectory) return
+        val current = _directory.value[region]
+        if (current is DirectoryState.Loaded || region in loading) return
+        load(region)
+    }
+
+    fun load(region: RadioRegion) {
+        if (!region.hasDirectory || !loading.add(region)) return
+        _directory.update { it + (region to DirectoryState.Loading) }
         viewModelScope.launch {
-            val stations = withContext(Dispatchers.IO) { runCatching { RadioStreamResolver.quebecStations() }.getOrNull() }
+            val stations =
+                withContext(Dispatchers.IO) { runCatching { RadioStreamResolver.regionStations(region) }.getOrNull() }
+            loading -= region
             if (stations.isNullOrEmpty()) {
-                _quebec.value = DirectoryState.Failed
+                _directory.update { it + (region to DirectoryState.Failed) }
                 return@launch
             }
+            // Curated stations of the same country are listed in their own sections: take their
+            // logo from the directory, and (in Québec's list) do not list them twice.
             val curatedLogos = HashMap<String, String>()
             val usedByCurated = HashSet<String>()
-            RadioStations.all.forEach { station ->
-                val tokens = fold(station.directoryQuery ?: station.name).split(' ').filter { it.isNotBlank() }
-                stations
-                    .firstOrNull { candidate -> tokens.all { fold(candidate.name).contains(it) } }
-                    ?.let { match ->
-                        usedByCurated += match.uuid
-                        match.favicon?.let { curatedLogos[station.id] = it }
-                    }
-            }
-            _logos.value = curatedLogos
-            // The curated stations are listed above: only show the others here.
-            _quebec.value = DirectoryState.Loaded(stations.filterNot { it.uuid in usedByCurated })
+            RadioStations.all
+                .filter { it.region.area.countryCode == region.area.countryCode }
+                .forEach { station ->
+                    val tokens = fold(station.directoryQuery ?: station.name).split(' ').filter { it.isNotBlank() }
+                    stations
+                        .firstOrNull { candidate -> tokens.all { fold(candidate.name).contains(it) } }
+                        ?.let { match ->
+                            usedByCurated += match.uuid
+                            match.favicon?.let { curatedLogos[station.id] = it }
+                        }
+                }
+            _logos.update { curatedLogos + it }
+            val shown = if (region == RadioRegion.QUEBEC_MORE) stations.filterNot { it.uuid in usedByCurated } else stations
+            _directory.update { it + (region to DirectoryState.Loaded(shown)) }
         }
     }
 
@@ -90,7 +110,7 @@ class RadioViewModel : ViewModel() {
             viewModelScope.launch {
                 delay(400)
                 val results =
-                    withContext(Dispatchers.IO) { runCatching { RadioStreamResolver.search(value.trim()) }.getOrNull() }
+                    withContext(Dispatchers.IO) { runCatching { RadioStreamResolver.searchNorthAmerica(value.trim()) }.getOrNull() }
                 _searchResults.value = if (results == null) DirectoryState.Failed else DirectoryState.Loaded(results)
             }
     }

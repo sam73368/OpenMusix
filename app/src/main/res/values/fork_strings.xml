@@ -404,11 +404,7 @@
     <string name="about_inspired_by_archivetune">Largely inspired by ArchiveTune · original team</string>
     <string name="radio_tab">Radio</string>
     <string name="radio_live">LIVE</string>
-    <string name="radio_search_hint">Search a station in Canada</string>
-    <string name="radio_region_montreal">Montréal</string>
-    <string name="radio_region_quebec_city">Québec City</string>
-    <string name="radio_region_regions">Elsewhere in Québec</string>
-    <string name="radio_more_quebec">More Québec stations</string>
+    <string name="radio_search_hint">Search a station in Canada or the US</string>
     <string name="radio_search_results">Search results</string>
     <string name="radio_no_results">No station found</string>
     <string name="radio_loading_failed">Couldn\'t load the station directory</string>
@@ -417,4 +413,9 @@
     <string name="radio_favorites">Favorites</string>
     <string name="radio_pin">Pin to favorites</string>
     <string name="radio_unpin">Remove from favorites</string>
+    <string name="radio_area_quebec">Québec</string>
+    <string name="radio_area_canada">Canada</string>
+    <string name="radio_area_usa">United States</string>
+    <string name="radio_expand_section">Show the stations</string>
+    <string name="radio_collapse_section">Hide the stations</string>
 </resources>

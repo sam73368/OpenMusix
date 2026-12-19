@@ -132,7 +132,7 @@ object RadioStreamResolver {
         val query = station.directoryQuery
         if (query != null) {
             val match =
-                runCatching { search(query, limit = 15) }
+                runCatching { search(query, limit = 15, countryCode = station.countryCode) }
                     .getOrDefault(emptyList())
                     .let { bestMatch(station, it) }
             if (match != null) {
@@ -189,27 +189,50 @@ object RadioStreamResolver {
             ProbeResult.DEAD
         }
 
-    /** Stations of the Radio Browser directory matching [query] in Canada, most listened first. */
+    /** Stations of the Radio Browser directory matching [query] in [countryCode], most listened first. */
     fun search(
         query: String,
         limit: Int = 40,
+        countryCode: String = "CA",
     ): List<DirectoryStation> {
         val path =
-            "/json/stations/search?name=${query.urlEncode()}&countrycode=CA&hidebroken=true" +
+            "/json/stations/search?name=${query.urlEncode()}&countrycode=$countryCode&hidebroken=true" +
                 "&order=clickcount&reverse=true&limit=$limit"
         return directoryGet(path)?.let(::parseStations).orEmpty()
     }
 
-    /** The most listened stations of the Radio Browser directory located in Québec. */
-    fun quebecStations(limit: Int = 150): List<DirectoryStation> {
+    /** Search of the Radio tab: Canada first, then the United States. */
+    fun searchNorthAmerica(
+        query: String,
+        limit: Int = 40,
+    ): List<DirectoryStation> {
         val seen = HashSet<String>()
-        return listOf("Quebec", "Québec")
-            .flatMap { state ->
-                directoryGet(
-                    "/json/stations/search?state=${state.urlEncode()}&countrycode=CA&hidebroken=true" +
-                        "&order=clickcount&reverse=true&limit=$limit",
-                )?.let(::parseStations).orEmpty()
-            }.filter { seen.add(it.uuid) }
+        return (search(query, limit, "CA") + search(query, limit, "US")).filter { seen.add(it.uuid) }
+    }
+
+    /** The most listened stations of the Radio Browser directory located in Québec. */
+    fun quebecStations(limit: Int = 150): List<DirectoryStation> = regionStations(RadioRegion.QUEBEC_MORE, limit)
+
+    /**
+     * The most listened stations of the directory for a section of the Radio tab:
+     * the whole country for a "top" section, else the stations of its states/provinces.
+     */
+    fun regionStations(
+        region: RadioRegion,
+        limit: Int = 100,
+    ): List<DirectoryStation> {
+        val country = region.area.countryCode
+        val base = "&countrycode=$country&hidebroken=true&order=clickcount&reverse=true&limit=$limit"
+        val seen = HashSet<String>()
+        val lists =
+            if (region.directoryTop) {
+                listOf(directoryGet("/json/stations/search?$base")?.let(::parseStations).orEmpty())
+            } else {
+                region.directoryStates.map { state ->
+                    directoryGet("/json/stations/search?state=${state.urlEncode()}$base")?.let(::parseStations).orEmpty()
+                }
+            }
+        return lists.flatten().filter { seen.add(it.uuid) }
     }
 
     private fun directoryGet(path: String): String? {
