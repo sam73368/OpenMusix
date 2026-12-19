@@ -50,6 +50,10 @@ import moe.rukamori.archivetune.shared.radio.LocalRadioFavorites
 import moe.rukamori.archivetune.shared.ui.screens.PlexAlbumScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlexArtistScreen
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
+import moe.rukamori.archivetune.shared.scrobble.LocalScrobble
+import moe.rukamori.archivetune.shared.scrobble.ScrobbleStore
+import moe.rukamori.archivetune.shared.stats.LocalStats
+import moe.rukamori.archivetune.shared.stats.StatsStore
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.screens.RadioScreen
 import moe.rukamori.archivetune.shared.settings.SettingsStore
@@ -104,6 +108,8 @@ fun App(
     settings: SettingsStore = remember { SettingsStore(InMemoryStorage()) },
     radioFavorites: RadioFavoritesStore = remember { RadioFavoritesStore(InMemoryStorage()) },
     plex: PlexStore = remember { PlexStore(platform, InMemoryStorage(), MainScope()) },
+    scrobble: ScrobbleStore = remember { ScrobbleStore(platform, InMemoryStorage(), MainScope()) },
+    stats: StatsStore = remember { StatsStore(InMemoryStorage()) },
 ) {
     setSingletonImageLoaderFactory { context ->
         ImageLoader
@@ -111,7 +117,7 @@ fun App(
             .components { add(KtorNetworkFetcherFactory()) }
             .build()
     }
-    CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account, LocalDownloads provides downloads, LocalSettings provides settings, LocalRadioFavorites provides radioFavorites, LocalPlex provides plex) {
+    CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account, LocalDownloads provides downloads, LocalSettings provides settings, LocalRadioFavorites provides radioFavorites, LocalPlex provides plex, LocalScrobble provides scrobble, LocalStats provides stats) {
         MaterialTheme(colorScheme = OpenMusixColors) {
             val navigator = remember { Navigator() }
             var playerExpanded by remember { mutableStateOf(false) }

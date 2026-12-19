@@ -9,6 +9,16 @@ package moe.rukamori.archivetune.shared
 
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.shared.radio.isRadioMediaId
+import moe.rukamori.archivetune.shared.scrobble.ListenListener
+import moe.rukamori.archivetune.shared.scrobble.ListenTracker
+import moe.rukamori.archivetune.shared.scrobble.ScrobbleStore
+import moe.rukamori.archivetune.shared.stats.StatsStore
+import kotlin.time.Clock
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.LibraryStore
@@ -45,5 +55,35 @@ fun MainViewController(
             radioWhenQueueEnds = { settings.current.radioWhenQueueEnds },
             plexStreamUrl = plex::streamUrl,
         )
-    return ComposeUIViewController { App(player, platform, library, account, downloads, settings, radioFavorites, plex) }
+    val scrobble = ScrobbleStore(platform, UserDefaultsStorage(), scope)
+    val stats = StatsStore(UserDefaultsStorage())
+    val tracker =
+        ListenTracker(
+            object : ListenListener {
+                override fun onNowPlaying(song: SongItem) = scrobble.nowPlaying(song)
+
+                override fun onScrobble(
+                    song: SongItem,
+                    startedAtSec: Long,
+                ) = scrobble.scrobble(song, startedAtSec)
+
+                override fun onListenEnded(
+                    song: SongItem,
+                    startedAtMs: Long,
+                    listenedMs: Long,
+                ) {
+                    if (settings.current.recordHistory) stats.record(song, startedAtMs, listenedMs)
+                }
+            },
+        )
+    scope.launch {
+        scrobble.flushPending()
+        while (isActive) {
+            val song = player.currentSong?.takeUnless { it.id.isRadioMediaId() }
+            val key = song?.let { "${player.playGeneration}:${it.id}" }
+            tracker.tick(song, key, player.isPlaying.value, Clock.System.now().toEpochMilliseconds())
+            delay(1000)
+        }
+    }
+    return ComposeUIViewController { App(player, platform, library, account, downloads, settings, radioFavorites, plex, scrobble, stats) }
 }

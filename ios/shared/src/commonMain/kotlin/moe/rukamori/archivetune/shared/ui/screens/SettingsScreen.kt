@@ -115,6 +115,9 @@ fun SettingsScreen(
         item { SettingsSection("Compte") }
         item { AccountCard() }
 
+        item { SettingsSection("Scrobbling") }
+        item { ScrobbleCards() }
+
         item { SettingsSection("Application") }
         item { InfoRow("Version", platform.appVersion()) }
         item { SigningInfoCard(signingStatus, platform) }
