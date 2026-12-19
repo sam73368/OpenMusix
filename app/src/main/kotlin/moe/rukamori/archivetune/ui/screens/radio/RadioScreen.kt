@@ -9,6 +9,7 @@
 package moe.rukamori.archivetune.ui.screens.radio
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,6 +95,7 @@ import moe.rukamori.archivetune.ui.tv.tvFocusRing
 import moe.rukamori.archivetune.utils.rememberPreference
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -251,18 +253,40 @@ fun RadioScreen(
         }
 
         item(key = "areas", contentType = "areas") {
+            // TV: entering the chip row (DOWN from the wide search pill) lands on the
+            // selected country, not on whichever chip is nearest the pill's centre, and
+            // the focused chip gets the TV focus ring (M3's focus tint is invisible on TV).
+            val chipRequesters = remember { RadioArea.entries.associateWith { FocusRequester() } }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                        .then(
+                            if (tv) {
+                                Modifier
+                                    .focusProperties { enter = { chipRequesters.getValue(area) } }
+                                    .focusGroup()
+                            } else {
+                                Modifier
+                            },
+                        ).horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 RadioArea.entries.forEach { entry ->
+                    val chipFocus = rememberTvFocusState()
                     FilterChip(
                         selected = entry == area,
                         onClick = { areaName = entry.name },
+                        modifier =
+                            if (tv) {
+                                Modifier
+                                    .tvFocusRing(chipFocus, 8.dp, 2.dp)
+                                    .focusRequester(chipRequesters.getValue(entry))
+                                    .onFocusChanged { chipFocus.focused = it.isFocused }
+                            } else {
+                                Modifier
+                            },
                         label = {
                             Text(
                                 stringResource(
@@ -408,6 +432,9 @@ private fun LazyListScope.sectionHeader(
                     .clickable(onClick = onToggle)
                     .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         ) {
+            // Title + count share one weighted slot so the chevron always sits at the end
+            // (two weights split the free space and left the chevrons at ragged positions).
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
             Text(
                 text = title(),
                 style = MaterialTheme.typography.titleMedium,
@@ -429,7 +456,7 @@ private fun LazyListScope.sectionHeader(
                             .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
-            Spacer(Modifier.weight(1f))
+            }
             Icon(
                 painter = painterResource(if (expanded) R.drawable.expand_less else R.drawable.expand_more),
                 contentDescription =

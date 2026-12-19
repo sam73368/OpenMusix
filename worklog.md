@@ -7483,6 +7483,7 @@ Stage Summary:
 - iPhone users can sign in to YouTube Music and see their playlists, albums and liked songs.
 - If Google refuses the in-app web sign-in, the paste-cookie path still works.
 - 5.2: Radio tab regions + North America (Samy: collapse sections, choose region, more Québec/Canada/USA stations). `RadioArea` chips, foldable `RadioRegion` sections persisted in DataStore, 15 more curated Québec/Canada stations and 11 US ones (directory fallback per country), lazy directory sections per province/state, search across CA+US, bottom padding floor (nav bar + mini player) and an opaque status-bar strip. Built on top of the TV branch (4.7) (PR #6).
+- 5.8: TV check of the 5.2 radio regions (tv-crawl `radio_regions` scenario). Fixed: country chips had no visible focus on TV (tvFocusRing), DOWN from the search pill landed on the chip nearest the pill centre (chip row is now a focusGroup whose `enter` goes to the selected country), section-header chevrons sat at ragged positions (two weights split the free space; title + count now share one weighted Row).
 
 
 ---
