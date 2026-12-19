@@ -8,6 +8,11 @@ name: Fork update build
 #                                                     installs next to the regular app as ...archivetune.lite)
 #            app-gms-tv-armeabi-nightly.apk         (Android TV / Fire TV / Mi Box: 32-bit ARM, which every TV
 #                                                     box runs, so the TV app's updater finds its own APK too)
+#            OpenMusix-<version>-ios.ipa            (iPhone/iPad, unsigned: SideStore/AltStore sign it on the device;
+#                                                     optional, a failed iOS build never blocks the Android release)
+#            openmusix-sidestore.json               (SideStore/AltStore source: add
+#                                                     https://github.com/<owner>/<repo>/releases/latest/download/openmusix-sidestore.json
+#                                                     once, and SideStore offers every new iOS build as an update)
 #   * body   <!-- at-build:<versionCode> -->        (build number compared with BuildConfig.VERSION_CODE)
 # Installed apps poll Updater.OWNER's releases, see the higher build number, then download and
 # install it. The versionCode (100000 + run number) always grows, so every run is "newer".
@@ -130,8 +135,14 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  ios:
+    name: Build iOS IPA
+    uses: ./.github/workflows/build_ios.yml
+
   release:
-    needs: build
+    needs: [build, ios]
+    # The iOS build is best effort: the Android release goes out even when it fails.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -191,6 +202,10 @@ jobs:
             echo "- Téléphone : \`app-gms-mobile-universal-nightly.apk\`"
             echo "- Télé (Android TV, Fire TV, Mi Box, Google TV) : \`app-gms-tv-armeabi-nightly.apk\`"
             echo "- Lite (vieux appareils ou peu de mémoire, Android 9+) : \`app-gms-lite-armeabi-nightly.apk\`"
+            if [ -f dist/OpenMusix-ios.ipa ]; then
+              echo "- iPhone / iPad (aperçu) : \`OpenMusix-${APP_VERSION_NAME}-ios.ipa\` — à installer avec SideStore ou AltStore."
+              echo "  Mises à jour automatiques : ajoute la source https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/openmusix-sidestore.json dans SideStore."
+            fi
             echo
             echo "$CHANGES"
             echo
@@ -198,7 +213,20 @@ jobs:
             echo "<!-- at-build:${VERSION_CODE_OVERRIDE} -->"
           } > release-notes.md
 
-          gh release create "$TAG" dist/app-gms-mobile-universal-nightly.apk dist/app-gms-tv-armeabi-nightly.apk dist/app-gms-lite-armeabi-nightly.apk \
+          ASSETS=(dist/app-gms-mobile-universal-nightly.apk dist/app-gms-tv-armeabi-nightly.apk dist/app-gms-lite-armeabi-nightly.apk)
+          if [ -f dist/OpenMusix-ios.ipa ]; then
+            IPA="OpenMusix-${APP_VERSION_NAME}-ios.ipa"
+            mv dist/OpenMusix-ios.ipa "dist/$IPA"
+            python3 .github/scripts/sidestore_source.py \
+              --repo "$GITHUB_REPOSITORY" --tag "$TAG" --ipa "dist/$IPA" \
+              --version "$APP_VERSION_NAME" --build "$VERSION_CODE_OVERRIDE" \
+              --notes "$CHANGES" --out dist/openmusix-sidestore.json
+            ASSETS+=("dist/$IPA" dist/openmusix-sidestore.json)
+          else
+            echo "::warning::No iOS IPA this time: the release carries the Android APKs only."
+          fi
+
+          gh release create "$TAG" "${ASSETS[@]}" \
             --target "$GITHUB_SHA" \
             --latest \
             --title "OpenMusix ${APP_VERSION_NAME} (build ${VERSION_CODE_OVERRIDE})" \

@@ -7447,3 +7447,20 @@ Stage Summary:
 - Same 1.6 release: the update page showed "1.0 (build 400008)" for the 1.5 release because `getCanaryReleaseVersionName` used the INSTALLED `BuildConfig.VERSION_NAME`; it now reads the version from the release title ("OpenMusix 1.5 (build N)"). Release notes: `fork-update.yml` uses hand-written French notes from `release-notes/<baseVersionName>.md` when present (1.6 and 1.7 added), and the APK list is in French. Shipped as 1.7 (1.6 was already published from e67d32e).
 - 1.7 also: radio favorites. `radio/RadioFavorites.kt` (JSON list in DataStore `RadioFavoritesKey`: media id, name, subtitle, artwork), heart button on every station row, "Favoris" section at the top of the Radio tab (hidden while searching).
 - 2.2: change album cover (PR #4). `covers/` package: `AlbumCoverSearch` (iTunes, Deezer, MusicBrainz/Cover Art Archive), `AlbumCoverPickerDialog` from AlbumMenu, `AlbumCoverOverrides` (SharedPreferences `album_cover_overrides`, consulted by Plex sync, DAO album insert/update, song metadata) and `AlbumCoverEditor` (writes album + songs, phone image copied to filesDir/album_covers, restore original).
+
+
+Task ID: IOS-OPENMUSIX
+Agent: Claude (Samy's fork)
+
+Task: Make OpenMusix available on iOS (same app as Android, installed with SideStore).
+
+Work Log:
+- Merged the `ios-port` branch (Kotlin Multiplatform `ios/shared` + SwiftUI `ios/iosApp`, steps 0-1) into the current main. `core` now points to sam73368/core `openmusix-ios`: the 18.0 core Android uses, without `java.util.Locale` in the shared parsers and with an explicit `JvmInline` import (Kotlin/Native).
+- iOS rebrand: OpenMusix name, app icon from the neon logo (asset catalog), cyan/pink/navy colour scheme, OpenMusix in the signing-expiry banner. IPA version = `baseVersionName`, build = 400000 + run number.
+- `fork-update.yml` calls `build_ios.yml` and attaches `OpenMusix-<version>-ios.ipa` and `openmusix-sidestore.json` (written by `.github/scripts/sidestore_source.py`) to each release; the iOS build is best effort and never blocks the Android release.
+- iOS library (step 2, first part): `shared/library/LibraryStore` (favourite songs, saved albums and playlists, listening history capped at 300; one JSON document in NSUserDefaults through `UserDefaultsStorage`), heart button in the full player, save button on album and playlist pages, Library tab with Favoris / Albums / Playlists / Historique. `LibraryStoreTest` (JVM).
+- Nothing compiled locally.
+
+Stage Summary:
+- Every release now carries an iPhone IPA; adding the SideStore source once gives automatic iOS updates.
+- Still missing on iOS: YouTube account sign-in, lyrics, downloads, settings.
