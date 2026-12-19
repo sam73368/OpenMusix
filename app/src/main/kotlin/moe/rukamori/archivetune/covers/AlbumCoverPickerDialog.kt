@@ -68,6 +68,14 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalDatabase
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.tv.LocalTvLayout
+import moe.rukamori.archivetune.ui.tv.TvTokens
+import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
+import moe.rukamori.archivetune.ui.tv.tvFocusRing
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
 
 /**
  * Full-screen picker opened from the album menu: searches album-art catalogues,
@@ -95,6 +103,19 @@ fun AlbumCoverPickerDialog(
     var selected by remember { mutableStateOf<CoverCandidate?>(null) }
     var saving by remember { mutableStateOf(false) }
     val hasOverride = remember { AlbumCoverOverrides.hasOverride(albumId) }
+    // TV: the field is filled from the TV keyboard (no IME "search" action), so a
+    // changed query searches by itself; there is no photo picker on a TV.
+    val tv = LocalTvLayout.current
+    val firstFocus = remember { FocusRequester() }
+
+    if (tv) {
+        LaunchedEffect(query) {
+            val trimmed = query.trim()
+            if (trimmed.isEmpty() || trimmed == submitted) return@LaunchedEffect
+            delay(350)
+            submitted = trimmed
+        }
+    }
 
     LaunchedEffect(submitted) {
         loading = true
@@ -138,13 +159,20 @@ fun AlbumCoverPickerDialog(
                         .fillMaxSize()
                         .statusBarsPadding()
                         .navigationBarsPadding()
-                        .imePadding(),
+                        .imePadding()
+                        .then(
+                            if (tv) {
+                                Modifier.padding(horizontal = TvTokens.ScreenPaddingHorizontal, vertical = TvTokens.ScreenPaddingVertical)
+                            } else {
+                                Modifier
+                            },
+                        ),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                 ) {
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.focusRequester(firstFocus)) {
                         Icon(painterResource(R.drawable.close), contentDescription = stringResource(R.string.album_cover_close))
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -162,7 +190,14 @@ fun AlbumCoverPickerDialog(
                     }
                 }
 
-                OutlinedTextField(
+                if (tv) {
+                    moe.rukamori.archivetune.ui.tv.TvTextEntryPill(
+                        text = query,
+                        placeholder = stringResource(R.string.album_cover_search_hint),
+                        onTextChange = { query = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+                } else OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
@@ -188,14 +223,16 @@ fun AlbumCoverPickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    FilledTonalButton(
-                        onClick = {
-                            pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                    ) {
-                        Icon(painterResource(R.drawable.image), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.album_cover_from_device))
+                    if (!tv) {
+                        FilledTonalButton(
+                            onClick = {
+                                pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                        ) {
+                            Icon(painterResource(R.drawable.image), contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(8.dp))
+                            Text(stringResource(R.string.album_cover_from_device))
+                        }
                     }
                     if (hasOverride) {
                         TextButton(
@@ -227,7 +264,7 @@ fun AlbumCoverPickerDialog(
                             )
                         else ->
                             LazyVerticalGrid(
-                                columns = GridCells.Adaptive(150.dp),
+                                columns = if (tv) GridCells.Fixed(6) else GridCells.Adaptive(150.dp),
                                 contentPadding = PaddingValues(12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -236,6 +273,7 @@ fun AlbumCoverPickerDialog(
                                 items(visible, key = { it.url }) { candidate ->
                                     CoverTile(
                                         candidate = candidate,
+                                        tv = tv,
                                         onClick = { selected = candidate },
                                         onError = { if (candidate.url !in failed) failed += candidate.url },
                                     )
@@ -246,7 +284,26 @@ fun AlbumCoverPickerDialog(
             }
         }
 
+        // Remote: start on the close button so the first D-pad press lands inside the dialog.
+        if (tv) {
+            LaunchedEffect(Unit) {
+                repeat(5) {
+                    delay(80)
+                    if (runCatching { firstFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+                }
+            }
+        }
+
         selected?.let { candidate ->
+            val useFocus = remember { FocusRequester() }
+            if (tv) {
+                LaunchedEffect(candidate) {
+                    repeat(5) {
+                        delay(80)
+                        if (runCatching { useFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+                    }
+                }
+            }
             AlertDialog(
                 onDismissRequest = { if (!saving) selected = null },
                 title = { Text(stringResource(R.string.album_cover_preview)) },
@@ -276,7 +333,7 @@ fun AlbumCoverPickerDialog(
                     }
                 },
                 confirmButton = {
-                    TextButton(enabled = !saving, onClick = { save(candidate.url) }) {
+                    TextButton(enabled = !saving, onClick = { save(candidate.url) }, modifier = Modifier.focusRequester(useFocus)) {
                         Text(stringResource(R.string.album_cover_use))
                     }
                 },
@@ -295,10 +352,25 @@ private fun CoverCandidate.sourceLabel(): String = listOfNotNull(source, size?.l
 @Composable
 private fun CoverTile(
     candidate: CoverCandidate,
+    tv: Boolean,
     onClick: () -> Unit,
     onError: () -> Unit,
 ) {
-    Column(modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
+    val focus = rememberTvFocusState()
+    Column(
+        modifier =
+            Modifier
+                .then(
+                    if (tv) {
+                        Modifier
+                            .tvFocusRing(focus, 12.dp)
+                            .onFocusChanged { focus.focused = it.isFocused }
+                    } else {
+                        Modifier
+                    },
+                ).clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick),
+    ) {
         AsyncImage(
             model = candidate.previewUrl,
             contentDescription = candidate.title,

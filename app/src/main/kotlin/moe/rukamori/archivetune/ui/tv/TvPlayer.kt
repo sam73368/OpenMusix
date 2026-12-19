@@ -513,9 +513,16 @@ private fun TvSeekBar(
                     },
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(makeTimeString(position), style = TvTokens.Caption, color = TvTokens.OnSurfaceMuted)
+            // Live radio: "LIVE" (or how far behind the live edge) and no end time.
             Text(
-                if (seekable) "−" + makeTimeString((duration - position).coerceAtLeast(0L)) else "",
+                moe.rukamori.archivetune.ui.player.playerPositionText(position, duration),
+                style = TvTokens.Caption,
+                color = TvTokens.OnSurfaceMuted,
+            )
+            Text(
+                moe.rukamori.archivetune.ui.player.playerEndTimeText(
+                    if (seekable) "−" + makeTimeString((duration - position).coerceAtLeast(0L)) else "",
+                ),
                 style = TvTokens.Caption,
                 color = TvTokens.OnSurfaceMuted,
             )

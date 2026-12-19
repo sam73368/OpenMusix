@@ -404,9 +404,14 @@ private fun TvRailTimes(
 ) {
     val duration = durationMs()
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(makeTimeString(positionMs()), style = TvTokens.Caption, color = TvTokens.OnSurfaceMuted, maxLines = 1)
         Text(
-            if (duration > 0L) makeTimeString(duration) else "",
+            moe.rukamori.archivetune.ui.player.playerPositionText(positionMs(), duration),
+            style = TvTokens.Caption,
+            color = TvTokens.OnSurfaceMuted,
+            maxLines = 1,
+        )
+        Text(
+            moe.rukamori.archivetune.ui.player.playerEndTimeText(if (duration > 0L) makeTimeString(duration) else ""),
             style = TvTokens.Caption,
             color = TvTokens.OnSurfaceMuted,
             maxLines = 1,
