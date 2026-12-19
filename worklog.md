@@ -7481,3 +7481,17 @@ Work Log:
 Stage Summary:
 - iPhone users can sign in to YouTube Music and see their playlists, albums and liked songs.
 - If Google refuses the in-app web sign-in, the paste-cookie path still works.
+
+---
+Task ID: IOS-LYRICS
+Agent: Claude (Samy's fork)
+
+Task: Lyrics in the iOS player.
+
+Work Log:
+- `shared/lyrics/Lyrics.kt`: `LrcParser` (multi-tag LRC lines, 1-3 digit fractions, binary search for the current line). `LyricsRepository`: LrcLib `/api/get` (title, first artist, album, duration) then `/api/search` with a 5 s duration tolerance, synced first, plain or instrumental otherwise; video suffixes stripped from titles; in-memory cache per song id.
+- `ui/player/LyricsView.kt`: lyrics button in the full player header (exclusive with the queue), synced lines highlighted and auto-scrolled, tap a line to seek.
+- `LyricsTest` (JVM). Nothing compiled locally.
+
+Stage Summary:
+- iPhone shows synced lyrics from LrcLib. Android's other lyrics providers are not ported yet.

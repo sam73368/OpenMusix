@@ -131,6 +131,7 @@ fun FullPlayer(
     val error by player.error.collectAsState()
     val queueTitle by player.queueTitle.collectAsState()
     var showQueue by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
     var seekPosition by remember { mutableStateOf<Float?>(null) }
     val song = queue.getOrNull(index)
     val library = LocalLibrary.current
@@ -153,12 +154,39 @@ fun FullPlayer(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { showQueue = !showQueue }) {
+                IconButton(
+                    onClick = {
+                        showLyrics = !showLyrics
+                        if (showLyrics) showQueue = false
+                    },
+                ) {
+                    Icon(AppIcons.Lyrics, contentDescription = "Paroles", tint = if (showLyrics) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                }
+                IconButton(
+                    onClick = {
+                        showQueue = !showQueue
+                        if (showQueue) showLyrics = false
+                    },
+                ) {
                     Icon(AppIcons.Queue, contentDescription = "File d'attente", tint = if (showQueue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                 }
             }
 
-            if (showQueue) {
+            if (showLyrics) {
+                Text(
+                    song?.title.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                LyricsView(
+                    song = song,
+                    positionMs = position,
+                    onSeek = player::seekTo,
+                    modifier = Modifier.weight(1f),
+                )
+            } else if (showQueue) {
                 val listState = rememberLazyListState()
                 LaunchedEffect(Unit) { if (index > 0) listState.scrollToItem(index) }
                 LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
