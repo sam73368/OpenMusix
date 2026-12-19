@@ -29,9 +29,11 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import moe.rukamori.archivetune.innertube.models.YouTubeClient
 import moe.rukamori.archivetune.innertube.models.YouTubeLocale
+import moe.rukamori.archivetune.innertube.models.body.AccountMenuBody
 import moe.rukamori.archivetune.innertube.models.body.BrowseBody
 import moe.rukamori.archivetune.innertube.models.body.GetQueueBody
 import moe.rukamori.archivetune.innertube.models.body.GetSearchSuggestionsBody
+import moe.rukamori.archivetune.innertube.models.body.LikeBody
 import moe.rukamori.archivetune.innertube.models.body.NextBody
 import moe.rukamori.archivetune.innertube.models.body.SearchBody
 import moe.rukamori.archivetune.innertube.utils.sha1
@@ -214,6 +216,31 @@ class KmpInnerTube(
                         context = client.toContext(locale, visitorData, null),
                         videoIds = videoIds,
                         playlistId = playlistId,
+                    ),
+                )
+            }
+        }
+
+    suspend fun accountMenu(client: YouTubeClient): HttpResponse =
+        withRetry {
+            httpClient.post("account/account_menu") {
+                ytClient(client, setLogin = true)
+                setBody(AccountMenuBody(client.toContext(locale, visitorData, dataSyncId)))
+            }
+        }
+
+    suspend fun likeVideo(
+        client: YouTubeClient,
+        videoId: String,
+        like: Boolean,
+    ): HttpResponse =
+        withRetry {
+            httpClient.post(if (like) "like/like" else "like/removelike") {
+                ytClient(client, setLogin = true)
+                setBody(
+                    LikeBody(
+                        context = client.toContext(locale, visitorData, dataSyncId),
+                        target = LikeBody.Target.VideoTarget(videoId),
                     ),
                 )
             }

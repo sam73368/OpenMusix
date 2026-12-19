@@ -7447,7 +7447,7 @@ Stage Summary:
 - Same 1.6 release: the update page showed "1.0 (build 400008)" for the 1.5 release because `getCanaryReleaseVersionName` used the INSTALLED `BuildConfig.VERSION_NAME`; it now reads the version from the release title ("OpenMusix 1.5 (build N)"). Release notes: `fork-update.yml` uses hand-written French notes from `release-notes/<baseVersionName>.md` when present (1.6 and 1.7 added), and the APK list is in French. Shipped as 1.7 (1.6 was already published from e67d32e).
 - 1.7 also: radio favorites. `radio/RadioFavorites.kt` (JSON list in DataStore `RadioFavoritesKey`: media id, name, subtitle, artwork), heart button on every station row, "Favoris" section at the top of the Radio tab (hidden while searching).
 - 2.2: change album cover (PR #4). `covers/` package: `AlbumCoverSearch` (iTunes, Deezer, MusicBrainz/Cover Art Archive), `AlbumCoverPickerDialog` from AlbumMenu, `AlbumCoverOverrides` (SharedPreferences `album_cover_overrides`, consulted by Plex sync, DAO album insert/update, song metadata) and `AlbumCoverEditor` (writes album + songs, phone image copied to filesDir/album_covers, restore original).
-- 4.2: TV parity for the phone features of 1.5-3.2 (thread "Ajouter les nouveautés à la version TV"). Radio added to `Screens.TvMainScreens`; `RadioScreen` TV branch (safe padding, focus rings on row and heart, RIGHT/LEFT jump row<->heart by FocusRequester since focus search never enters a child inside the row bounds, `TvTextEntryPill` for the search, since a focused text field pops the system IME that traps the D-pad, seen in the TV crawl); TV seek bar + rail times show LIVE for radio; `AlbumCoverPickerDialog` TV branch (no photo picker, auto-search on query change, initial focus, focus ring on tiles, 6 columns, TV safe padding). Settings regrouping and 3.2 translations already reach TV (`TvSettingsHome` reads `buildSettingsGroups`). `scripts/tv_scenarios.py` gains a `radio_tab` scenario and `CRAWL_ONLY` filter; `tv-crawl.yml` takes an `only` input.
+- 4.7: TV parity for the phone features of 1.5-3.2 (thread "Ajouter les nouveautés à la version TV"). Radio added to `Screens.TvMainScreens`; `RadioScreen` TV branch (safe padding, focus rings on row and heart, RIGHT/LEFT jump row<->heart by FocusRequester since focus search never enters a child inside the row bounds, `TvTextEntryPill` for the search, since a focused text field pops the system IME that traps the D-pad, seen in the TV crawl); TV seek bar + rail times show LIVE for radio; `AlbumCoverPickerDialog` TV branch (no photo picker, auto-search on query change, initial focus, focus ring on tiles, 6 columns, TV safe padding). Settings regrouping and 3.2 translations already reach TV (`TvSettingsHome` reads `buildSettingsGroups`). `scripts/tv_scenarios.py` gains a `radio_tab` scenario and `CRAWL_ONLY` filter; `tv-crawl.yml` takes an `only` input.
 
 
 Task ID: IOS-OPENMUSIX
@@ -7465,4 +7465,21 @@ Work Log:
 Stage Summary:
 - Every release now carries an iPhone IPA; adding the SideStore source once gives automatic iOS updates.
 - Still missing on iOS: YouTube account sign-in, lyrics, downloads, settings.
-- 4.7: Radio tab regions + North America (Samy: collapse sections, choose region, more Québec/Canada/USA stations). `RadioArea` chips, foldable `RadioRegion` sections persisted in DataStore, 15 more curated Québec/Canada stations and 11 US ones (directory fallback per country), lazy directory sections per province/state, search across CA+US, bottom padding floor (nav bar + mini player) and an opaque status-bar strip. Built on top of the 4.2 TV branch (PR #6).
+
+---
+Task ID: IOS-ACCOUNT
+Agent: Claude (Samy's fork)
+
+Task: YouTube Music account on the iOS app (sign in, account library, likes).
+
+Work Log:
+- `KmpInnerTube`: `accountMenu` and `likeVideo` (like/like, like/removelike). `innertube/YouTubeAccount.kt`: `YouTube.signIn(cookie)`, `accountInfo`, `library`/`libraryContinuation`/`libraryAll` (FEmusic_liked_playlists, FEmusic_liked_albums), `likeVideo`.
+- `PlatformServices`: `startYouTubeLogin`, `clearYouTubeLogin`, `readSecret`/`writeSecret`. iOS side: `YouTubeLogin.swift` (WKWebView Google sign-in with a Safari user agent, reads the youtube.com cookies once music.youtube.com loads; `Keychain` helper, service "openmusix").
+- `shared/account/AccountStore` keeps the cookie in the Keychain (`openmusix.youtube.cookie`), restores it at launch, validates it (SAPISID needed), fetches account info. Fallback: paste a cookie by hand.
+- Library tab: account card (sign in / paste cookie / sign out) and a "YouTube Music" section (liked songs = playlist LM, account playlists and albums). Heart in the player also likes the song on YouTube when signed in.
+- `AccountStoreTest` (JVM). Nothing compiled locally.
+
+Stage Summary:
+- iPhone users can sign in to YouTube Music and see their playlists, albums and liked songs.
+- If Google refuses the in-app web sign-in, the paste-cookie path still works.
+- 5.2: Radio tab regions + North America (Samy: collapse sections, choose region, more Québec/Canada/USA stations). `RadioArea` chips, foldable `RadioRegion` sections persisted in DataStore, 15 more curated Québec/Canada stations and 11 US ones (directory fallback per country), lazy directory sections per province/state, search across CA+US, bottom padding floor (nav bar + mini player) and an opaque status-bar strip. Built on top of the TV branch (4.7) (PR #6).
