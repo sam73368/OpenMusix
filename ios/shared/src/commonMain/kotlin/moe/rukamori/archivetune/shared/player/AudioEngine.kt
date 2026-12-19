@@ -16,6 +16,7 @@ data class PlayerTrack(
     val artworkUrl: String?,
     /** 0 when unknown. */
     val durationMs: Long,
+    val streamUrl: String? = null,
 )
 
 /**

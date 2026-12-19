@@ -60,6 +60,8 @@ import moe.rukamori.archivetune.innertube.likeVideo
 import moe.rukamori.archivetune.shared.download.DownloadState
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.plex.isPlexId
+import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -143,7 +145,9 @@ fun FullPlayer(
     val scope = rememberCoroutineScope()
     val downloads = LocalDownloads.current
     val appSettings by LocalSettings.current.settings.collectAsState()
-    val showLyricsButton = appSettings.showLyricsButton
+    val isRadio = song?.id.isRadioMediaId()
+    val isPlex = song?.id.isPlexId()
+    val showLyricsButton = appSettings.showLyricsButton && !isRadio
     val downloadedSongs by downloads.songs.collectAsState()
     val downloadStates by downloads.states.collectAsState()
 
@@ -182,7 +186,7 @@ fun FullPlayer(
                 }
             }
 
-            if (showLyrics) {
+            if (showLyrics && !isRadio) {
                 Text(
                     song?.title.orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
@@ -226,17 +230,19 @@ fun FullPlayer(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (song != null) {
-                        DownloadButton(
-                            downloaded = downloadedSongs.any { it.id == song.id },
-                            state = downloadStates[song.id],
-                            onDownload = { downloads.download(song) },
-                            onDelete = { downloads.delete(song.id) },
-                        )
+                    if (song != null && !isRadio) {
+                        if (!isPlex) {
+                            DownloadButton(
+                                downloaded = downloadedSongs.any { it.id == song.id },
+                                state = downloadStates[song.id],
+                                onDownload = { downloads.download(song) },
+                                onDelete = { downloads.delete(song.id) },
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 library.toggleLike(song)
-                                if (YouTube.isSignedIn) scope.launch { YouTube.likeVideo(song.id, !liked) }
+                                if (YouTube.isSignedIn && !isPlex) scope.launch { YouTube.likeVideo(song.id, !liked) }
                             },
                         ) {
                             Icon(

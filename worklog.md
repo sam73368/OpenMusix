@@ -7515,3 +7515,32 @@ Work Log:
 
 Stage Summary:
 - iPhone can keep songs for offline listening and has a settings screen. Downloads only run while the app is open.
+
+---
+Task ID: IOS-RADIO
+Agent: Claude (Samy's fork)
+
+Task: Radio tab on iOS (same stations, regions and favourites as Android).
+
+Work Log:
+- `shared/radio/RadioStations.kt` is generated from Android's `radio/RadioStations.kt` (areas, regions, curated stations, media ids `omradio:<id>` and `omradio:rb:<h|p>:<uuid>`), without Android types. Keep both lists in sync when stations change.
+- `RadioDirectory`: Ktor port of `RadioStreamResolver` (probe candidate URLs reading headers only, Radio Browser fallback by name, https preferred, 20 min cache, search in Canada then the US, region lists). Accent folding without java.text.
+- `RadioFavoritesStore` (`openmusix.radio.favorites.v1`). `RadioScreen`: 4th bottom tab, search, Favoris, Québec / Canada / États-Unis chips, collapsible regions, directory regions loaded when opened.
+- Playback: `PlayerTrack.streamUrl`; `PlayerController.playStation` resolves the stream then loads it, no history, radio errors invalidate the cached address. `AudioEngineImpl` plays `streamUrl` directly. Like, download and lyrics are hidden for stations. ATS allows http streams (NSAllowsArbitraryLoads).
+- `RadioTest` (JVM). Nothing compiled locally.
+
+Stage Summary:
+- iPhone has the Radio tab. No live-edge offset tuning like Android's ExoPlayer LiveConfiguration (AVPlayer handles HLS live itself).
+
+---
+Task ID: IOS-PLEX-LYRICS
+Agent: Claude (Samy's fork)
+
+Task: Plex and more lyrics sources on iOS.
+
+Work Log:
+- `shared/plex/PlexApi` (Ktor port of the Android `PlexClient` calls: PIN sign-in, resources, parallel connection probes, music sections, artists, artist albums, album tracks, track metadata, hub search, thumb and stream URLs) and `PlexStore` (PIN flow opened in Safari and polled every 2 s, first reachable server with a music section, account and server tokens in the Keychain, server info in NSUserDefaults `openmusix.plex.server`, client id `openmusix.plex.client`).
+- No local sync like Android: iOS browses the server live. Songs use ids `plex:<ratingKey>`; `PlayerController` resolves the part URL (cached, else `/library/metadata`) and plays it through `PlayerTrack.streamUrl`. Plex songs are not downloadable and never sent to YouTube likes.
+- UI: Library › Plex (account card, artists), Plex artist and album screens, "Sur ton Plex" in search showing only artists (and their albums and tracks) that YouTube Music did not return.
+- Lyrics chain: LrcLib exact, SimpMusic (by video id, duration within 10 s), LrcLib search, YouTube Music plain lyrics.
+- `PlexTest` (JVM). Nothing compiled locally.
