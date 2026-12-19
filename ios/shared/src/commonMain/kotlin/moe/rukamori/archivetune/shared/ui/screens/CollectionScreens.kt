@@ -43,12 +43,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.innertube.pages.AlbumPage
 import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
 import moe.rukamori.archivetune.innertube.pages.ArtistPage
 import moe.rukamori.archivetune.innertube.pages.PlaylistPage
+import moe.rukamori.archivetune.shared.catalog.AlbumEditions
+import moe.rukamori.archivetune.shared.catalog.SharedCatalog
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.player.PlayerController
@@ -177,6 +180,21 @@ fun AlbumScreen(
     val libraryData by library.data.collectAsState()
     val downloads = LocalDownloads.current
     val downloadedSongs by downloads.songs.collectAsState()
+    val versions =
+        remember(page) {
+            val loaded = page ?: return@remember emptyList<AlbumItem>()
+            val album = loaded.album
+            val related =
+                loaded.otherVersions.filter { version ->
+                    version.id != album.id &&
+                        AlbumEditions.sameFamilyTitles(version.title, album.title) &&
+                        AlbumEditions.sharesArtist(album, version)
+                }
+            (SharedCatalog.editions.siblingsOf(album.id) + related)
+                .filter { it.id != album.id }
+                .distinctBy { it.id }
+                .sortedBy { it.year ?: Int.MAX_VALUE }
+        }
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = page?.album?.title ?: "Album", onBack = navigator::back) }
         when {
@@ -212,9 +230,9 @@ fun AlbumScreen(
                         onClick = { player.playQueue(songs, index, title = album.title) },
                     )
                 }
-                if (page.otherVersions.isNotEmpty()) {
+                if (versions.isNotEmpty()) {
                     item { SectionTitle("Autres versions") }
-                    item { ItemRow(page.otherVersions, navigator, player) }
+                    item { ItemRow(versions, navigator, player) }
                 }
             }
         }
@@ -279,6 +297,23 @@ fun ArtistScreen(
 ) {
     val (page, error, retry) = rememberLoad<ArtistPage>(screen.browseId) { YouTube.artist(screen.browseId) }
     val currentId = player.currentSongIdState()
+    val albums =
+        remember(page) {
+            page?.sections.orEmpty().flatMap { it.items }.filterIsInstance<AlbumItem>().cleanForDisplay().distinctBy { it.id }
+        }
+    val albumView = rememberAlbumView(albums, page?.artist?.title)
+    val sections =
+        remember(page, albumView) {
+            page?.sections.orEmpty().mapNotNull { section ->
+                val items = section.items.cleanForDisplay()
+                val sectionAlbums = items.filterIsInstance<AlbumItem>()
+                when {
+                    items.isEmpty() -> null
+                    sectionAlbums.size == items.size -> section.copy(items = albumView.newestFirst(sectionAlbums))
+                    else -> section.copy(items = items)
+                }
+            }
+        }
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = page?.artist?.title ?: "Artiste", onBack = navigator::back) }
         when {
@@ -298,7 +333,7 @@ fun ArtistScreen(
                         onRadio = artist.radioEndpoint?.videoId?.let { videoId -> { playEndpointRadio(player, videoId) } },
                     )
                 }
-                page.sections.forEachIndexed { sectionIndex, section ->
+                sections.forEachIndexed { sectionIndex, section ->
                     item(key = "t$sectionIndex") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SectionTitle(section.title, modifier = Modifier.weight(1f))
@@ -309,7 +344,7 @@ fun ArtistScreen(
                                     modifier =
                                         Modifier
                                             .padding(end = 16.dp, top = 12.dp)
-                                            .clickable { navigator.push(Screen.ArtistItems(section.title, endpoint)) },
+                                            .clickable { navigator.push(Screen.ArtistItems(section.title, endpoint, artist.title)) },
                                 )
                             }
                         }
@@ -352,19 +387,51 @@ fun ArtistItemsScreen(
 ) {
     val (page, error, retry) = rememberLoad<ArtistItemsPage>(screen.endpoint) { YouTube.artistItems(screen.endpoint) }
     val currentId = player.currentSongIdState()
+    var allItems by remember(page) { mutableStateOf(page?.items.orEmpty().cleanForDisplay()) }
+    var loadingMore by remember(page) { mutableStateOf(false) }
+    val onlyAlbums = allItems.isNotEmpty() && allItems.all { it is AlbumItem }
+    LaunchedEffect(page) {
+        val first = page ?: return@LaunchedEffect
+        if (first.items.isEmpty() || first.items.any { it !is AlbumItem }) return@LaunchedEffect
+        var continuation = first.continuation
+        var pages = 0
+        loadingMore = continuation != null
+        while (continuation != null && pages < MAX_ALBUM_PAGES) {
+            val next = YouTube.artistItemsContinuation(continuation).getOrNull() ?: break
+            allItems = (allItems + next.items.cleanForDisplay()).distinctBy { it.id }
+            continuation = next.continuation
+            pages++
+        }
+        loadingMore = false
+    }
+    val albums = remember(allItems, loadingMore) { if (onlyAlbums && !loadingMore) allItems.filterIsInstance<AlbumItem>() else emptyList() }
+    val albumView = rememberAlbumView(albums, screen.artistName)
+    val groups = remember(albums, albumView) { albumView.groups(albums) }
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = page?.title?.takeIf { it.isNotBlank() } ?: screen.title, onBack = navigator::back) }
         when {
             error != null -> item { ErrorBox(error, onRetry = retry) }
             page == null -> item { LoadingBox() }
+            onlyAlbums && (loadingMore || groups.isEmpty()) -> item { LoadingBox() }
+            onlyAlbums -> {
+                groups.forEach { group ->
+                    if (groups.size > 1) item(key = "g-${group.kind}") { SectionTitle("${group.kind.label} (${group.albums.size})") }
+                    items(group.albums.chunked(2), key = { pair -> "${group.kind}-${pair.first().id}" }) { pair ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            pair.forEach { item -> ItemCard(item, onClick = { openOrPlay(item, navigator, player) }) }
+                            if (pair.size == 1) Spacer(Modifier.size(150.dp))
+                        }
+                    }
+                }
+            }
             else -> {
-                val songs = page.items.filterIsInstance<SongItem>()
-                if (songs.isNotEmpty() && songs.size == page.items.size) {
+                val songs = allItems.filterIsInstance<SongItem>()
+                if (songs.isNotEmpty() && songs.size == allItems.size) {
                     itemsIndexed(songs, key = { i, song -> "$i-${song.id}" }) { index, song ->
                         SongRow(song = song, isCurrent = currentId == song.id, onClick = { player.playQueue(songs, index, title = screen.title) })
                     }
                 } else {
-                    items(page.items.chunked(2)) { pair ->
+                    items(allItems.chunked(2)) { pair ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                             pair.forEach { item -> ItemCard(item, onClick = { openOrPlay(item, navigator, player) }) }
                             if (pair.size == 1) Spacer(Modifier.size(150.dp))
@@ -375,6 +442,8 @@ fun ArtistItemsScreen(
         }
     }
 }
+
+private const val MAX_ALBUM_PAGES = 12
 
 @Composable
 private fun ItemRow(

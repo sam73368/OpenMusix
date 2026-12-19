@@ -45,6 +45,7 @@ sealed interface Screen {
     data class ArtistItems(
         val title: String,
         val endpoint: BrowseEndpoint,
+        val artistName: String? = null,
     ) : Screen
 }
 

@@ -22,6 +22,7 @@ data class AppSettings(
     val recordHistory: Boolean = true,
     val showLyricsButton: Boolean = true,
     val immersivePlayer: Boolean = true,
+    val showVideosInSearch: Boolean = false,
 )
 
 class SettingsStore(

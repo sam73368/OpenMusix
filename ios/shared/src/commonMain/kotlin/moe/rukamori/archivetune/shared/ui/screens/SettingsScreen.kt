@@ -87,6 +87,17 @@ fun SettingsScreen(
             )
         }
 
+        item { SettingsSection("Recherche") }
+        item {
+            SwitchRow(
+                title = "Clips dans la recherche",
+                subtitle = "Montrer les vidéoclips (onglet Vidéos). Ailleurs dans l'app, ce sont toujours les versions studio.",
+                checked = settings.showVideosInSearch,
+                onChange = { value -> settingsStore.update { it.copy(showVideosInSearch = value) } },
+            )
+        }
+        item { ActionRow("Effacer les recherches récentes", "Vide la liste sous la barre de recherche.") { library.clearSearches() } }
+
         item { SettingsSection("Bibliothèque") }
         item {
             SwitchRow(
