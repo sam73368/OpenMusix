@@ -1104,6 +1104,8 @@
     <string name="plex_sign_in">Sign in with Plex</string>
     <string name="plex_sign_in_description">Opens plex.tv in your browser to approve OpenMusix</string>
     <string name="plex_status_waiting">Waiting for approval in the browser…</string>
+    <string name="plex_status_waiting_link">Waiting for the code to be entered at plex.tv/link…</string>
+    <string name="plex_sign_in_description_tv">Shows a code to enter at plex.tv/link on your phone or computer</string>
     <string name="plex_status_connecting">Connecting to the server…</string>
     <string name="plex_status_no_server">No Plex server found on this account</string>
     <string name="plex_status_unreachable">The server could not be reached over a secure connection. Check that the server is online and that remote access or secure connections are enabled.</string>

@@ -41,6 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.datastore.preferences.core.edit
 import androidx.navigation.NavController
 import dev.chrisbanes.haze.hazeSource
@@ -101,8 +105,12 @@ fun PlexSettings(
     var status by remember { mutableStateOf<String?>(null) }
     var serverChoices by remember { mutableStateOf<List<PlexServer>>(emptyList()) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    // On TV there is no usable browser: sign in with the short code typed at plex.tv/link.
+    val isTv = moe.rukamori.archivetune.ui.tv.LocalTvLayout.current
+    var linkCode by remember { mutableStateOf<String?>(null) }
 
     val waitingText = stringResource(R.string.plex_status_waiting)
+    val linkWaitingText = stringResource(R.string.plex_status_waiting_link)
     val noServerText = stringResource(R.string.plex_status_no_server)
     val unreachableText = stringResource(R.string.plex_status_unreachable)
     val failedText = stringResource(R.string.plex_status_failed)
@@ -144,9 +152,14 @@ fun PlexSettings(
             scope.launch {
                 try {
                     val clientId = PlexSession.clientId(context)
-                    val pin = PlexClient.createPin(clientId)
-                    context.startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(PlexClient.authUrl(clientId, pin.code))))
-                    status = waitingText
+                    val pin = PlexClient.createPin(clientId, strong = !isTv)
+                    if (isTv) {
+                        linkCode = pin.code
+                        status = linkWaitingText
+                    } else {
+                        context.startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(PlexClient.authUrl(clientId, pin.code))))
+                        status = waitingText
+                    }
                     var token: String? = null
                     var attempts = 0
                     while (token == null && attempts < PIN_POLL_MAX_ATTEMPTS) {
@@ -154,6 +167,7 @@ fun PlexSettings(
                         token = runCatching { PlexClient.pinToken(clientId, pin.id) }.getOrNull()
                         attempts++
                     }
+                    linkCode = null
                     if (token == null) {
                         status = failedText
                         return@launch
@@ -163,6 +177,7 @@ fun PlexSettings(
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
+                    linkCode = null
                     status = failedText + " (" + (error.message ?: error.javaClass.simpleName) + ")"
                 }
             }
@@ -215,7 +230,10 @@ fun PlexSettings(
                             PreferenceEntry(
                                 modifier = positions.modifierFor("plex_sign_in"),
                                 title = { Text(stringResource(R.string.plex_sign_in)) },
-                                description = status ?: stringResource(R.string.plex_sign_in_description),
+                                description =
+                                    status ?: stringResource(
+                                        if (isTv) R.string.plex_sign_in_description_tv else R.string.plex_sign_in_description,
+                                    ),
                                 icon = { Icon(painterResource(R.drawable.solar_server_linear), null) },
                                 onClick = {
                                     if (accountToken.isNotBlank() && loginJob?.isActive != true) {
@@ -229,6 +247,27 @@ fun PlexSettings(
                                     }
                                 },
                             )
+                        }
+                        linkCode?.let { code ->
+                            item {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = "plex.tv/link",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = code,
+                                        style = MaterialTheme.typography.displayMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 8.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                         }
                     } else {
                         item {
