@@ -13,7 +13,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -29,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -40,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,11 +74,17 @@ import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.radio.DirectoryStation
+import moe.rukamori.archivetune.radio.RadioArea
 import moe.rukamori.archivetune.radio.RadioRegion
 import moe.rukamori.archivetune.radio.RadioStations
 import moe.rukamori.archivetune.radio.toMediaMetadata
 import moe.rukamori.archivetune.radio.RadioFavorite
 import moe.rukamori.archivetune.radio.RadioFavorites
+import moe.rukamori.archivetune.constants.MiniPlayerBottomSpacing
+import moe.rukamori.archivetune.constants.MiniPlayerHeight
+import moe.rukamori.archivetune.constants.NavigationBarHeight
+import moe.rukamori.archivetune.constants.RadioAreaKey
+import moe.rukamori.archivetune.constants.RadioExpandedSectionsKey
 import moe.rukamori.archivetune.constants.RadioFavoritesKey
 import moe.rukamori.archivetune.ui.tv.LocalTvLayout
 import moe.rukamori.archivetune.ui.tv.TvTextEntryPill
@@ -94,7 +109,7 @@ fun RadioScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val nowPlaying by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
-    val quebec by viewModel.quebec.collectAsStateWithLifecycle()
+    val directory by viewModel.directory.collectAsStateWithLifecycle()
     val logos by viewModel.logos.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
@@ -102,6 +117,26 @@ fun RadioScreen(
     var favoritesJson by rememberPreference(RadioFavoritesKey, "")
     val favorites = remember(favoritesJson) { RadioFavorites.decode(favoritesJson) }
     val favoriteIds = remember(favorites) { favorites.mapTo(HashSet()) { it.mediaId } }
+
+    // Chips pick the country (Québec / Canada / États-Unis); each section folds and the open
+    // ones are remembered. Everything starts folded except the favorites, so the tab stays short.
+    var areaName by rememberPreference(RadioAreaKey, RadioArea.QUEBEC.name)
+    val area = remember(areaName) { RadioArea.entries.firstOrNull { it.name == areaName } ?: RadioArea.QUEBEC }
+    var expandedJoined by rememberPreference(RadioExpandedSectionsKey, FAVORITES_SECTION)
+    val expanded = remember(expandedJoined) { expandedJoined.split(',').filter { it.isNotBlank() }.toSet() }
+    val toggleSection: (String) -> Unit = { id ->
+        expandedJoined = (if (id in expanded) expanded - id else expanded + id).joinToString(",")
+    }
+    val french = LocalConfiguration.current.locales[0].language == "fr"
+    val regions = remember(area) { RadioRegion.entries.filter { it.area == area } }
+    val curatedByRegion = remember { RadioStations.all.groupBy { it.region } }
+    regions.forEach { region ->
+        key(region) {
+            if (region.name in expanded) {
+                LaunchedEffect(Unit) { viewModel.ensureLoaded(region) }
+            }
+        }
+    }
 
     val scrollToTop =
         navController.currentBackStackEntry
@@ -120,8 +155,18 @@ fun RadioScreen(
     val tv = LocalTvLayout.current
     val insets = LocalPlayerAwareWindowInsets.current
     val topPadding = if (tv) TvTokens.SafeTop else insets.asPaddingValues().calculateTopPadding()
+    // Phone: never less than the full bottom stack (navigation bar + mini player), so the last
+    // stations can always be scrolled above it, even while the bars are in their compact form.
+    val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     val bottomPadding =
-        if (tv) TvTokens.ScreenPaddingVertical else insets.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + 12.dp
+        if (tv) {
+            TvTokens.ScreenPaddingVertical
+        } else {
+            maxOf(
+                insets.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding(),
+                systemBottom + NavigationBarHeight + MiniPlayerHeight + MiniPlayerBottomSpacing,
+            ) + 24.dp
+        }
     val horizontalPadding = if (tv) 24.dp else 0.dp
 
     val play: (MediaMetadata) -> Unit = { metadata ->
@@ -155,6 +200,7 @@ fun RadioScreen(
         )
     }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -204,41 +250,87 @@ fun RadioScreen(
             return@LazyColumn
         }
 
-        if (favorites.isNotEmpty()) {
-            header("favorites_header", R.string.radio_favorites)
-            items(favorites, key = { "fav_${it.mediaId}" }, contentType = { "station" }) { favorite ->
-                // A curated station picks up its directory logo once it is known.
-                val logo =
-                    favorite.artwork
-                        ?: RadioStations.forMediaId(favorite.mediaId)?.let { it.logoUrl ?: logos[it.id] }
-                StationItem(favorite.mediaId, favorite.name, favorite.subtitle, logo) {
-                    favorite.copy(artwork = logo).toMediaMetadata()
+        item(key = "areas", contentType = "areas") {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                RadioArea.entries.forEach { entry ->
+                    FilterChip(
+                        selected = entry == area,
+                        onClick = { areaName = entry.name },
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (entry) {
+                                        RadioArea.QUEBEC -> R.string.radio_area_quebec
+                                        RadioArea.CANADA -> R.string.radio_area_canada
+                                        RadioArea.USA -> R.string.radio_area_usa
+                                    },
+                                ),
+                            )
+                        },
+                    )
                 }
             }
         }
 
-        RadioRegion.entries.forEach { region ->
-            header(
-                "region_${region.name}",
-                when (region) {
-                    RadioRegion.MONTREAL -> R.string.radio_region_montreal
-                    RadioRegion.QUEBEC_CITY -> R.string.radio_region_quebec_city
-                    RadioRegion.REGIONS -> R.string.radio_region_regions
-                },
+        if (favorites.isNotEmpty()) {
+            val open = FAVORITES_SECTION in expanded
+            sectionHeader(
+                key = "favorites_header",
+                title = { stringResource(R.string.radio_favorites) },
+                count = favorites.size,
+                expanded = open,
+                tv = tv,
+                onToggle = { toggleSection(FAVORITES_SECTION) },
             )
-            items(
-                RadioStations.all.filter { it.region == region },
-                key = { it.mediaId },
-                contentType = { "station" },
-            ) { station ->
-                val logo = station.logoUrl ?: logos[station.id]
-                StationItem(station.mediaId, station.name, station.subtitle, logo) { station.toMediaMetadata(logo) }
+            if (open) {
+                items(favorites, key = { "fav_${it.mediaId}" }, contentType = { "station" }) { favorite ->
+                    // A curated station picks up its directory logo once it is known.
+                    val logo =
+                        favorite.artwork
+                            ?: RadioStations.forMediaId(favorite.mediaId)?.let { it.logoUrl ?: logos[it.id] }
+                    StationItem(favorite.mediaId, favorite.name, favorite.subtitle, logo) {
+                        favorite.copy(artwork = logo).toMediaMetadata()
+                    }
+                }
             }
         }
 
-        header("more_header", R.string.radio_more_quebec)
-        directorySection("more", quebec, onRetry = viewModel::loadQuebec) { station ->
-            StationItem(station.mediaId, station.name, station.describe(), station.favicon) { station.toMediaMetadata() }
+        regions.forEach { region ->
+            val curated = curatedByRegion[region].orEmpty()
+            val state = directory[region]
+            val open = region.name in expanded
+            sectionHeader(
+                key = "region_${region.name}",
+                title = { region.label(french) },
+                count = curated.size + ((state as? DirectoryState.Loaded)?.stations?.size ?: 0),
+                // Directory sections show their count once loaded.
+                countKnown = !region.hasDirectory || state is DirectoryState.Loaded,
+                expanded = open,
+                tv = tv,
+                onToggle = { toggleSection(region.name) },
+            )
+            if (open) {
+                items(curated, key = { it.mediaId }, contentType = { "station" }) { station ->
+                    val logo = station.logoUrl ?: logos[station.id]
+                    StationItem(station.mediaId, station.name, station.subtitle, logo) { station.toMediaMetadata(logo) }
+                }
+                if (region.hasDirectory) {
+                    directorySection(
+                        "dir_${region.name}",
+                        state ?: DirectoryState.Loading,
+                        onRetry = { viewModel.load(region) },
+                    ) { station ->
+                        StationItem(station.mediaId, station.name, station.describe(), station.favicon) { station.toMediaMetadata() }
+                    }
+                }
+            }
         }
 
         item(key = "credit") {
@@ -249,6 +341,17 @@ fun RadioScreen(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
             )
         }
+    }
+    if (!tv) {
+        // Opaque backing behind the status bar: the stations scroll under it instead of
+        // showing through the clock and icons.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(MaterialTheme.colorScheme.surface),
+        )
+    }
     }
 }
 
@@ -270,6 +373,70 @@ private fun LazyListScope.header(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
         )
+    }
+}
+
+private const val FAVORITES_SECTION = "FAVORITES"
+
+/** A foldable section title: name, station count and a chevron; the whole row toggles. */
+private fun LazyListScope.sectionHeader(
+    key: String,
+    title: @Composable () -> String,
+    count: Int,
+    expanded: Boolean,
+    tv: Boolean,
+    onToggle: () -> Unit,
+    countKnown: Boolean = true,
+) {
+    item(key = key, contentType = "header") {
+        val focus = rememberTvFocusState()
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, top = 6.dp)
+                    .then(
+                        if (tv) {
+                            Modifier
+                                .tvFocusRing(focus, 16.dp, 2.dp)
+                                .onFocusChanged { focus.focused = it.isFocused }
+                        } else {
+                            Modifier
+                        },
+                    ).clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onToggle)
+                    .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        ) {
+            Text(
+                text = title(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (countKnown && count > 0) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier =
+                        Modifier
+                            .padding(start = 8.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Icon(
+                painter = painterResource(if (expanded) R.drawable.expand_less else R.drawable.expand_more),
+                contentDescription =
+                    stringResource(if (expanded) R.string.radio_collapse_section else R.string.radio_expand_section),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
