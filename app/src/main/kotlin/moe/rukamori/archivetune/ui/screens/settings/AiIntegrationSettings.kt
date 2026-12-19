@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.ui.component.SettingsPageTopBar
 import moe.rukamori.archivetune.utils.startActivitySafely
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import android.content.Intent
@@ -996,34 +997,10 @@ fun AiIntegrationSettings(
         systemBarsTopPadding = systemBarsTopPadding,
     )
 
-    TopAppBar(
-        title = {},
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-            ),
-        navigationIcon = {
-            FrostedHeaderPill(plain = true) {
-                IconButton(
-                    modifier = Modifier.tvBackButtonFocus(),
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.arrow_back),
-                        contentDescription = stringResource(R.string.back_button_desc),
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.ai_integration),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-            }
-        },
+    SettingsPageTopBar(
+        titleText = stringResource(R.string.ai_integration),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     )
     }
 }

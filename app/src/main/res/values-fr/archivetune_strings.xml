@@ -283,10 +283,10 @@
     <string name="quick_picks_display_mode_list">Liste</string>
     <string name="stats_favourite_artist">Votre Artiste Préféré</string>
     <string name="stats_favourite_song">Ton Titre Préféré</string>
-    <string name="stats_total_time_listened">Durée Totale d\'Écoute</string>
-    <string name="stats_total_plays">Nombre Total de Lectures</string>
-    <string name="stats_unique_songs">Titres Uniques</string>
-    <string name="stats_unique_artists">Artistes Uniques</string>
+    <string name="stats_total_time_listened">Durée totale d\'écoute</string>
+    <string name="stats_total_plays">Nombre total d\'écoutes</string>
+    <string name="stats_unique_songs">Titres différents</string>
+    <string name="stats_unique_artists">Artistes différents</string>
     <string name="stats_listening_by_hour">Écoute par Heure</string>
     <string name="stats_listening_by_day">Écoute par Jour</string>
     <string name="stats_peak_hour">Les Plus Actifs : %s</string>
@@ -371,7 +371,7 @@
     <string name="year_in_music_top_track">Votre titre préféré</string>
     <string name="aod_position_center">Centre</string>
     <string name="news">Actualités des développeurs</string>
-    <string name="settings_developer_options_title">Options pour les développeurs</string>
+    <string name="settings_developer_options_title">Paramètres avancés</string>
     <string name="news_search_results_title">Résultats de la recherche</string>
     <string name="aod_accent_monochrome">Monochrome</string>
     <string name="aod_alignment_center">Centre</string>
@@ -510,7 +510,7 @@
     <string name="ai_model_no_results">Aucun modèle ne correspond à votre recherche</string>
     <string name="spotify_account">Compte Spotify</string>
     <string name="aod_shape_diamond">Diamant</string>
-    <string name="settings_playback_title">Lecture</string>
+    <string name="settings_playback_title">Lecteur et audio</string>
     <string name="settings_updates_subtitle">Version, notes de version et canal de mise à jour</string>
     <string name="storage_migration_warning">Avertissement : Ne fermez pas l\'application et n\'éteignez pas votre appareil pendant cette opération. Cela pourrait entraîner une perte de données.</string>
     <string name="aod_customize_title_max_lines">Nombre maximal de lignes pour le titre</string>

@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.ui.component.SettingsPageTopBar
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -128,25 +129,9 @@ fun LanguagePackSettings(navController: NavController) {
         }
     }
 
-    TopAppBar(
-        title = {},
-        navigationIcon = {
-            FrostedHeaderPill(plain = true) {
-                IconButton(
-                    modifier = Modifier.tvBackButtonFocus(),
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain,
-                ) {
-                    Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
-                }
-                Text(
-                    text = stringResource(R.string.language_packs),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-            }
-        },
+    SettingsPageTopBar(
+        titleText = stringResource(R.string.language_packs),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     )
 }

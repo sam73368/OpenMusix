@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.ui.component.SettingsPageTopBar
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.*
@@ -105,22 +106,9 @@ fun DiscordExperimental(
 
     Scaffold { inner ->
         Column(Modifier.fillMaxSize()) {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    FrostedHeaderPill(plain = true) {
-                        IconButton(modifier = Modifier.tvBackButtonFocus(), onClick = navController::navigateUp) {
-                            Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
-                        }
-                        Text(
-                            text = stringResource(R.string.experiment_settings),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            modifier = Modifier.padding(end = 4.dp),
-                        )
-                    }
-                },
+            SettingsPageTopBar(
+                titleText = stringResource(R.string.experiment_settings),
+                onBack = navController::navigateUp,
             )
 
             val playerAwareBottomPadding =
