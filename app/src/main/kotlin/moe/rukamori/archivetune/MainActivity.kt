@@ -3357,6 +3357,8 @@ class MainActivity : ComponentActivity() {
                                                                 ProfileMenuItem(
                                                                     icon = R.drawable.newspaper,
                                                                     label = stringResource(R.string.news),
+                                                                    description = stringResource(R.string.home_shortcut_news_subtitle),
+                                                                    accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Green,
                                                                     showBadge = hasUnreadNews,
                                                                     onClick = {
                                                                         profileMenuExpanded = false
@@ -3366,6 +3368,8 @@ class MainActivity : ComponentActivity() {
                                                                 ProfileMenuItem(
                                                                     icon = R.drawable.new_release,
                                                                     label = stringResource(R.string.new_release_albums),
+                                                                    description = stringResource(R.string.home_shortcut_new_releases_subtitle),
+                                                                    accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Pink,
                                                                     onClick = {
                                                                         profileMenuExpanded = false
                                                                         navController.navigate("new_release")
@@ -3374,6 +3378,8 @@ class MainActivity : ComponentActivity() {
                                                                 ProfileMenuItem(
                                                                     icon = R.drawable.stats,
                                                                     label = stringResource(R.string.lastfm_dashboard),
+                                                                    description = stringResource(R.string.home_shortcut_lastfm_subtitle),
+                                                                    accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Amber,
                                                                     onClick = {
                                                                         profileMenuExpanded = false
                                                                         navController.navigate("lastfm_dashboard")
@@ -3385,6 +3391,8 @@ class MainActivity : ComponentActivity() {
                                                                     ProfileMenuItem(
                                                                         icon = R.drawable.mic,
                                                                         label = stringResource(R.string.music_recognition),
+                                                                        description = stringResource(R.string.home_shortcut_recognition_subtitle),
+                                                                        accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Violet,
                                                                         onClick = {
                                                                             profileMenuExpanded = false
                                                                             navController.navigate(MusicRecognitionRoute)
@@ -3396,6 +3404,8 @@ class MainActivity : ComponentActivity() {
                                                                     ProfileMenuItem(
                                                                         icon = R.drawable.diversity_listen_together,
                                                                         label = stringResource(R.string.listen_together),
+                                                                        description = stringResource(R.string.home_shortcut_listen_together_subtitle),
+                                                                        accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Cyan,
                                                                         onClick = {
                                                                             profileMenuExpanded = false
                                                                             navController.navigate("listen_together_from_topbar")

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_shortcuts_title">RACCOURCIS</string>
+    <string name="home_shortcut_new_releases_subtitle">Les derniers albums et singles</string>
+    <string name="home_shortcut_listen_together_subtitle">Écoutez en même temps que vos amis</string>
+    <string name="home_shortcut_recognition_title">Reconnaître</string>
+    <string name="home_shortcut_recognition_subtitle">Trouvez le titre qui joue autour de vous</string>
+    <string name="home_shortcut_lastfm_title">Mes stats</string>
+    <string name="home_shortcut_lastfm_subtitle">Vos écoutes Last.fm</string>
+    <string name="home_shortcut_news_title">Actualités</string>
+    <string name="home_shortcut_news_subtitle">Ce qui change dans l\'app</string>
+</resources>
