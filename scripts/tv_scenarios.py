@@ -143,6 +143,9 @@ TOP_SONGS_ITEMS_KEYS = ["TAP:Top songs", "DISMISS", "DOWN", "DOWN", "UP", "UP", 
 
 SETTINGS_DRILL_KEYS = ["RIGHT", "DOWN", "DOWN", "RIGHT", "DOWN", "DOWN", "DOWN", "LEFT", "DOWN", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "BACK", "BACK", "BACK", "UP"]
 
+# Radio tab on TV: rail -> list, move through stations, pin one (heart), play one, open the player.
+RADIO_KEYS = ["RIGHT", "DOWN", "DOWN", "DOWN", "RIGHT", "CENTER", "LEFT", "CENTER", "DOWN", "DOWN", "UP", "EXPAND", "DOWN", "BACK", "BACK"]
+
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),
     ("top_songs_page", f"artist/{ARTIST}", TOP_SONGS_KEYS, "all"),
@@ -153,7 +156,13 @@ SCENARIOS = [
     ("player_nav", f"artist/{ARTIST}", PLAYER_KEYS, "all"),
     ("player_lyrics", f"artist/{ARTIST}", LYRICS_KEYS, "all"),
     ("player_queue", f"artist/{ARTIST}", QUEUE_KEYS, "all"),
+    ("radio_tab", "radio", RADIO_KEYS, "all"),
 ]
+
+# CRAWL_ONLY="radio_tab,player_nav" runs just those scenarios (quick checks of one screen).
+_only = [n.strip() for n in os.environ.get("CRAWL_ONLY", "").split(",") if n.strip()]
+if _only:
+    SCENARIOS = [sc for sc in SCENARIOS if sc[0] in _only]
 
 
 def tap_text_nodes(labels):
