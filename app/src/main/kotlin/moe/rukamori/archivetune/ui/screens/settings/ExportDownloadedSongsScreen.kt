@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.ui.component.SettingsPageTopBar
 import moe.rukamori.archivetune.utils.isTelevision
 import moe.rukamori.archivetune.utils.launchSafely
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
@@ -410,13 +411,9 @@ fun ExportDownloadedSongsScreen(navController: NavController) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    FrostedHeaderPill(plain = true) {
-                        IconButton(
-                            modifier = Modifier.tvBackButtonFocus(),
-                            onClick = {
+            SettingsPageTopBar(
+                titleText = stringResource(R.string.export_downloaded_songs),
+                onBack = {
                                 if (isSearchActive) {
                                     isSearchActive = false
                                     searchQuery = ""
@@ -424,24 +421,7 @@ fun ExportDownloadedSongsScreen(navController: NavController) {
                                     navController.navigateUp()
                                 }
                             },
-                            onLongClick = navController::backToMain,
-                        ) {
-                            Icon(
-                                painter = painterResource(
-                                    if (isSearchActive) R.drawable.arrow_back else R.drawable.arrow_back,
-                                ),
-                                contentDescription = null,
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.export_downloaded_songs),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            modifier = Modifier.padding(end = 4.dp),
-                        )
-                    }
-                },
+                onBackLongClick = navController::backToMain,
                 actions = {
                     if (!isSearchActive && songs.isNotEmpty()) {
                         IconButton(onClick = { isSearchActive = true }) {

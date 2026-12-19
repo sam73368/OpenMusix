@@ -1099,21 +1099,27 @@ fun buildSettingsGroups(
             ),
         )
 
+    // OpenMusix 2.x: one clear section per kind of setting, no section named like
+    // one of its own rows (the old "Intégration" / "Stockage" doubles).
     return listOf(
         SettingsGroup(
-
             title = "",
             items = listOf(account, stats),
         ),
         SettingsGroup(
-            title = stringResource(R.string.settings_section_player_content),
+            title = stringResource(R.string.settings_section_personalization),
             items =
                 listOf(
                     appearance,
                     appearanceExtras,
                     aodCustomization,
                     navigationBar,
-
+                ),
+        ),
+        SettingsGroup(
+            title = stringResource(R.string.settings_section_listening),
+            items =
+                listOf(
                     playback,
                     sources,
                     jioSaavn,
@@ -1127,12 +1133,11 @@ fun buildSettingsGroups(
                 ),
         ),
         SettingsGroup(
-            title = stringResource(R.string.integration),
-
+            title = stringResource(R.string.settings_section_connections),
             items =
                 listOf(
-                    androidAuto,
                     integration,
+                    androidAuto,
                     aiIntegration,
                     discordExperimental,
                     tidalDetail,
@@ -1144,16 +1149,16 @@ fun buildSettingsGroups(
                 ),
         ),
         SettingsGroup(
-            title = stringResource(R.string.storage),
+            title = stringResource(R.string.settings_section_data),
             items = listOf(storage, downloads, backupRestore),
         ),
         SettingsGroup(
-            title = stringResource(R.string.about),
+            title = stringResource(R.string.settings_section_app),
             items =
                 buildList {
-                    add(developerOptions)
-                    defaultLinks?.let(::add)
                     updates?.let(::add)
+                    defaultLinks?.let(::add)
+                    add(developerOptions)
                     add(about)
                 },
         ),

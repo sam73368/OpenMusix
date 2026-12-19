@@ -211,7 +211,7 @@
     <string name="export_to_folder_failed">Échec de l\'export. Vérifiez que le titre est entièrement téléchargé et que le dossier est accessible en écriture.</string>
     <string name="cross_service_import_playlist_url_label">URL de la playlist</string>
     <string name="cross_service_import_playlist_url_placeholder">Collez l\'URL d\'une playlist YouTube Music, Spotify, Apple Music, Tidal, Qobuz ou Deezer</string>
-    <string name="cross_service_import_playlist_supported">Prend en charge les playlists YouTube Music, Spotify, Apple Music, Tidal, Qobuz et Deezer. Chaque titre est recherché sur YouTube Music puis ajouté à une nouvelle playlist locale.\n\nLes imports Tidal et Qobuz nécessitent un compte lié ou le Source Pool.</string>
+    <string name="cross_service_import_playlist_supported">Prend en charge les playlists YouTube Music, Spotify, Apple Music, Tidal, Qobuz et Deezer. Chaque titre est recherché sur YouTube Music puis ajouté à une nouvelle playlist locale.\n\nLes imports Tidal et Qobuz nécessitent un compte lié ou le pool de sources.</string>
     <string name="cross_service_import_action">Importer</string>
     <string name="cross_service_import_resolving_playlist">Analyse de la playlist…</string>
     <string name="cross_service_import_searching_yt">Recherche de %1$d titres sur YouTube Music…</string>

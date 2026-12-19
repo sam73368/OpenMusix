@@ -300,6 +300,8 @@ fun SwipeableMiniPlayerBox(
     }
 }
 
+private const val MiniPlayerMarqueeRestMillis = 3500
+
 @Composable
 fun RowScope.MiniPlayerInfo(
     mediaMetadata: MediaMetadata,
@@ -339,7 +341,16 @@ fun RowScope.MiniPlayerInfo(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         onTextLayout = { titleLayout.value = it },
-                        modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
+                        modifier =
+                            Modifier.fillMaxWidth().basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                // Rest on the start of the text between passes so a
+                                // narrow (compact pill) mini player is readable
+                                // instead of always showing a mid-scroll fragment.
+                                initialDelayMillis = MiniPlayerMarqueeRestMillis,
+                                repeatDelayMillis = MiniPlayerMarqueeRestMillis,
+                                velocity = 24.dp,
+                            ),
                     )
                 }
             }
@@ -368,7 +379,16 @@ fun RowScope.MiniPlayerInfo(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         onTextLayout = { artistLayout.value = it },
-                        modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
+                        modifier =
+                            Modifier.fillMaxWidth().basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                // Rest on the start of the text between passes so a
+                                // narrow (compact pill) mini player is readable
+                                // instead of always showing a mid-scroll fragment.
+                                initialDelayMillis = MiniPlayerMarqueeRestMillis,
+                                repeatDelayMillis = MiniPlayerMarqueeRestMillis,
+                                velocity = 24.dp,
+                            ),
                     )
                 }
             }

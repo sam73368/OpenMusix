@@ -354,7 +354,7 @@
     <string name="source_apple_music">Apple Music</string>
     <string name="source_youtube">YouTube</string>
     <string name="playback_sources">Sources</string>
-    <string name="download_source_requires_pool">Nécessite le Source Pool — configurez-le dans Intégrations pour l\'activer</string>
+    <string name="download_source_requires_pool">Nécessite le pool de sources — configurez-le dans Intégration pour l\'activer</string>
     <string name="preferred_sources">Sources préférées</string>
     <string name="set_source_priority">Faites glisser pour définir la priorité des sources</string>
     <string name="tidal_specific">Tidal</string>
@@ -479,11 +479,11 @@
     <string name="sources_tidal_token_help">Collez un jeton o2_refresh Tidal (le long JWT contenant \"type\":\"o2_refresh\" dans son segment central). L\'application l\'échange automatiquement contre de nouveaux jetons d\'accès. L\'identifiant utilisateur est lu dans le jeton — aucun champ supplémentaire n\'est nécessaire.</string>
     <string name="sources_tidal_token_verified">Jeton Tidal vérifié — compte connecté.</string>
     <string name="sources_tidal_token_failed">Tidal n\'a pas pu actualiser ce jeton — il a peut-être expiré ou été révoqué.</string>
-    <string name="pool_api_key_title">Source Pool</string>
+    <string name="pool_api_key_title">Pool de sources</string>
     <string name="pool_api_key_label">Clé API du pool</string>
-    <string name="pool_api_key_help">Collez votre clé API Source Pool. Les champs de compte que le pool sert chiffrés sont liés à votre propre clé : seule une clé personnelle permet de les déverrouiller.</string>
+    <string name="pool_api_key_help">Collez votre clé API du pool de sources. Les champs de compte que le pool sert chiffrés sont liés à votre propre clé : seule une clé personnelle permet de les déverrouiller.</string>
     <string name="pool_get_key_title">Obtenir une clé API</string>
-    <string name="pool_get_key_description">Ouvre la page Source Pool pour demander une clé</string>
+    <string name="pool_get_key_description">Ouvre la page du pool de sources pour demander une clé</string>
     <string name="pool_refresh_title">Actualiser depuis le pool</string>
     <string name="pool_refresh_description">Récupère les derniers comptes et instances partagés du pool de sources communautaire</string>
     <string name="pool_refresh_done">Pool actualisé : %1$d compte(s) Tidal, %2$d Qobuz, %3$d Deezer</string>
@@ -831,7 +831,7 @@
     <string name="preload_songs_desc">Résout et met en cache les titres suivants pendant la lecture du titre en cours pour qu\'ils démarrent instantanément. Consomme des données supplémentaires.</string>
     <string name="preload_songs_off">Désactivé</string>
     <string name="preload_songs_count">%d titres</string>
-    <string name="sponsor_block_group">Sponsor Block</string>
+    <string name="sponsor_block_group">SponsorBlock</string>
     <string name="sponsor_block_use">Utiliser SponsorBlock</string>
     <string name="sponsor_block_categories">SponsorBlock</string>
     <string name="sponsor_block_categories_desc">Sélectionner le filtrage SponsorBlock</string>

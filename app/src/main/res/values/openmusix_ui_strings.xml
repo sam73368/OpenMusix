@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OpenMusix 2.x interface redesign: settings section headers. -->
+<resources>
+    <string name="settings_section_personalization">Personalization</string>
+    <string name="settings_section_listening">Listening</string>
+    <string name="settings_section_connections">Connections</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_section_sound_sources">Sound &amp; sources</string>
+    <string name="player_section_playback_title">Playback &amp; transitions</string>
+</resources>

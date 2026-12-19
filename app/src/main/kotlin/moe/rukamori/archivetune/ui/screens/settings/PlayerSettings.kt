@@ -364,7 +364,7 @@ fun PlayerSettings(
         ) {
             if (activeSection == null) {
             PreferenceGroup(
-                title = stringResource(R.string.settings_section_player_content),
+                title = stringResource(R.string.settings_section_sound_sources),
             ) {
                 item {
                     PreferenceEntry(
@@ -407,7 +407,7 @@ fun PlayerSettings(
                     }
                     item {
                         PreferenceEntry(
-                            title = { Text(stringResource(R.string.player)) },
+                            title = { Text(stringResource(R.string.player_section_playback_title)) },
                             description = stringResource(R.string.player_section_playback_desc),
                             icon = { Icon(painterResource(R.drawable.music_note), null) },
                             onClick = { navController.navigate("settings/player?section=playback") },
@@ -988,7 +988,7 @@ private fun playerSectionForKey(scrollTo: String?): String? = scrollTo?.let(Play
 private fun playerSectionTitle(section: String?): String =
     when (section) {
         "video" -> stringResource(R.string.video_playback)
-        "playback" -> stringResource(R.string.player)
+        "playback" -> stringResource(R.string.player_section_playback_title)
         "artwork" -> stringResource(R.string.tidal_artwork)
         "queue" -> stringResource(R.string.queue)
         "misc" -> stringResource(R.string.misc)

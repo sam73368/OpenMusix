@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OpenMusix 2.x : titres des sections des Paramètres. -->
+<resources>
+    <string name="settings_section_personalization">Personnalisation</string>
+    <string name="settings_section_listening">Écoute</string>
+    <string name="settings_section_connections">Connexions</string>
+    <string name="settings_section_data">Données</string>
+    <string name="settings_section_app">Application</string>
+    <string name="settings_section_sound_sources">Son et sources</string>
+    <string name="player_section_playback_title">Lecture et transitions</string>
+</resources>
