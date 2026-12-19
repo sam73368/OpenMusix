@@ -7586,3 +7586,15 @@ Work Log:
 - Removed the in-page `HomeShortcutsRow`; `rememberHomeTopBarShortcuts` (ui/screens/HomeShortcuts.kt) feeds New Releases, Listen Together (`ListenTogetherInTopBarKey`) and Music recognition buttons into the home top bar actions, before Settings, in both the liquid-glass and frosted pill variants. Phone only (not on TV devices).
 - Dropped the now-unused shortcut title strings.
 Stage Summary: version 8.5, notes in release-notes/8.5.md.
+
+---
+Task ID: IOS-SEARCH-EDITIONS
+Agent: Claude (Samy's fork)
+
+Task: Bring Android's search behaviour, album editions and discography grouping to iOS (Samy asked whether iOS already had them).
+
+Work Log:
+- `shared/catalog`: ports of `AlbumEditions`, `AlbumEditionService` (cache in NSUserDefaults `openmusix.album.editions.v1`, 600 albums), `AlbumKindCatalog` + `AlbumKindRepository` (MusicBrainz, `openmusix.album.kinds.v1`), `ArtistAlbumGrouping`, `ExplicitDuplicates`, `SongVersions`. `TextFold` replaces `java.text.Normalizer` (NFD table for Latin letters) and `[^\p{L}\p{N}]+` regexes (letter/digit scan) so the code is Kotlin/Native-safe. Android's unit tests copied to jvmTest.
+- Artist page: videos and clean twins dropped, album sections show the fullest edition, newest first. "Tout voir" on albums loads every page and groups Albums / Live / Compilations / EP / Singles. Album page: "Autres versions" limited to the same family and artist, plus cached siblings.
+- Search: hero card for the top result, artists row, then Songs / Albums / playlists sections from parallel filtered searches (deduplicated), album version preferred over single, clips hidden unless `AppSettings.showVideosInSearch`, recent searches (`LibraryData.searches`), live suggestions with recommended items.
+- Nothing compiled locally.
