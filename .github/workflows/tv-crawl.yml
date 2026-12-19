@@ -2,6 +2,11 @@ name: TV crawl
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Comma-separated scenario names to run (empty = all)"
+        required: false
+        default: ""
   push:
     branches:
       - tv-crawl
@@ -64,6 +69,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CRAWL_ONLY: ${{ inputs.only }}
         with:
           api-level: 30
           target: android-tv

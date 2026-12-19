@@ -71,7 +71,13 @@ import moe.rukamori.archivetune.radio.toMediaMetadata
 import moe.rukamori.archivetune.radio.RadioFavorite
 import moe.rukamori.archivetune.radio.RadioFavorites
 import moe.rukamori.archivetune.constants.RadioFavoritesKey
+import moe.rukamori.archivetune.ui.tv.LocalTvLayout
+import moe.rukamori.archivetune.ui.tv.TvTextEntryHost
+import moe.rukamori.archivetune.ui.tv.TvTokens
+import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
+import moe.rukamori.archivetune.ui.tv.tvFocusRing
 import moe.rukamori.archivetune.utils.rememberPreference
+import androidx.compose.ui.focus.onFocusChanged
 
 @Composable
 fun RadioScreen(
@@ -102,9 +108,14 @@ fun RadioScreen(
         }
     }
 
+    // TV: same tab, driven by the remote. Rows get a focus ring, the search field opens
+    // the TV keyboard (TvTextEntryHost) and the list keeps clear of the screen edges.
+    val tv = LocalTvLayout.current
     val insets = LocalPlayerAwareWindowInsets.current
-    val topPadding = insets.asPaddingValues().calculateTopPadding()
-    val bottomPadding = insets.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + 12.dp
+    val topPadding = if (tv) TvTokens.SafeTop else insets.asPaddingValues().calculateTopPadding()
+    val bottomPadding =
+        if (tv) TvTokens.ScreenPaddingVertical else insets.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + 12.dp
+    val horizontalPadding = if (tv) 24.dp else 0.dp
 
     val play: (MediaMetadata) -> Unit = { metadata ->
         if (nowPlaying?.id == metadata.id) {
@@ -129,6 +140,7 @@ fun RadioScreen(
             isCurrent = nowPlaying?.id == key,
             isPlaying = isPlaying,
             isFavorite = key in favoriteIds,
+            tv = tv,
             onToggleFavorite = {
                 favoritesJson = RadioFavorites.toggle(favoritesJson, RadioFavorite(key, title, subtitle, artwork))
             },
@@ -136,10 +148,12 @@ fun RadioScreen(
         )
     }
 
+    TvTextEntryHost(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = topPadding + 8.dp, bottom = bottomPadding),
+        contentPadding =
+            PaddingValues(start = horizontalPadding, end = horizontalPadding, top = topPadding + 8.dp, bottom = bottomPadding),
     ) {
         item(key = "search") {
             OutlinedTextField(
@@ -221,6 +235,7 @@ fun RadioScreen(
             )
         }
     }
+    }
 }
 
 private fun DirectoryStation.describe(): String? =
@@ -298,9 +313,14 @@ private fun StationRow(
     isCurrent: Boolean,
     isPlaying: Boolean,
     isFavorite: Boolean,
+    tv: Boolean,
     onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
 ) {
+    // Only the row's own focus draws the ring (not the heart inside it), so the
+    // remote shows clearly whether OK plays the station or pins it.
+    val rowFocus = rememberTvFocusState()
+    val heartFocus = rememberTvFocusState()
     ListItem(
         headlineContent = {
             Text(
@@ -322,7 +342,17 @@ private fun StationRow(
                     LiveBadge()
                     Spacer(Modifier.width(4.dp))
                 }
-                IconButton(onClick = onToggleFavorite) {
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier =
+                        if (tv) {
+                            Modifier
+                                .tvFocusRing(heartFocus, 20.dp, 2.dp)
+                                .onFocusChanged { heartFocus.focused = it.isFocused }
+                        } else {
+                            Modifier
+                        },
+                ) {
                     Icon(
                         painter = painterResource(if (isFavorite) R.drawable.favorite else R.drawable.favorite_border),
                         contentDescription =
@@ -341,7 +371,16 @@ private fun StationRow(
         modifier =
             Modifier
                 .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .then(
+                    if (tv) {
+                        Modifier
+                            .padding(vertical = 2.dp)
+                            .tvFocusRing(rowFocus, 16.dp, 2.dp)
+                            .onFocusChanged { rowFocus.focused = it.isFocused }
+                    } else {
+                        Modifier
+                    },
+                ).clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onClick),
     )
 }
