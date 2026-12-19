@@ -1,0 +1,30 @@
+## settings_search (settings)
+   start: focus='Account' bounds=[232, 307, 840, 403] interactive=15
+   01 UP: focus='Search settings' bounds=[232, 163, 840, 275] interactive=15
+   02 CENTER: focus='a' bounds=[694, 215, 798, 319] interactive=53
+   03 TAP:c tapped=True: focus=None interactive=53
+   04 TAP:a tapped=True: focus=None interactive=53
+   05 TAP:c tapped=True: focus=None interactive=53
+   06 TAP:h tapped=True: focus=None interactive=53
+   07 TAP:e tapped=True: focus=None interactive=53
+   08 TAP:Done tapped=True: focus='cache' bounds=[232, 163, 840, 275] interactive=16
+   09 DOWN: focus='Clear search' bounds=[232, 305, 840, 401] interactive=16
+   10 DOWN: focus='Song cache size | Storage' bounds=[232, 324, 840, 428] interactive=17
+   11 CENTER: focus='Clear song cache' bounds=[248, 324, 1808, 436] interactive=10
+   12 BACK: focus='cache' bounds=[232, 163, 840, 275] interactive=16
+   13 UP: focus='cache' bounds=[232, 163, 840, 275] interactive=16
+   14 UP: focus='cache' bounds=[232, 163, 840, 275] interactive=16
+   15 CENTER: focus='a' bounds=[694, 215, 798, 319] interactive=53
+   16 BACK: focus='cache' bounds=[232, 163, 840, 275] interactive=16
+   LOG settings hub created
+   LOG settings state entered=false leaving=false entering=false sel=account route=tv_settings_blank
+   LOG settings state entered=false leaving=false entering=false sel=account route=tv_settings_blank
+   LOG settings row focused key=account entered=false leaving=false
+   LOG settings state entered=false leaving=false entering=false sel=account route=settings/account
+   LOG settings hub disposed
+   LOG enterContent offscreen=false scope=5 usable=5 result=true first=Rect.fromLTRB(248.0, 437.0, 1808.0, 549.0)
+   LOG settings hub created
+   LOG settings state entered=false leaving=false entering=false sel=account route=settings/account
+   LOG settings state entered=false leaving=false entering=false sel=account route=settings/account
+   FATAL --------- beginning of main
+   FATAL --------- beginning of system
