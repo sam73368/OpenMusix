@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Change album cover (covers/AlbumCoverPickerDialog.kt, album menu). -->
+<resources>
+    <string name="album_cover_change">Change album cover</string>
+    <string name="album_cover_close">Close</string>
+    <string name="album_cover_search_hint">Artist and album, or an image link</string>
+    <string name="album_cover_from_device">From my phone</string>
+    <string name="album_cover_restore">Original cover</string>
+    <string name="album_cover_no_results">No cover found. Try fewer words, or only the album title.</string>
+    <string name="album_cover_preview">Use this cover?</string>
+    <string name="album_cover_use">Use this cover</string>
+    <string name="album_cover_updated">Album cover updated</string>
+    <string name="album_cover_restored">Original cover restored</string>
+    <string name="album_cover_import_failed">Could not read that image</string>
+</resources>

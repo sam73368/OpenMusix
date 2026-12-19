@@ -78,6 +78,7 @@ import moe.rukamori.archivetune.LocalDownloadUtil
 import moe.rukamori.archivetune.LocalPlayerConnection
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.ArtistSeparatorsKey
+import moe.rukamori.archivetune.covers.AlbumCoverPickerDialog
 import moe.rukamori.archivetune.constants.HiddenHomeItemsKey
 import moe.rukamori.archivetune.constants.ListItemHeight
 import moe.rukamori.archivetune.constants.ListThumbnailSize
@@ -200,6 +201,23 @@ fun AlbumMenu(
 
     var showSelectArtistDialog by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    var showCoverPicker by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showCoverPicker) {
+        AlbumCoverPickerDialog(
+            albumId = album.id,
+            albumTitle = album.album.title,
+            artistName = album.artists.joinToString(", ") { it.name }.takeIf { it.isNotBlank() },
+            currentThumbnail = album.album.thumbnailUrl,
+            onDismiss = {
+                showCoverPicker = false
+                onDismiss()
+            },
+        )
     }
 
     var showErrorPlaylistAddDialog by rememberSaveable {
@@ -691,6 +709,24 @@ fun AlbumMenu(
                                     showSelectArtistDialog = true
                                 }
                             },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+
+                    HorizontalDivider(
+                        modifier = dividerModifier,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        thickness = 0.5.dp,
+                    )
+
+                    ListItem(
+                        headlineContent = { Text(text = stringResource(R.string.album_cover_change)) },
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(R.drawable.image),
+                                contentDescription = null,
+                            )
+                        },
+                        modifier = Modifier.clickable { showCoverPicker = true },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
 

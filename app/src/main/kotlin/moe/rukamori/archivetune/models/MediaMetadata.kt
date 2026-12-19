@@ -72,7 +72,7 @@ data class MediaMetadata(
             id = id,
             title = title,
             duration = duration,
-            thumbnailUrl = thumbnailUrl,
+            thumbnailUrl = moe.rukamori.archivetune.covers.AlbumCoverOverrides.coverFor(album?.id) ?: thumbnailUrl,
             albumId = album?.id,
             albumName = album?.title,
             explicit = explicit,
