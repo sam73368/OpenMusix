@@ -29,6 +29,8 @@ import moe.rukamori.archivetune.aicontentfilter.FilterAiContentUseCase
 import moe.rukamori.archivetune.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import moe.rukamori.archivetune.constants.HideExplicitKey
 import moe.rukamori.archivetune.constants.HideVideoKey
+import moe.rukamori.archivetune.constants.NewReleaseSweepSeenKey
+import moe.rukamori.archivetune.constants.NewReleaseSweptArtistsKey
 import moe.rukamori.archivetune.constants.ReadNewReleaseIdsKey
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.extensions.filterBlockedArtists
@@ -39,10 +41,12 @@ import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.filterExplicit
 import moe.rukamori.archivetune.innertube.models.filterVideo
 import moe.rukamori.archivetune.utils.NewReleaseNotificationManager
+import moe.rukamori.archivetune.utils.NewReleaseSweepTracker
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.get
 import moe.rukamori.archivetune.utils.reportException
 import androidx.datastore.preferences.core.edit
+import java.time.LocalDate
 import java.time.Year
 import javax.inject.Inject
 
@@ -182,13 +186,36 @@ class NewReleaseViewModel
                 if (subscribedArtists.isEmpty()) {
                     emptyList()
                 } else {
-                    sweepSubscribedArtists(subscribedArtists.take(MAX_SWEEP_ARTISTS))
+                    keepFreshSweepReleases(sweepSubscribedArtists(subscribedArtists.take(MAX_SWEEP_ARTISTS)))
                 }
 
             return (baseAlbums + exploreItems + swept).distinctBy { it.id }
         }
 
-        private suspend fun sweepSubscribedArtists(artists: List<Pair<String, String>>): List<AlbumItem> {
+        private suspend fun keepFreshSweepReleases(releasesByArtist: List<Pair<String, List<AlbumItem>>>): List<AlbumItem> {
+            if (releasesByArtist.isEmpty()) return emptyList()
+            val prefs = context.dataStore.data.first()
+            val state =
+                NewReleaseSweepTracker.State(
+                    seen = NewReleaseSweepTracker.decodeSeen(prefs[NewReleaseSweepSeenKey]),
+                    sweptArtists = NewReleaseSweepTracker.decodeArtists(prefs[NewReleaseSweptArtistsKey]),
+                )
+            val outcome =
+                NewReleaseSweepTracker.update(
+                    state = state,
+                    releasesByArtist = releasesByArtist.associate { (artistId, albums) -> artistId to albums.map { it.id } },
+                    today = LocalDate.now().toEpochDay(),
+                )
+            context.dataStore.edit { edited ->
+                edited[NewReleaseSweepSeenKey] = NewReleaseSweepTracker.encodeSeen(outcome.state.seen)
+                edited[NewReleaseSweptArtistsKey] = NewReleaseSweepTracker.encodeArtists(outcome.state.sweptArtists)
+            }
+            return releasesByArtist
+                .flatMap { it.second }
+                .filter { it.id in outcome.freshAlbumIds }
+        }
+
+        private suspend fun sweepSubscribedArtists(artists: List<Pair<String, String>>): List<Pair<String, List<AlbumItem>>> {
             val currentYear = Year.now().value
             val semaphore = Semaphore(SWEEP_CONCURRENCY)
             return coroutineScope {
@@ -206,7 +233,7 @@ class NewReleaseViewModel
             }.mapNotNull { result ->
                 if (result == null) return@mapNotNull null
                 val (artistId, artistName, page) = result
-                page.sections.orEmpty().flatMap { section ->
+                artistId to page.sections.orEmpty().flatMap { section ->
                     val releaseType =
                         when {
                             section.title.contains("single", ignoreCase = true) -> AlbumReleaseType.SINGLE
@@ -223,13 +250,11 @@ class NewReleaseViewModel
                                 releaseType = releaseType,
                             )
                         }
-                }
-            }.flatten()
-                .filter { album ->
-
+                }.filter { album ->
                     val year = album.year
                     year == null || year >= currentYear - 1
                 }
+            }
         }
 
         private fun observeReadIds() {

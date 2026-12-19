@@ -1600,6 +1600,8 @@ val AutoInstallUpdatesKey = booleanPreferencesKey("autoInstallUpdates")
 val SeenNewReleaseIdsKey = stringPreferencesKey("seenNewReleaseIds")
 
 val ReadNewReleaseIdsKey = stringPreferencesKey("readNewReleaseIds")
+val NewReleaseSweepSeenKey = stringPreferencesKey("newReleaseSweepSeen")
+val NewReleaseSweptArtistsKey = stringPreferencesKey("newReleaseSweptArtists")
 
 val PresaveReleaseRadarKey = booleanPreferencesKey("presaveReleaseRadar")
 
