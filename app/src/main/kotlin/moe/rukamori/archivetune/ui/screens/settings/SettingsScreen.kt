@@ -144,7 +144,7 @@ private val CROSS_PAGE_SCROLL_OWNERS: Map<String, String> =
             "qobuz_enable", "qobuz_audio_quality", "qobuz_backup_enable", "qobuz_manage_instances",
             "deezer_enable", "deezer_audio_quality", "jiosaavn_enable", "jiosaavn_audio_quality",
             "soundcloud_enable", "soundcloud_audio_quality", "soundcloud_auth_token",
-            "spotify_direct_enable", "spotify_direct_quality", "spotify_fill_gaps",
+            "spotify_direct_enable", "spotify_fill_gaps",
             "qobuz_backup_endpoints",
         )
         // Audiophile rows live on their own page, not on the Player page.
@@ -189,7 +189,7 @@ private fun searchableSettingsRoute(parentKey: String, scrollKey: String?): Stri
             "audiophile" -> "settings/player/audiophile"
             "sources" -> "settings/sources"
             "android_auto" -> "settings/android_auto"
-            "jiosaavn" -> "settings/jiosaavn"
+            "jiosaavn" -> "settings/sources"
             "deezer" -> "settings/deezer"
             "applemusic" -> "settings/applemusic"
             "lyrics" -> "settings/lyrics"
@@ -347,6 +347,13 @@ fun SettingsScreen(
                         groups = filteredGroups,
                         routeFor = ::searchableSettingsRoute,
                         onNavigate = { route -> navController.navigate(route) },
+                        searchResults = { query ->
+                            SettingsSearch.search(
+                                groups = allSettingsGroups,
+                                rawQuery = query,
+                                routeFor = { parentKey, scrollKey -> searchableSettingsRoute(parentKey, scrollKey) },
+                            )
+                        },
                     )
                     return@Box
                 }

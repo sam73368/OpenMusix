@@ -583,32 +583,17 @@ fun QobuzSettings(navController: NavController, scrollTo: String? = null) {
                 modifier = positions.modifierFor("qobuz_account"),
                 title = stringResource(R.string.qobuz_integration),
             ) {
+                // Turning Qobuz on and its quality live in Sources only (one place per setting).
                 item {
-                    SwitchPreference(
-                        modifier = positions.modifierFor("qobuz_enable"),
-                        title = { Text(stringResource(R.string.qobuz_enable)) },
-                        description = stringResource(R.string.qobuz_enable_description),
+                    PreferenceEntry(
+                        modifier = positions.modifierFor("qobuz_enable", "qobuz_audio_quality"),
+                        title = { Text(stringResource(R.string.source_playback_in_sources)) },
+                        description =
+                            stringResource(
+                                if (qobuzEnabled) R.string.source_playback_on else R.string.source_playback_off,
+                            ),
                         icon = { Icon(painterResource(R.drawable.provider_qobuz), null) },
-                        checked = qobuzEnabled,
-                        onCheckedChange = onQobuzEnabledChange,
-                    )
-                }
-
-                item {
-                    EnumListPreference(
-                        modifier = positions.modifierFor("qobuz_audio_quality"),
-                        title = { Text(stringResource(R.string.qobuz_audio_quality)) },
-                        icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
-                        selectedValue = audioQuality,
-                        onValueSelected = onAudioQualityChange,
-                        isEnabled = qobuzEnabled,
-                        valueText = { quality ->
-                            when (quality) {
-                                QobuzAudioQuality.FLAC -> stringResource(R.string.qobuz_quality_flac)
-                                QobuzAudioQuality.HI_RES -> stringResource(R.string.qobuz_quality_hires)
-                                QobuzAudioQuality.MAX -> stringResource(R.string.qobuz_quality_max)
-                            }
-                        },
+                        onClick = { navController.navigate("settings/sources?scrollTo=qobuz_enable") },
                     )
                 }
             }

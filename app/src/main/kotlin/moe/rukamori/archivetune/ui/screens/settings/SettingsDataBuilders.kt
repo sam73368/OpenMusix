@@ -445,7 +445,6 @@ fun buildSettingsGroups(
                 SettingsChild(stringResource(R.string.soundcloud_auth_token_title), "soundcloud_auth_token", listOf("soundcloud token", "soundcloud oauth", "soundcloud login", "soundcloud cookie")),
                 SettingsChild(stringResource(R.string.settings_search_enable_spotify_direct_streaming), "spotify_direct_enable", listOf("spotify direct", "direct spotify", "spotify streaming", "spotify servers")) { SearchResultSwitch(SpotifyDirectEnabledKey, false) },
                 SettingsChild(stringResource(R.string.spotify_fill_gaps_title), "spotify_fill_gaps", listOf("spotify only", "spotify missing", "spotify catalog gaps", "missing from youtube music")) { SearchResultSwitch(SpotifyFillGapsKey, true) },
-                SettingsChild(stringResource(R.string.spotify_direct_audio_quality), "spotify_direct_quality", listOf("spotify direct quality", "spotify bitrate", "spotify aac")),
             ),
         )
 

@@ -161,6 +161,8 @@ SCENARIOS = [
     ("player_queue", f"artist/{ARTIST}", QUEUE_KEYS, "all"),
     ("radio_tab", "radio", RADIO_KEYS, "all"),
     ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
+    # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.
+    ("settings_search", "settings", ["RIGHT", "UP", "CENTER", "DOWN", "RIGHT", "BACK", "DOWN", "DOWN"], "all"),
 ]
 
 # CRAWL_ONLY="radio_tab,player_nav" runs just those scenarios (quick checks of one screen).
