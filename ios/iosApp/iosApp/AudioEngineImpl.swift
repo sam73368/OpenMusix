@@ -71,6 +71,10 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         updateNowPlayingMetadata(track)
 
         let videoId = track.id
+        if let localURL = Downloads.localURL(for: videoId) {
+            start(url: localURL, autoplay: autoplay)
+            return
+        }
         loadTask = Task { [weak self] in
             do {
                 let url = try await StreamResolver.audioURL(videoId: videoId)

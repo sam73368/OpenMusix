@@ -7495,3 +7495,19 @@ Work Log:
 
 Stage Summary:
 - iPhone shows synced lyrics from LrcLib. Android's other lyrics providers are not ported yet.
+
+---
+Task ID: IOS-DOWNLOADS-SETTINGS
+Agent: Claude (Samy's fork)
+
+Task: Offline downloads and a settings screen on iOS.
+
+Work Log:
+- `shared/download/DownloadStore`: queue with two parallel downloads, states (queued, running with progress, failed), downloaded songs kept as JSON in NSUserDefaults (`openmusix.downloads.v1`) and reconciled at launch with the files really on disk. `SongFiles` (part of `PlatformServices`) is the platform hook.
+- iOS `Downloads.swift`: resolves the stream with `StreamResolver`, downloads it in 4 MB Range chunks to Application Support/OpenMusixDownloads/<id>.m4a (excluded from iCloud backup). `AudioEngineImpl.load` plays the local file first when it exists.
+- UI: download button in the full player (tap again to delete), "Tout télécharger" on album and playlist pages with an "x sur y" counter, "Téléchargés" section in the Library.
+- `shared/settings/SettingsStore` (`openmusix.settings.v1`) and `SettingsScreen` (gear in the Library header): radio when the queue ends, lyrics button, listening history on/off, clear history, delete all downloads, account card, version, SideStore signing info, about (Samy, inspired by ArchiveTune, GPL-3.0, LrcLib credit). `PlatformServices.appVersion()`.
+- `DownloadStoreTest` (JVM). Nothing compiled locally.
+
+Stage Summary:
+- iPhone can keep songs for offline listening and has a settings screen. Downloads only run while the app is open.

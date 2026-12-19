@@ -42,6 +42,11 @@ import coil3.network.ktor3.KtorNetworkFetcherFactory
 import kotlinx.coroutines.MainScope
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.account.LocalAccount
+import moe.rukamori.archivetune.shared.download.DownloadStore
+import moe.rukamori.archivetune.shared.download.LocalDownloads
+import moe.rukamori.archivetune.shared.settings.LocalSettings
+import moe.rukamori.archivetune.shared.settings.SettingsStore
+import moe.rukamori.archivetune.shared.ui.screens.SettingsScreen
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.library.LocalLibrary
@@ -88,6 +93,8 @@ fun App(
     platform: PlatformServices = NoPlatformServices,
     library: LibraryStore = remember { LibraryStore(InMemoryStorage()) },
     account: AccountStore = remember { AccountStore(platform, MainScope()) },
+    downloads: DownloadStore = remember { DownloadStore(platform, InMemoryStorage()) },
+    settings: SettingsStore = remember { SettingsStore(InMemoryStorage()) },
 ) {
     setSingletonImageLoaderFactory { context ->
         ImageLoader
@@ -95,7 +102,7 @@ fun App(
             .components { add(KtorNetworkFetcherFactory()) }
             .build()
     }
-    CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account) {
+    CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account, LocalDownloads provides downloads, LocalSettings provides settings) {
         MaterialTheme(colorScheme = OpenMusixColors) {
             val navigator = remember { Navigator() }
             var playerExpanded by remember { mutableStateOf(false) }
@@ -117,6 +124,7 @@ fun App(
                                 is Screen.Artist -> ArtistScreen(screen, navigator, player, padding)
                                 is Screen.Playlist -> PlaylistScreen(screen, navigator, player, padding)
                                 is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
+                                Screen.Settings -> SettingsScreen(navigator, padding, signingStatus, platform)
                                 null ->
                                     when (navigator.tab.value) {
                                         Tab.HOME -> HomeScreen(navigator, player, padding)
