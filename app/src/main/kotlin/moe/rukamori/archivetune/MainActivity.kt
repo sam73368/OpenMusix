@@ -304,6 +304,7 @@ import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.musicrecognition.ACTION_MUSIC_RECOGNITION
 import moe.rukamori.archivetune.musicrecognition.MusicRecognitionRoute
+import moe.rukamori.archivetune.ui.screens.rememberHomeTopBarShortcuts
 import moe.rukamori.archivetune.musicrecognition.openMusicRecognition
 import moe.rukamori.archivetune.onboarding.OnboardingScreenState
 import moe.rukamori.archivetune.onboarding.OnboardingViewModel
@@ -3297,9 +3298,31 @@ class MainActivity : ComponentActivity() {
                                                         latestUpdateChannel == effectiveUpdateChannel &&
                                                         Updater.isUpdateAvailable(latestVersionName, BuildConfig.VERSION_NAME)
                                                     if (isHomeRoute) {
+                                                        val homeTopBarShortcuts =
+                                                            rememberHomeTopBarShortcuts(
+                                                                navController = navController,
+                                                                showListenTogether = listenTogetherInTopBar,
+                                                            )
                                                         val liquidGlassBackdrop =
                                                             LocalLiquidGlassBackdrop.current
                                                         if (liquidGlassBackdrop != null) {
+                                                            if (!isTvDevice) {
+                                                                homeTopBarShortcuts.forEach { shortcut ->
+                                                                    LiquidGlassIconButton(
+                                                                        backdrop = liquidGlassBackdrop,
+                                                                        painter = painterResource(shortcut.icon),
+                                                                        contentDescription = shortcut.title,
+                                                                        tint = shortcut.accent,
+                                                                        modifier = Modifier
+                                                                            .padding(end = 6.dp)
+                                                                            .size(42.dp)
+                                                                            .then(homeChromeHideModifier),
+                                                                        onClick = {
+                                                                            if (!homeChromeHidden) shortcut.onClick()
+                                                                        },
+                                                                    )
+                                                                }
+                                                            }
                                                             Box(
                                                                 modifier = Modifier.padding(end = 10.dp).then(homeChromeHideModifier),
                                                             ) {
@@ -3332,6 +3355,23 @@ class MainActivity : ComponentActivity() {
                                                             FrostedHeaderPill(
                                                                 modifier = Modifier.padding(end = 6.dp).then(homeChromeHideModifier),
                                                             ) {
+                                                                if (!isTvDevice) {
+                                                                    homeTopBarShortcuts.forEach { shortcut ->
+                                                                        IconButton(
+                                                                            onClick = {
+                                                                                if (!homeChromeHidden) shortcut.onClick()
+                                                                            },
+                                                                            onLongClick = {},
+                                                                        ) {
+                                                                            Icon(
+                                                                                painter = painterResource(shortcut.icon),
+                                                                                contentDescription = shortcut.title,
+                                                                                tint = shortcut.accent,
+                                                                                modifier = Modifier.size(20.dp),
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                }
                                                                 IconButton(
                                                                     onClick = {
                                                                         if (!homeChromeHidden) {

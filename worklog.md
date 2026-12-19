@@ -7578,3 +7578,11 @@ Work Log:
 - `StatsStore` (`openmusix.stats.v1`, up to 6000 listens, only while "Garder l'historique" is on): a listen counts after 30 s (or half a short song). Library chip "Statistiques": 7 days / 30 days / 12 months / all time, listening time, plays, top songs, artists and albums.
 - Réglages: "Scrobbling" section with Last.fm (username + password, password not kept) and ListenBrainz (token) cards.
 - Nothing compiled locally.
+---
+Task ID: home-topbar-shortcuts
+Agent: Claude (thread "Repenser le menu d'accueil et réparer Nouveautés")
+Task: Samy asked for the shortcuts in the top bar next to the avatar and settings, always reachable.
+Work Log:
+- Removed the in-page `HomeShortcutsRow`; `rememberHomeTopBarShortcuts` (ui/screens/HomeShortcuts.kt) feeds New Releases, Listen Together (`ListenTogetherInTopBarKey`) and Music recognition buttons into the home top bar actions, before Settings, in both the liquid-glass and frosted pill variants. Phone only (not on TV devices).
+- Dropped the now-unused shortcut title strings.
+Stage Summary: version 8.5, notes in release-notes/8.5.md.
