@@ -77,6 +77,9 @@ class PlayerController(
     private var consecutiveErrors = 0
     private var loadGeneration = 0
 
+    val playGeneration: Int
+        get() = loadGeneration
+
     init {
         engine.setListener(this)
     }
