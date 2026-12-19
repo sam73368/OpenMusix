@@ -314,7 +314,7 @@ fun AudiophileSettings(
                     }
 
                     item {
-                        Column(modifier = positions.modifierFor("bit_perfect_output")) {
+                        Column(modifier = positions.modifierFor("bit_perfect_output", "bit_perfect_native_rate")) {
                             SwitchPreference(
                                 title = { Text(stringResource(R.string.bit_perfect_output)) },
                                 description = stringResource(R.string.bit_perfect_output_desc),

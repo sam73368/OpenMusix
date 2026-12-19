@@ -298,6 +298,7 @@ fun CanvasSettingsScreen(
 
                     item {
                         SwitchPreference(
+                            modifier = positions.modifierFor("tidal_artwork_fallback"),
                             title = { Text(stringResource(R.string.tidal_artwork_fallback)) },
                             description =
                                 stringResource(

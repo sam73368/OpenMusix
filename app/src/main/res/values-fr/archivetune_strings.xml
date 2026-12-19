@@ -618,6 +618,8 @@
     <string name="plex_sign_in">Se connecter avec Plex</string>
     <string name="plex_sign_in_description">Ouvre plex.tv dans ton navigateur pour autoriser OpenMusix</string>
     <string name="plex_status_waiting">En attente de l\'autorisation dans le navigateur…</string>
+    <string name="plex_status_waiting_link">En attente du code sur plex.tv/link…</string>
+    <string name="plex_sign_in_description_tv">Affiche un code à entrer sur plex.tv/link depuis ton téléphone ou ton ordinateur</string>
     <string name="plex_status_connecting">Connexion au serveur…</string>
     <string name="plex_status_no_server">Aucun serveur Plex trouvé sur ce compte</string>
     <string name="plex_status_unreachable">Impossible de joindre le serveur par une connexion sécurisée. Vérifie que le serveur est en ligne et que l\'accès à distance ou les connexions sécurisées sont activés.</string>

@@ -48,7 +48,7 @@ if (localPropertiesFile.exists()) {
 //   bug fix          -> +0.1  (1.0 -> 1.1)
 //   notable feature  -> +0.5  (1.0 -> 1.5)
 //   major overhaul   -> +1.0  (1.0 -> 2.0)
-val baseVersionName = "5.8"
+val baseVersionName = "5.9"
 val baseVersionCode = 1751
 
 val discordApplicationId =

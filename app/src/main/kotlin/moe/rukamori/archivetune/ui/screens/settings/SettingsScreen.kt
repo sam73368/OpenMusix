@@ -97,7 +97,7 @@ private val CROSS_PAGE_SCROLL_OWNERS: Map<String, String> =
         own("discord_experimental", "integration", "discord_experimental")
         own(
             "liquid_glass", "appearance",
-            "liquid_glass_customisation", "glass_intensity",
+            "liquid_glass_effects", "glass_intensity",
             "glass_refraction_height", "glass_refraction_amount", "glass_blur_radius",
             "glass_tint_opacity", "glass_shadow_depth", "glass_depth_3d",
             "glass_chromatic_aberration", "glass_backdrop_vibrancy", "glass_adaptive_luminance",
@@ -145,6 +145,14 @@ private val CROSS_PAGE_SCROLL_OWNERS: Map<String, String> =
             "deezer_enable", "deezer_audio_quality", "jiosaavn_enable", "jiosaavn_audio_quality",
             "soundcloud_enable", "soundcloud_audio_quality", "soundcloud_auth_token",
             "spotify_direct_enable", "spotify_direct_quality", "spotify_fill_gaps",
+            "qobuz_backup_endpoints",
+        )
+        // Audiophile rows live on their own page, not on the Player page.
+        own(
+            "audiophile", "playback",
+            "audiophile", "audio_normalization", "replay_gain", "dolby_ffmpeg_decoder",
+            "bit_perfect_output", "bit_perfect_native_rate", "float_dsp", "usb_exclusive_audio",
+            "tryptify_audio_processing", "lastwave_audio_processing",
         )
         own(
             "canvas", "playback",
@@ -158,10 +166,11 @@ private val CROSS_PAGE_SCROLL_OWNERS: Map<String, String> =
 
         own("navigation_bar", "appearance", "frosted_nav_bar", "liquid_glass_nav_bar", "hide_navigation_bar_labels")
         own("appearance_extras", "appearance", "show_home_category_chips")
-        own("playback", "appearance", "swipe_sensitivity")
+        own("playback", "appearance", "swipe_sensitivity", "swipe_to_song")
+        own("canvas", "appearance", "album_canvas_enabled")
         own("behavior", "appearance", "force_high_refresh_rate")
         own("appearance_extras", "behavior", "show_tags_in_library")
-        own("downloads", "storage", "downloaded_songs", "download_location")
+        own("downloads", "storage", "downloaded_songs")
     }
 
 private fun searchableSettingsRoute(parentKey: String, scrollKey: String?): String? {
@@ -291,6 +300,7 @@ fun SettingsScreen(
             hasUpdate = hasUpdate,
             context = context,
             accountImageUrl = accountImageUrl.takeIf(String::isNotBlank),
+            latestVersionName = latestVersionName,
         )
 
     val filteredChildResults = remember(searchQuery, allSettingsGroups) {

@@ -516,7 +516,8 @@ private fun TvSettingsCategoryRow(
             overflow = TextOverflow.Clip,
             modifier = Modifier.weight(1f).alpha(labelAlpha),
         )
-        if (item.showUpdateIndicator || item.badge != null) {
+        // The Updates row always carries its version as a badge: only a waiting update earns the dot.
+        if (item.showUpdateIndicator) {
             Box(
                 modifier =
                     Modifier
