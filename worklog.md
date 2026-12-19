@@ -7525,3 +7525,12 @@ Work Log:
 - `ProfileMenuDialog` rows now carry an accent icon bubble and a one-line description.
 - New Releases: the subscribed-artist sweep kept every release of the last two calendar years, so old singles showed as new. `NewReleaseSweepTracker` records the first sweep of an artist as a baseline (hidden) and only shows releases that appear later, for 30 days. State in `NewReleaseSweepSeenKey` / `NewReleaseSweptArtistsKey`.
 Stage Summary: version 6.9, notes in release-notes/6.9.md. TV home unchanged (no shortcut row; the TV rail is the navigation surface there).
+
+---
+Task ID: home-topbar-shortcuts
+Agent: Claude (thread "Repenser le menu d'accueil et réparer Nouveautés")
+Task: Samy asked for the shortcuts in the top bar next to the avatar and settings, always reachable.
+Work Log:
+- Removed the in-page `HomeShortcutsRow`; `rememberHomeTopBarShortcuts` (ui/screens/HomeShortcuts.kt) feeds New Releases, Listen Together (`ListenTogetherInTopBarKey`) and Music recognition buttons into the home top bar actions, before Settings, in both the liquid-glass and frosted pill variants. Phone only (not on TV devices).
+- Dropped the now-unused shortcut title strings.
+Stage Summary: version 7.0, notes in release-notes/7.0.md.
