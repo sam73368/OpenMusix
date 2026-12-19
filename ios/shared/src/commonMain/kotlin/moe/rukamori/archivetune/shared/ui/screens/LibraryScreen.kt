@@ -1,0 +1,224 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.library.SavedSong
+import moe.rukamori.archivetune.shared.platform.PlatformServices
+import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.ui.AppIcons
+import moe.rukamori.archivetune.shared.ui.Navigator
+import moe.rukamori.archivetune.shared.ui.Screen
+import moe.rukamori.archivetune.shared.ui.ScreenHeader
+import moe.rukamori.archivetune.shared.ui.SigningInfoCard
+import moe.rukamori.archivetune.shared.ui.SigningStatus
+import moe.rukamori.archivetune.shared.ui.SongRow
+import moe.rukamori.archivetune.shared.ui.Thumbnail
+import moe.rukamori.archivetune.shared.ui.currentSongIdState
+
+enum class LibrarySection(
+    val label: String,
+) {
+    LIKED("Favoris"),
+    ALBUMS("Albums"),
+    PLAYLISTS("Playlists"),
+    HISTORY("Historique"),
+}
+
+@Composable
+fun LibraryScreen(
+    navigator: Navigator,
+    player: PlayerController,
+    contentPadding: PaddingValues,
+    signingStatus: SigningStatus,
+    platform: PlatformServices,
+) {
+    val library = LocalLibrary.current
+    val data by library.data.collectAsState()
+    var section by rememberSaveable { mutableStateOf(LibrarySection.LIKED) }
+    val currentId = player.currentSongIdState()
+
+    LazyColumn(contentPadding = contentPadding) {
+        item { ScreenHeader(title = "Bibliothèque", onBack = null) }
+        item { SigningInfoCard(signingStatus, platform) }
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(LibrarySection.entries) { entry ->
+                    FilterChip(
+                        selected = section == entry,
+                        onClick = { section = entry },
+                        label = { Text(entry.label) },
+                    )
+                }
+            }
+        }
+        when (section) {
+            LibrarySection.LIKED ->
+                songSection(
+                    songs = data.likedSongs,
+                    currentId = currentId,
+                    title = "Favoris",
+                    empty = "Touche le cœur dans le lecteur pour garder une chanson ici.",
+                    player = player,
+                )
+            LibrarySection.HISTORY -> {
+                if (data.history.isNotEmpty()) {
+                    item {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                            OutlinedButton(onClick = library::clearHistory) { Text("Effacer l'historique") }
+                        }
+                    }
+                }
+                songSection(
+                    songs = data.history,
+                    currentId = currentId,
+                    title = "Historique",
+                    empty = "Les chansons que tu écoutes apparaîtront ici.",
+                    player = player,
+                )
+            }
+            LibrarySection.ALBUMS -> {
+                if (data.albums.isEmpty()) {
+                    item { EmptyText("Ajoute un album depuis sa page pour le retrouver ici.") }
+                }
+                items(data.albums, key = { "album-${it.browseId}" }) { album ->
+                    CollectionRow(
+                        thumbnail = album.thumbnail,
+                        title = album.title,
+                        subtitle = listOfNotNull(album.artists.joinToString { it.name }.takeIf { it.isNotBlank() }, album.year?.toString()).joinToString(" • "),
+                        onClick = { navigator.push(Screen.Album(album.browseId)) },
+                    )
+                }
+            }
+            LibrarySection.PLAYLISTS -> {
+                if (data.playlists.isEmpty()) {
+                    item { EmptyText("Ajoute une playlist depuis sa page pour la retrouver ici.") }
+                }
+                items(data.playlists, key = { "playlist-${it.id}" }) { playlist ->
+                    CollectionRow(
+                        thumbnail = playlist.thumbnail,
+                        title = playlist.title,
+                        subtitle = listOfNotNull(playlist.author, playlist.songCountText).joinToString(" • "),
+                        onClick = { navigator.push(Screen.Playlist(playlist.id)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.songSection(
+    songs: List<SavedSong>,
+    currentId: String?,
+    title: String,
+    empty: String,
+    player: PlayerController,
+) {
+    if (songs.isEmpty()) {
+        item { EmptyText(empty) }
+        return
+    }
+    item {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "${songs.size} titres",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { player.playQueue(songs.map { it.toSongItem() }.shuffled(), 0, title = title) }) {
+                Icon(AppIcons.Shuffle, contentDescription = "Aléatoire")
+            }
+            IconButton(onClick = { player.playQueue(songs.map { it.toSongItem() }, 0, title = title) }) {
+                Icon(AppIcons.Play, contentDescription = "Lecture")
+            }
+        }
+    }
+    itemsIndexed(songs, key = { _, song -> "$title-${song.id}" }) { index, song ->
+        SongRow(
+            song = song.toSongItem(),
+            isCurrent = currentId == song.id,
+            onClick = { player.playQueue(songs.map { it.toSongItem() }, index, title = title) },
+        )
+    }
+}
+
+@Composable
+private fun CollectionRow(
+    thumbnail: String?,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Thumbnail(thumbnail, 56.dp, shape = RoundedCornerShape(8.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyText(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(32.dp),
+    )
+}

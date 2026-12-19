@@ -69,7 +69,6 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalDatabase
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.ui.tv.LocalTvLayout
-import moe.rukamori.archivetune.ui.tv.TvTextEntryHost
 import moe.rukamori.archivetune.ui.tv.TvTokens
 import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
 import moe.rukamori.archivetune.ui.tv.tvFocusRing
@@ -154,7 +153,6 @@ fun AlbumCoverPickerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            TvTextEntryHost(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier =
                     Modifier
@@ -192,7 +190,14 @@ fun AlbumCoverPickerDialog(
                     }
                 }
 
-                OutlinedTextField(
+                if (tv) {
+                    moe.rukamori.archivetune.ui.tv.TvTextEntryPill(
+                        text = query,
+                        placeholder = stringResource(R.string.album_cover_search_hint),
+                        onTextChange = { query = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+                } else OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
@@ -276,7 +281,6 @@ fun AlbumCoverPickerDialog(
                             }
                     }
                 }
-            }
             }
         }
 

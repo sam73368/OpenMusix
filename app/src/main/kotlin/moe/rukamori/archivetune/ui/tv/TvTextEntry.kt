@@ -8,7 +8,13 @@
 package moe.rukamori.archivetune.ui.tv
 
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -131,6 +137,70 @@ fun TvTextEntryColumnHost(
     val state = rememberTvTextEntryState()
     Column(modifier = modifier.fillMaxWidth().tvTextEntry(state)) {
         content()
+    }
+    TvTextEntryDialog(state)
+}
+
+/**
+ * TV stand-in for a search text field. A real text field pops up the system
+ * keyboard as soon as the remote focuses it, and that keyboard then swallows
+ * the D-pad (the remote could not get past the Radio search field). This pill
+ * is a plain focusable row: OK opens the app's own TV keyboard dialog.
+ */
+@Composable
+fun TvTextEntryPill(
+    text: String,
+    placeholder: String,
+    onTextChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    iconRes: Int = R.drawable.search,
+) {
+    val state = rememberTvTextEntryState()
+    val focus = rememberTvFocusState()
+    val latestText = androidx.compose.runtime.rememberUpdatedState(text)
+    val latestOnChange = androidx.compose.runtime.rememberUpdatedState(onTextChange)
+    val shape = RoundedCornerShape(28.dp)
+    androidx.compose.foundation.layout.Row(
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        modifier =
+            modifier
+                .height(56.dp)
+                .tvFocusRing(focus, 28.dp, 2.dp)
+                .onFocusChanged { focus.focused = it.isFocused }
+                .clip(shape)
+                .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable {
+                    state.target =
+                        TvTextFieldTarget(
+                            text = latestText.value,
+                            masked = false,
+                            setText = { value ->
+                                latestOnChange.value(value)
+                                true
+                            },
+                            submit = null,
+                        )
+                }.padding(horizontal = 18.dp),
+    ) {
+        androidx.compose.material3.Icon(
+            painter = androidx.compose.ui.res.painterResource(iconRes),
+            contentDescription = null,
+            tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+        androidx.compose.material3.Text(
+            text = text.ifEmpty { placeholder },
+            style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+            color =
+                if (text.isEmpty()) {
+                    androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                },
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
     TvTextEntryDialog(state)
 }
