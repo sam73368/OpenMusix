@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -556,14 +557,20 @@ private fun <T : Any> MultiSelectPreferenceBottomSheet(
         shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(
-                width = 48.dp,
-                height = 5.dp,
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-            )
-        },
+        // On TV the drag handle is useless and used to take the first remote focus.
+        dragHandle =
+            if (moe.rukamori.archivetune.ui.tv.LocalTvLayout.current) {
+                null
+            } else {
+                {
+                    BottomSheetDefaults.DragHandle(
+                        width = 48.dp,
+                        height = 5.dp,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                    )
+                }
+            },
     ) {
         KeepStatusBarHiddenInDialog()
         Column(
@@ -692,14 +699,20 @@ private fun <T> PreferenceSelectionBottomSheet(
         shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(
-                width = 48.dp,
-                height = 5.dp,
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-            )
-        },
+        // On TV the drag handle is useless and used to take the first remote focus.
+        dragHandle =
+            if (moe.rukamori.archivetune.ui.tv.LocalTvLayout.current) {
+                null
+            } else {
+                {
+                    BottomSheetDefaults.DragHandle(
+                        width = 48.dp,
+                        height = 5.dp,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                    )
+                }
+            },
     ) {
         KeepStatusBarHiddenInDialog()
         Column(
@@ -722,7 +735,23 @@ private fun <T> PreferenceSelectionBottomSheet(
                 }
             }
 
+            // With a remote, open on the current choice instead of the top of the list.
+            val isTv = moe.rukamori.archivetune.ui.tv.LocalTvLayout.current
+            val selectedIndex = values.indexOf(selectedValue)
+            val optionsState = androidx.compose.foundation.lazy.rememberLazyListState(
+                initialFirstVisibleItemIndex = if (isTv) selectedIndex.coerceAtLeast(0) else 0,
+            )
+            val selectedRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+            if (isTv && selectedIndex >= 0) {
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    repeat(10) {
+                        kotlinx.coroutines.delay(80)
+                        if (runCatching { selectedRequester.requestFocus() }.isSuccess) return@LaunchedEffect
+                    }
+                }
+            }
             LazyColumn(
+                state = optionsState,
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -734,13 +763,19 @@ private fun <T> PreferenceSelectionBottomSheet(
                     items = values,
                     key = { index, value -> preferenceOptionKey(index, value) },
                     contentType = { _, _ -> "preference_option" },
-                ) { _, value ->
+                ) { index, value ->
                     PreferenceSelectionOption(
                         text = valueText(value),
                         description = valueDescription?.invoke(value),
                         selected = value == selectedValue,
                         enabled = isValueEnabled(value),
                         onClick = { onValueSelected(value) },
+                        modifier =
+                            if (index == selectedIndex) {
+                                Modifier.focusRequester(selectedRequester)
+                            } else {
+                                Modifier
+                            },
                     )
                 }
             }
@@ -755,6 +790,7 @@ private fun PreferenceSelectionOption(
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val containerColor =
         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -765,7 +801,7 @@ private fun PreferenceSelectionOption(
 
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .heightIn(min = if (description == null) 72.dp else 96.dp)
                 .alpha(if (enabled) 1f else 0.5f)
