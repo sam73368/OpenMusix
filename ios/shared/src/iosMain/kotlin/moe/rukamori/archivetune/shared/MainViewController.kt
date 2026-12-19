@@ -19,6 +19,9 @@ import moe.rukamori.archivetune.shared.scrobble.ListenTracker
 import moe.rukamori.archivetune.shared.scrobble.ScrobbleStore
 import moe.rukamori.archivetune.shared.stats.StatsStore
 import kotlin.time.Clock
+import moe.rukamori.archivetune.shared.catalog.AlbumEditionService
+import moe.rukamori.archivetune.shared.catalog.AlbumKindRepository
+import moe.rukamori.archivetune.shared.catalog.SharedCatalog
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.LibraryStore
@@ -55,6 +58,8 @@ fun MainViewController(
             radioWhenQueueEnds = { settings.current.radioWhenQueueEnds },
             plexStreamUrl = plex::streamUrl,
         )
+    SharedCatalog.editions = AlbumEditionService(UserDefaultsStorage())
+    SharedCatalog.albumKinds = AlbumKindRepository(UserDefaultsStorage())
     val scrobble = ScrobbleStore(platform, UserDefaultsStorage(), scope)
     val stats = StatsStore(UserDefaultsStorage())
     val tracker =

@@ -111,6 +111,7 @@ object AppIcons {
             "M20,2H4c-1.1,0 -2,0.9 -2,2v18l4,-4h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM6,9h12v2H6V9z" +
                 "M14,14H6v-2h8v2zM18,8H6V6h12v2z",
         )
+    val Close = icon("close", "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
     val Download = icon("download", "M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z")
     val DownloadDone = icon("download_done", "M5,18h14v2H5v-2zM9.6,15.6L4.7,10.7l1.4,-1.4 3.5,3.5 8.3,-8.3 1.4,1.4 -9.7,9.7z")
     val Settings =

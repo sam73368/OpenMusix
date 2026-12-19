@@ -95,6 +95,7 @@ data class LibraryData(
     val albums: List<SavedAlbum> = emptyList(),
     val playlists: List<SavedPlaylist> = emptyList(),
     val history: List<SavedSong> = emptyList(),
+    val searches: List<String> = emptyList(),
 )
 
 fun SongItem.toSaved(): SavedSong =
@@ -192,9 +193,22 @@ class LibraryStore(
 
     fun clearHistory() = update { it.copy(history = emptyList()) }
 
+    fun recordSearch(query: String) {
+        val cleaned = query.trim()
+        if (cleaned.isEmpty()) return
+        update { data ->
+            data.copy(searches = (listOf(cleaned) + data.searches.filterNot { it.equals(cleaned, ignoreCase = true) }).take(SEARCH_LIMIT))
+        }
+    }
+
+    fun removeSearch(query: String) = update { data -> data.copy(searches = data.searches.filterNot { it == query }) }
+
+    fun clearSearches() = update { it.copy(searches = emptyList()) }
+
     companion object {
         const val KEY = "openmusix.library.v1"
         const val HISTORY_LIMIT = 300
+        const val SEARCH_LIMIT = 30
     }
 }
 
