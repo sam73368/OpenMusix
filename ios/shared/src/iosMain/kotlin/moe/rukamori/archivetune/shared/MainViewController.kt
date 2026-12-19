@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.shared
 
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.MainScope
+import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.platform.PlatformServices
@@ -25,7 +26,9 @@ fun MainViewController(
     engine: AudioEngine,
     platform: PlatformServices,
 ): UIViewController {
+    val scope = MainScope()
     val library = LibraryStore(UserDefaultsStorage())
-    val player = PlayerController(engine, MainScope(), onSongStarted = library::recordPlay)
-    return ComposeUIViewController { App(player, platform, library) }
+    val account = AccountStore(platform, scope)
+    val player = PlayerController(engine, scope, onSongStarted = library::recordPlay)
+    return ComposeUIViewController { App(player, platform, library, account) }
 }

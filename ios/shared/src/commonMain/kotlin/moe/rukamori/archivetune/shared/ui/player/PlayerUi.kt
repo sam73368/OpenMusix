@@ -44,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.isSignedIn
+import moe.rukamori.archivetune.innertube.likeVideo
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -131,6 +136,7 @@ fun FullPlayer(
     val library = LocalLibrary.current
     val libraryData by library.data.collectAsState()
     val liked = song != null && libraryData.likedSongs.any { it.id == song.id }
+    val scope = rememberCoroutineScope()
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -183,7 +189,12 @@ fun FullPlayer(
                         modifier = Modifier.weight(1f),
                     )
                     if (song != null) {
-                        IconButton(onClick = { library.toggleLike(song) }) {
+                        IconButton(
+                            onClick = {
+                                library.toggleLike(song)
+                                if (YouTube.isSignedIn) scope.launch { YouTube.likeVideo(song.id, !liked) }
+                            },
+                        ) {
                             Icon(
                                 if (liked) AppIcons.Favorite else AppIcons.FavoriteBorder,
                                 contentDescription = if (liked) "Retirer des favoris" else "Ajouter aux favoris",
