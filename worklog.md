@@ -7514,3 +7514,19 @@ Work Log:
 
 Stage Summary:
 - iPhone can keep songs for offline listening and has a settings screen. Downloads only run while the app is open.
+
+---
+Task ID: IOS-RADIO
+Agent: Claude (Samy's fork)
+
+Task: Radio tab on iOS (same stations, regions and favourites as Android).
+
+Work Log:
+- `shared/radio/RadioStations.kt` is generated from Android's `radio/RadioStations.kt` (areas, regions, curated stations, media ids `omradio:<id>` and `omradio:rb:<h|p>:<uuid>`), without Android types. Keep both lists in sync when stations change.
+- `RadioDirectory`: Ktor port of `RadioStreamResolver` (probe candidate URLs reading headers only, Radio Browser fallback by name, https preferred, 20 min cache, search in Canada then the US, region lists). Accent folding without java.text.
+- `RadioFavoritesStore` (`openmusix.radio.favorites.v1`). `RadioScreen`: 4th bottom tab, search, Favoris, Québec / Canada / États-Unis chips, collapsible regions, directory regions loaded when opened.
+- Playback: `PlayerTrack.streamUrl`; `PlayerController.playStation` resolves the stream then loads it, no history, radio errors invalidate the cached address. `AudioEngineImpl` plays `streamUrl` directly. Like, download and lyrics are hidden for stations. ATS allows http streams (NSAllowsArbitraryLoads).
+- `RadioTest` (JVM). Nothing compiled locally.
+
+Stage Summary:
+- iPhone has the Radio tab. No live-edge offset tuning like Android's ExoPlayer LiveConfiguration (AVPlayer handles HLS live itself).

@@ -60,6 +60,7 @@ import moe.rukamori.archivetune.innertube.likeVideo
 import moe.rukamori.archivetune.shared.download.DownloadState
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -143,7 +144,8 @@ fun FullPlayer(
     val scope = rememberCoroutineScope()
     val downloads = LocalDownloads.current
     val appSettings by LocalSettings.current.settings.collectAsState()
-    val showLyricsButton = appSettings.showLyricsButton
+    val isRadio = song?.id.isRadioMediaId()
+    val showLyricsButton = appSettings.showLyricsButton && !isRadio
     val downloadedSongs by downloads.songs.collectAsState()
     val downloadStates by downloads.states.collectAsState()
 
@@ -182,7 +184,7 @@ fun FullPlayer(
                 }
             }
 
-            if (showLyrics) {
+            if (showLyrics && !isRadio) {
                 Text(
                     song?.title.orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
@@ -226,7 +228,7 @@ fun FullPlayer(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (song != null) {
+                    if (song != null && !isRadio) {
                         DownloadButton(
                             downloaded = downloadedSongs.any { it.id == song.id },
                             state = downloadStates[song.id],

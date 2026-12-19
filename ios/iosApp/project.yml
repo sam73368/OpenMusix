@@ -35,6 +35,8 @@ targets:
         UIBackgroundModes:
           - audio
         ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
         LSApplicationQueriesSchemes:
           - sidestore
           - altstore
