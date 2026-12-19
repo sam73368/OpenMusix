@@ -60,6 +60,7 @@ import moe.rukamori.archivetune.innertube.likeVideo
 import moe.rukamori.archivetune.shared.download.DownloadState
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.plex.isPlexId
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.player.PlayerController
@@ -145,6 +146,7 @@ fun FullPlayer(
     val downloads = LocalDownloads.current
     val appSettings by LocalSettings.current.settings.collectAsState()
     val isRadio = song?.id.isRadioMediaId()
+    val isPlex = song?.id.isPlexId()
     val showLyricsButton = appSettings.showLyricsButton && !isRadio
     val downloadedSongs by downloads.songs.collectAsState()
     val downloadStates by downloads.states.collectAsState()
@@ -229,16 +231,18 @@ fun FullPlayer(
                         modifier = Modifier.weight(1f),
                     )
                     if (song != null && !isRadio) {
-                        DownloadButton(
-                            downloaded = downloadedSongs.any { it.id == song.id },
-                            state = downloadStates[song.id],
-                            onDownload = { downloads.download(song) },
-                            onDelete = { downloads.delete(song.id) },
-                        )
+                        if (!isPlex) {
+                            DownloadButton(
+                                downloaded = downloadedSongs.any { it.id == song.id },
+                                state = downloadStates[song.id],
+                                onDownload = { downloads.download(song) },
+                                onDelete = { downloads.delete(song.id) },
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 library.toggleLike(song)
-                                if (YouTube.isSignedIn) scope.launch { YouTube.likeVideo(song.id, !liked) }
+                                if (YouTube.isSignedIn && !isPlex) scope.launch { YouTube.likeVideo(song.id, !liked) }
                             },
                         ) {
                             Icon(

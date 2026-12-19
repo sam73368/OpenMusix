@@ -7530,3 +7530,16 @@ Work Log:
 
 Stage Summary:
 - iPhone has the Radio tab. No live-edge offset tuning like Android's ExoPlayer LiveConfiguration (AVPlayer handles HLS live itself).
+
+---
+Task ID: IOS-PLEX-LYRICS
+Agent: Claude (Samy's fork)
+
+Task: Plex and more lyrics sources on iOS.
+
+Work Log:
+- `shared/plex/PlexApi` (Ktor port of the Android `PlexClient` calls: PIN sign-in, resources, parallel connection probes, music sections, artists, artist albums, album tracks, track metadata, hub search, thumb and stream URLs) and `PlexStore` (PIN flow opened in Safari and polled every 2 s, first reachable server with a music section, account and server tokens in the Keychain, server info in NSUserDefaults `openmusix.plex.server`, client id `openmusix.plex.client`).
+- No local sync like Android: iOS browses the server live. Songs use ids `plex:<ratingKey>`; `PlayerController` resolves the part URL (cached, else `/library/metadata`) and plays it through `PlayerTrack.streamUrl`. Plex songs are not downloadable and never sent to YouTube likes.
+- UI: Library › Plex (account card, artists), Plex artist and album screens, "Sur ton Plex" in search showing only artists (and their albums and tracks) that YouTube Music did not return.
+- Lyrics chain: LrcLib exact, SimpMusic (by video id, duration within 10 s), LrcLib search, YouTube Music plain lyrics.
+- `PlexTest` (JVM). Nothing compiled locally.

@@ -14,6 +14,7 @@ import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.platform.PlatformServices
+import moe.rukamori.archivetune.shared.plex.PlexStore
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.player.AudioEngine
@@ -35,12 +36,14 @@ fun MainViewController(
     val downloads = DownloadStore(platform, UserDefaultsStorage())
     val settings = SettingsStore(UserDefaultsStorage())
     val radioFavorites = RadioFavoritesStore(UserDefaultsStorage())
+    val plex = PlexStore(platform, UserDefaultsStorage(), scope)
     val player =
         PlayerController(
             engine,
             scope,
             onSongStarted = { song -> if (settings.current.recordHistory) library.recordPlay(song) },
             radioWhenQueueEnds = { settings.current.radioWhenQueueEnds },
+            plexStreamUrl = plex::streamUrl,
         )
-    return ComposeUIViewController { App(player, platform, library, account, downloads, settings, radioFavorites) }
+    return ComposeUIViewController { App(player, platform, library, account, downloads, settings, radioFavorites, plex) }
 }

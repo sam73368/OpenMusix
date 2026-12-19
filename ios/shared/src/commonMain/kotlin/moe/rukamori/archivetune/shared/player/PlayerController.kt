@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.WatchEndpoint
+import moe.rukamori.archivetune.shared.plex.isPlexId
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.ui.resizedThumbnail
@@ -32,6 +33,7 @@ class PlayerController(
     private val scope: CoroutineScope,
     private val onSongStarted: (SongItem) -> Unit = {},
     private val radioWhenQueueEnds: () -> Boolean = { true },
+    private val plexStreamUrl: suspend (String) -> String? = { null },
 ) : AudioEngineListener {
     private val _queue = MutableStateFlow<List<SongItem>>(emptyList())
     val queue: StateFlow<List<SongItem>> = _queue.asStateFlow()
@@ -102,6 +104,12 @@ class PlayerController(
             updateNavigation()
             return
         }
+        if (song.id.isPlexId()) {
+            loadPlex(song, loadGeneration)
+            onSongStarted(song)
+            updateNavigation()
+            return
+        }
         engine.load(song.toPlayerTrack(), autoplay = true)
         onSongStarted(song)
         updateNavigation()
@@ -117,6 +125,23 @@ class PlayerController(
         _queue.value = listOf(station)
         _queueTitle.value = title
         playIndex(0)
+    }
+
+    private fun loadPlex(
+        song: SongItem,
+        generation: Int,
+    ) {
+        _isBuffering.value = true
+        engine.stop()
+        scope.launch {
+            val url = plexStreamUrl(song.id)
+            if (generation != loadGeneration) return@launch
+            if (url == null) {
+                onError("Ton serveur Plex ne répond pas.")
+                return@launch
+            }
+            engine.load(song.toPlayerTrack().copy(streamUrl = url), autoplay = true)
+        }
     }
 
     private fun loadRadio(
