@@ -72,7 +72,7 @@ import moe.rukamori.archivetune.radio.RadioFavorite
 import moe.rukamori.archivetune.radio.RadioFavorites
 import moe.rukamori.archivetune.constants.RadioFavoritesKey
 import moe.rukamori.archivetune.ui.tv.LocalTvLayout
-import moe.rukamori.archivetune.ui.tv.TvTextEntryHost
+import moe.rukamori.archivetune.ui.tv.TvTextEntryPill
 import moe.rukamori.archivetune.ui.tv.TvTokens
 import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
 import moe.rukamori.archivetune.ui.tv.tvFocusRing
@@ -108,8 +108,8 @@ fun RadioScreen(
         }
     }
 
-    // TV: same tab, driven by the remote. Rows get a focus ring, the search field opens
-    // the TV keyboard (TvTextEntryHost) and the list keeps clear of the screen edges.
+    // TV: same tab, driven by the remote. Rows get a focus ring, the search is a pill that
+    // opens the app's TV keyboard (a real field would pop the system IME and trap the D-pad) and the list keeps clear of the screen edges.
     val tv = LocalTvLayout.current
     val insets = LocalPlayerAwareWindowInsets.current
     val topPadding = if (tv) TvTokens.SafeTop else insets.asPaddingValues().calculateTopPadding()
@@ -148,7 +148,6 @@ fun RadioScreen(
         )
     }
 
-    TvTextEntryHost(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -156,6 +155,15 @@ fun RadioScreen(
             PaddingValues(start = horizontalPadding, end = horizontalPadding, top = topPadding + 8.dp, bottom = bottomPadding),
     ) {
         item(key = "search") {
+            if (tv) {
+                TvTextEntryPill(
+                    text = query,
+                    placeholder = stringResource(R.string.radio_search_hint),
+                    onTextChange = viewModel::onQueryChange,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+                return@item
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = viewModel::onQueryChange,
@@ -234,7 +242,6 @@ fun RadioScreen(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
             )
         }
-    }
     }
 }
 
