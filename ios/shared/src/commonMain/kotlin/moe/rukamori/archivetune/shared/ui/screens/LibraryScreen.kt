@@ -60,6 +60,7 @@ enum class LibrarySection(
     LIKED("Favoris"),
     DOWNLOADS("Téléchargés"),
     YOUTUBE("YouTube Music"),
+    PLEX("Plex"),
     ALBUMS("Albums"),
     PLAYLISTS("Playlists"),
     HISTORY("Historique"),
@@ -107,6 +108,7 @@ fun LibraryScreen(
         }
         when (section) {
             LibrarySection.YOUTUBE -> item { YouTubeLibrary(navigator) }
+            LibrarySection.PLEX -> item { PlexLibrary(navigator) }
             LibrarySection.LIKED ->
                 songSection(
                     songs = data.likedSongs,

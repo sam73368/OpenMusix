@@ -44,7 +44,14 @@ import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.account.LocalAccount
 import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.download.LocalDownloads
+import moe.rukamori.archivetune.shared.plex.LocalPlex
+import moe.rukamori.archivetune.shared.plex.PlexStore
+import moe.rukamori.archivetune.shared.radio.LocalRadioFavorites
+import moe.rukamori.archivetune.shared.ui.screens.PlexAlbumScreen
+import moe.rukamori.archivetune.shared.ui.screens.PlexArtistScreen
+import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.settings.LocalSettings
+import moe.rukamori.archivetune.shared.ui.screens.RadioScreen
 import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.ui.screens.SettingsScreen
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
@@ -95,6 +102,8 @@ fun App(
     account: AccountStore = remember { AccountStore(platform, MainScope()) },
     downloads: DownloadStore = remember { DownloadStore(platform, InMemoryStorage()) },
     settings: SettingsStore = remember { SettingsStore(InMemoryStorage()) },
+    radioFavorites: RadioFavoritesStore = remember { RadioFavoritesStore(InMemoryStorage()) },
+    plex: PlexStore = remember { PlexStore(platform, InMemoryStorage(), MainScope()) },
 ) {
     setSingletonImageLoaderFactory { context ->
         ImageLoader
@@ -102,7 +111,7 @@ fun App(
             .components { add(KtorNetworkFetcherFactory()) }
             .build()
     }
-    CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account, LocalDownloads provides downloads, LocalSettings provides settings) {
+    CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account, LocalDownloads provides downloads, LocalSettings provides settings, LocalRadioFavorites provides radioFavorites, LocalPlex provides plex) {
         MaterialTheme(colorScheme = OpenMusixColors) {
             val navigator = remember { Navigator() }
             var playerExpanded by remember { mutableStateOf(false) }
@@ -125,11 +134,14 @@ fun App(
                                 is Screen.Playlist -> PlaylistScreen(screen, navigator, player, padding)
                                 is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
                                 Screen.Settings -> SettingsScreen(navigator, padding, signingStatus, platform)
+                                is Screen.PlexArtist -> PlexArtistScreen(screen, navigator, padding)
+                                is Screen.PlexAlbum -> PlexAlbumScreen(screen, navigator, player, padding)
                                 null ->
                                     when (navigator.tab.value) {
                                         Tab.HOME -> HomeScreen(navigator, player, padding)
                                         Tab.SEARCH -> SearchScreen(navigator, player, padding)
                                         Tab.LIBRARY -> LibraryScreen(navigator, player, padding, signingStatus, platform)
+                                        Tab.RADIO -> RadioScreen(player, padding)
                                     }
                             }
                         }
@@ -138,6 +150,7 @@ fun App(
                             TabItem(navigator, Tab.HOME, "Accueil") { Icon(AppIcons.Home, contentDescription = null) }
                             TabItem(navigator, Tab.SEARCH, "Recherche") { Icon(AppIcons.Search, contentDescription = null) }
                             TabItem(navigator, Tab.LIBRARY, "Bibliothèque") { Icon(AppIcons.Library, contentDescription = null) }
+                            TabItem(navigator, Tab.RADIO, "Radio") { Icon(AppIcons.Radio, contentDescription = null) }
                         }
                     }
 

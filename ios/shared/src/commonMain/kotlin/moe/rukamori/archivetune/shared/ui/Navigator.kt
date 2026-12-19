@@ -15,7 +15,7 @@ import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 
-enum class Tab { HOME, SEARCH, LIBRARY }
+enum class Tab { HOME, SEARCH, LIBRARY, RADIO }
 
 sealed interface Screen {
     data class Album(
@@ -31,6 +31,16 @@ sealed interface Screen {
     ) : Screen
 
     data object Settings : Screen
+
+    data class PlexArtist(
+        val ratingKey: String,
+        val title: String,
+    ) : Screen
+
+    data class PlexAlbum(
+        val ratingKey: String,
+        val title: String,
+    ) : Screen
 
     data class ArtistItems(
         val title: String,

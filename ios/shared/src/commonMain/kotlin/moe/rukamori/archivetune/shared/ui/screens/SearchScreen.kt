@@ -7,6 +7,10 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.plex.LocalPlex
+import moe.rukamori.archivetune.shared.plex.PlexSearchResult
+import moe.rukamori.archivetune.shared.plex.PlexState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -98,6 +102,16 @@ fun SearchScreen(
     var retry by remember { mutableStateOf(0) }
     val focusManager = LocalFocusManager.current
     val currentId = player.currentSongIdState()
+    val plex = LocalPlex.current
+    val plexState by plex.state.collectAsState()
+    var plexResult by remember { mutableStateOf<PlexSearchResult?>(null) }
+
+    LaunchedEffect(submitted, plexState) {
+        plexResult = null
+        val server = (plexState as? PlexState.Connected)?.server ?: return@LaunchedEffect
+        if (submitted.isBlank()) return@LaunchedEffect
+        plexResult = runCatching { plex.api.search(server, submitted) }.getOrNull()
+    }
 
     LaunchedEffect(query) {
         if (query.isBlank() || query == submitted) {
@@ -194,6 +208,28 @@ fun SearchScreen(
                     }
                 }
             }
+        }
+        val sectionsNow = (state as? SearchState.Sections)?.sections
+        val plexNow = plexResult
+        if (plexNow != null && sectionsNow != null) {
+            val youtubeArtists =
+                sectionsNow
+                    .flatMap { it.second }
+                    .filterIsInstance<ArtistItem>()
+                    .mapTo(HashSet()) { it.title.trim().lowercase() }
+            fun onYouTube(name: String?) = name != null && name.trim().lowercase() in youtubeArtists
+            plexSearchSection(
+                result =
+                    PlexSearchResult(
+                        artists = plexNow.artists.filterNot { onYouTube(it.title) },
+                        albums = plexNow.albums.filterNot { onYouTube(it.artist) },
+                        tracks = plexNow.tracks.filterNot { onYouTube(it.artist) },
+                    ),
+                plex = plex,
+                navigator = navigator,
+                player = player,
+                currentId = currentId,
+            )
         }
         when (val current = state) {
             SearchState.Idle -> Unit

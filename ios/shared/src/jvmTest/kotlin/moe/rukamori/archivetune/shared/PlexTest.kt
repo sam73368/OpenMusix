@@ -1,0 +1,56 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.platform.NoPlatformServices
+import moe.rukamori.archivetune.shared.plex.PlexApi
+import moe.rukamori.archivetune.shared.plex.PlexServerInfo
+import moe.rukamori.archivetune.shared.plex.PlexState
+import moe.rukamori.archivetune.shared.plex.PlexStore
+import moe.rukamori.archivetune.shared.plex.isPlexId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class PlexTest {
+    private val server = PlexServerInfo("Maison", "https://1-2-3-4.abc.plex.direct:32400", "tok en", listOf("1"))
+
+    @Test
+    fun parsesTrackWithPart() {
+        val item =
+            Json
+                .parseToJsonElement(
+                    """
+                    {"ratingKey":"42","title":"Le Bebe","grandparentTitle":"François Pérusse","parentTitle":"L'Album du peuple","parentRatingKey":"40",
+                     "parentThumb":"/library/metadata/40/thumb/1","index":"3","duration":185000,
+                     "Media":[{"Part":[{"key":"/library/parts/99/file.flac"}]}]}
+                    """.trimIndent(),
+                ).jsonObject
+        val track = PlexApi.parseTrack(item)!!
+        assertEquals("François Pérusse", track.artist)
+        assertEquals(3, track.index)
+        assertEquals(185000L, track.durationMs)
+        assertEquals("https://1-2-3-4.abc.plex.direct:32400/library/parts/99/file.flac?X-Plex-Token=tok%20en", PlexApi.streamUrl(server, track.partKey!!))
+        assertTrue(PlexApi.thumbUrl(server, track.thumb)!!.contains("url=%2Flibrary%2Fmetadata%2F40%2Fthumb%2F1"))
+    }
+
+    @Test
+    fun songItemsUsePlexIds() {
+        val store = PlexStore(NoPlatformServices, InMemoryStorage(), CoroutineScope(Dispatchers.Default))
+        assertEquals(PlexState.SignedOut, store.state.value)
+        val track = PlexApi.parseTrack(Json.parseToJsonElement("""{"ratingKey":"7","title":"x"}""").jsonObject)!!
+        val song = store.toSongItem(track)
+        assertTrue(song.id.isPlexId())
+        assertEquals("plex:7", song.id)
+    }
+}
