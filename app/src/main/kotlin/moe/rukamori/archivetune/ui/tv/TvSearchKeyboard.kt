@@ -81,6 +81,7 @@ fun TvSearchKeyboard(
     extendedKeys: Boolean = false,
 ) {
     val firstKey = focusRequester
+    val keyHeight = if (extendedKeys) 28.dp else 32.dp
     var upperCase by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
@@ -101,7 +102,9 @@ fun TvSearchKeyboard(
                 .background(TvTokens.RailBackground)
                 .padding(start = 24.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)
                 .focusRestorer(firstKey),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        // The extended layout (text entry dialog) has 2 more rows: tighter rows keep the
+        // confirm key inside the dialog instead of cut off below it.
+        verticalArrangement = Arrangement.spacedBy(if (extendedKeys) 6.dp else 10.dp),
     ) {
         Text(
             text = (title ?: stringResource(R.string.search)).uppercase(),
@@ -130,7 +133,7 @@ fun TvSearchKeyboard(
         (if (extendedKeys) TvKeyboardRows + TvKeyboardExtendedRow else TvKeyboardRows).forEachIndexed { rowIndex, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEachIndexed { index, char ->
-                    TvKey(
+                    TvKey(height = keyHeight,
                         modifier =
                             Modifier
                                 .weight(1f)
@@ -148,26 +151,26 @@ fun TvSearchKeyboard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (extendedKeys) {
-                TvKey(modifier = Modifier.weight(1f), accent = upperCase, onClick = { upperCase = !upperCase }) { color ->
+                TvKey(height = keyHeight, modifier = Modifier.weight(1f), accent = upperCase, onClick = { upperCase = !upperCase }) { color ->
                     Text("⇧", style = TvTokens.BodyBold, color = color)
                 }
             }
-            TvKey(modifier = Modifier.weight(2f), onClick = { onQueryChange("$query ") }) { color ->
+            TvKey(height = keyHeight, modifier = Modifier.weight(2f), onClick = { onQueryChange("$query ") }) { color ->
                 Text(stringResource(R.string.tv_key_space), style = TvTokens.Caption, color = color)
             }
-            TvKey(modifier = Modifier.weight(1f), onClick = { onQueryChange(query.dropLast(1)) }) { color ->
+            TvKey(height = keyHeight, modifier = Modifier.weight(1f), onClick = { onQueryChange(query.dropLast(1)) }) { color ->
                 Icon(painterResource(R.drawable.backspace), stringResource(R.string.tv_key_delete), tint = color, modifier = Modifier.size(16.dp))
             }
-            TvKey(modifier = Modifier.weight(1f), onClick = { onQueryChange("") }) { color ->
+            TvKey(height = keyHeight, modifier = Modifier.weight(1f), onClick = { onQueryChange("") }) { color ->
                 Icon(painterResource(R.drawable.close), stringResource(R.string.tv_key_clear), tint = color, modifier = Modifier.size(16.dp))
             }
             if (onVoiceSearch != null) {
-                TvKey(modifier = Modifier.weight(1f), onClick = onVoiceSearch) { color ->
+                TvKey(height = keyHeight, modifier = Modifier.weight(1f), onClick = onVoiceSearch) { color ->
                     Icon(painterResource(R.drawable.mic), stringResource(R.string.voice_search), tint = color, modifier = Modifier.size(16.dp))
                 }
             }
         }
-        TvKey(
+        TvKey(height = keyHeight,
             modifier = Modifier.fillMaxWidth(),
             accent = true,
             onClick = { onSearch(query) },
@@ -183,6 +186,7 @@ private fun TvKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accent: Boolean = false,
+    height: androidx.compose.ui.unit.Dp = 32.dp,
     content: @Composable (Color) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -203,7 +207,7 @@ private fun TvKey(
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
-                }.height(32.dp)
+                }.height(height)
                 .clip(RoundedCornerShape(8.dp))
                 .background(background)
                 .onFocusChanged { focused = it.isFocused }
