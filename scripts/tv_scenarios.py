@@ -162,7 +162,8 @@ SCENARIOS = [
     ("radio_tab", "radio", RADIO_KEYS, "all"),
     ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
     # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.
-    ("settings_search", "settings", ["RIGHT", "UP", "CENTER", "DOWN", "RIGHT", "BACK", "DOWN", "DOWN"], "all"),
+    # The pill sits above the first category: UP from Account, OK opens the TV keyboard, type "CACHE".
+    ("settings_search", "settings", ["UP", "CENTER", "TAP:C", "TAP:A", "TAP:C", "TAP:H", "TAP:E", "TAP:Done", "DOWN", "DOWN", "DOWN", "CENTER", "BACK", "UP", "UP", "CENTER"], "all"),
 ]
 
 # CRAWL_ONLY="radio_tab,player_nav" runs just those scenarios (quick checks of one screen).
