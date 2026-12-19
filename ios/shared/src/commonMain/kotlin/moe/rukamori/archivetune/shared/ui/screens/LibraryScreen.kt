@@ -56,6 +56,7 @@ enum class LibrarySection(
     val label: String,
 ) {
     LIKED("Favoris"),
+    YOUTUBE("YouTube Music"),
     ALBUMS("Albums"),
     PLAYLISTS("Playlists"),
     HISTORY("Historique"),
@@ -77,6 +78,7 @@ fun LibraryScreen(
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = "Bibliothèque", onBack = null) }
         item { SigningInfoCard(signingStatus, platform) }
+        item { AccountCard() }
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -92,6 +94,7 @@ fun LibraryScreen(
             }
         }
         when (section) {
+            LibrarySection.YOUTUBE -> item { YouTubeLibrary(navigator) }
             LibrarySection.LIKED ->
                 songSection(
                     songs = data.likedSongs,

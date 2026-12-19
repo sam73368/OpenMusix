@@ -27,6 +27,32 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         }
         return false
     }
+
+    func startYouTubeLogin(callback: YouTubeLoginCallback) {
+        DispatchQueue.main.async {
+            YouTubeLoginController.present { cookie in
+                callback.onLoginFinished(cookie: cookie)
+            }
+        }
+    }
+
+    func clearYouTubeLogin() {
+        DispatchQueue.main.async {
+            YouTubeLoginController.clearWebsiteData()
+        }
+    }
+
+    func readSecret(key: String) -> String? {
+        Keychain.read(key)
+    }
+
+    func writeSecret(key: String, value: String?) {
+        if let value {
+            Keychain.write(key, value)
+        } else {
+            Keychain.delete(key)
+        }
+    }
 }
 
 /// Reads the provisioning profile SideStore/AltStore embedded when signing the app.

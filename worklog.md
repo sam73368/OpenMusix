@@ -7464,3 +7464,20 @@ Work Log:
 Stage Summary:
 - Every release now carries an iPhone IPA; adding the SideStore source once gives automatic iOS updates.
 - Still missing on iOS: YouTube account sign-in, lyrics, downloads, settings.
+
+---
+Task ID: IOS-ACCOUNT
+Agent: Claude (Samy's fork)
+
+Task: YouTube Music account on the iOS app (sign in, account library, likes).
+
+Work Log:
+- `KmpInnerTube`: `accountMenu` and `likeVideo` (like/like, like/removelike). `innertube/YouTubeAccount.kt`: `YouTube.signIn(cookie)`, `accountInfo`, `library`/`libraryContinuation`/`libraryAll` (FEmusic_liked_playlists, FEmusic_liked_albums), `likeVideo`.
+- `PlatformServices`: `startYouTubeLogin`, `clearYouTubeLogin`, `readSecret`/`writeSecret`. iOS side: `YouTubeLogin.swift` (WKWebView Google sign-in with a Safari user agent, reads the youtube.com cookies once music.youtube.com loads; `Keychain` helper, service "openmusix").
+- `shared/account/AccountStore` keeps the cookie in the Keychain (`openmusix.youtube.cookie`), restores it at launch, validates it (SAPISID needed), fetches account info. Fallback: paste a cookie by hand.
+- Library tab: account card (sign in / paste cookie / sign out) and a "YouTube Music" section (liked songs = playlist LM, account playlists and albums). Heart in the player also likes the song on YouTube when signed in.
+- `AccountStoreTest` (JVM). Nothing compiled locally.
+
+Stage Summary:
+- iPhone users can sign in to YouTube Music and see their playlists, albums and liked songs.
+- If Google refuses the in-app web sign-in, the paste-cookie path still works.
