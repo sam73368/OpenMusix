@@ -7564,3 +7564,17 @@ Work Log:
 - `FullPlayer`: "Immersion" look like Android's V7 player (Samy's choice): black background, the cover cropped across the top, a blurred copy behind, gradient into black, white text and controls (player-local colour scheme), white play button. Queue and lyrics dim the backdrop. `AppSettings.immersivePlayer` (default on) with a switch in Réglages; off gives the previous classic layout.
 - `PlayerController`: sleep timer (15 to 90 minutes or end of the song) and playback speed (0.5× to 2×). `AudioEngine.setPlaybackRate`; Swift keeps the rate across tracks (`playImmediately(atRate:)`) and reports it to the lock screen.
 - Nothing compiled locally.
+
+---
+Task ID: IOS-SCROBBLE-STATS
+Agent: Claude (Samy's fork)
+
+Task: Last.fm and ListenBrainz scrobbling, plus listening statistics, on iOS.
+
+Work Log:
+- `shared/scrobble`: pure Kotlin MD5 (Last.fm `api_sig`, checked against `MessageDigest` in tests), `LastFmApi` (auth.getMobileSession with the same app key as Android's `LastFmAppCredentials`, track.updateNowPlaying, track.scrobble) and `ListenBrainzApi` (validate-token, submit-listens playing_now/single).
+- `ListenTracker`: fed once a second from `MainViewController` with the current song, a session key (`PlayerController.playGeneration` + id) and the playing state. Sends "now playing" on first playback, scrobbles after half the song or 3 minutes (songs under 30 s never), reports the listened time when the song changes. Radio stations are skipped.
+- `ScrobbleStore` (`openmusix.scrobble.v1`, Last.fm session and ListenBrainz token in the Keychain): per-service switches, failed scrobbles kept (up to 500) and resent later; auth errors show a message instead.
+- `StatsStore` (`openmusix.stats.v1`, up to 6000 listens, only while "Garder l'historique" is on): a listen counts after 30 s (or half a short song). Library chip "Statistiques": 7 days / 30 days / 12 months / all time, listening time, plays, top songs, artists and albums.
+- Réglages: "Scrobbling" section with Last.fm (username + password, password not kept) and ListenBrainz (token) cards.
+- Nothing compiled locally.

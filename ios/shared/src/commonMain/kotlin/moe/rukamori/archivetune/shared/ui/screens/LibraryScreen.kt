@@ -64,6 +64,7 @@ enum class LibrarySection(
     ALBUMS("Albums"),
     PLAYLISTS("Playlists"),
     HISTORY("Historique"),
+    STATS("Statistiques"),
 }
 
 @Composable
@@ -109,6 +110,7 @@ fun LibraryScreen(
         when (section) {
             LibrarySection.YOUTUBE -> item { YouTubeLibrary(navigator) }
             LibrarySection.PLEX -> item { PlexLibrary(navigator) }
+            LibrarySection.STATS -> item { StatsContent(navigator, player) }
             LibrarySection.LIKED ->
                 songSection(
                     songs = data.likedSongs,
