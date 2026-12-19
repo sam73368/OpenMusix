@@ -19,8 +19,26 @@ import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.CancellationException
+import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.innertube.models.WatchEndpoint
+import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.WEB_REMIX
+import moe.rukamori.archivetune.innertube.models.response.BrowseResponse
 import kotlin.math.abs
+
+@Serializable
+data class SimpMusicTrack(
+    val duration: Long = 0,
+    val syncedLyrics: String? = null,
+    val plainLyrics: String? = null,
+)
+
+@Serializable
+data class SimpMusicResponse(
+    val success: Boolean = false,
+    val data: List<SimpMusicTrack> = emptyList(),
+)
 
 @Serializable
 data class LrcLibTrack(
@@ -42,13 +60,60 @@ class LyricsRepository(
         val title = cleanTitle(song.title)
         val artist = song.artists.firstOrNull()?.name.orEmpty()
         val duration = song.duration
+        val isYouTube = VIDEO_ID.matches(song.id)
         val result =
-            runCatching {
-                exact(title, artist, song.album?.name, duration)?.toLyrics()
-                    ?: search(title, artist, duration)?.toLyrics()
-            }.getOrNull()
+            attempt { exact(title, artist, song.album?.name, duration)?.toLyrics() }
+                ?: (if (isYouTube) attempt { simpMusic(song.id, duration) } else null)
+                ?: attempt { search(title, artist, duration)?.toLyrics() }
+                ?: (if (isYouTube) attempt { youTubeMusic(song.id) } else null)
         cache[song.id] = result
         return result
+    }
+
+    private suspend fun attempt(block: suspend () -> Lyrics?): Lyrics? =
+        try {
+            block()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            null
+        }
+
+    private suspend fun simpMusic(
+        videoId: String,
+        duration: Int?,
+    ): Lyrics? {
+        val response: HttpResponse =
+            client.get("$SIMPMUSIC$videoId") {
+                header("User-Agent", USER_AGENT)
+            }
+        if (!response.status.isSuccess()) return null
+        val body = response.body<SimpMusicResponse>()
+        if (!body.success) return null
+        val target = duration ?: 0
+        val track =
+            body.data
+                .filter { target <= 0 || abs(it.duration - target) <= 10 }
+                .minByOrNull { abs(it.duration - target) }
+                ?: return null
+        val lines = track.syncedLyrics?.let(LrcParser::parse).orEmpty()
+        if (lines.isNotEmpty()) return Lyrics.Synced(lines)
+        return track.plainLyrics?.takeIf { it.isNotBlank() }?.let { Lyrics.Plain(it.trim()) }
+    }
+
+    private suspend fun youTubeMusic(videoId: String): Lyrics? {
+        val endpoint = YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.lyricsEndpoint ?: return null
+        val response = YouTube.innerTube.browse(WEB_REMIX, endpoint.browseId, endpoint.params).body<BrowseResponse>()
+        val text =
+            response.contents
+                ?.sectionListRenderer
+                ?.contents
+                ?.firstOrNull()
+                ?.musicDescriptionShelfRenderer
+                ?.description
+                ?.runs
+                ?.joinToString("") { it.text }
+        return text?.takeIf { it.isNotBlank() }?.let { Lyrics.Plain(it.trim()) }
     }
 
     private suspend fun exact(
@@ -87,6 +152,8 @@ class LyricsRepository(
 
     companion object {
         private const val BASE = "https://lrclib.net/api"
+        private const val SIMPMUSIC = "https://api-lyrics.simpmusic.org/v1/"
+        private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
         private const val USER_AGENT = "OpenMusix iOS (https://github.com/sam73368/OpenMusix)"
 
         fun defaultClient(): HttpClient =

@@ -129,7 +129,7 @@ fun SettingsScreen(
             }
         }
         item {
-            ActionRow("Paroles", "Fournies par LrcLib (lrclib.net).") {
+            ActionRow("Paroles", "Fournies par LrcLib, SimpMusic et YouTube Music.") {
                 uriHandler.openUri("https://lrclib.net")
             }
         }

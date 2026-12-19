@@ -71,6 +71,10 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         updateNowPlayingMetadata(track)
 
         let videoId = track.id
+        if let direct = track.streamUrl, let directURL = URL(string: direct) {
+            start(url: directURL, autoplay: autoplay)
+            return
+        }
         if let localURL = Downloads.localURL(for: videoId) {
             start(url: localURL, autoplay: autoplay)
             return

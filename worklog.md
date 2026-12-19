@@ -7526,6 +7526,33 @@ Work Log:
 - New Releases: the subscribed-artist sweep kept every release of the last two calendar years, so old singles showed as new. `NewReleaseSweepTracker` records the first sweep of an artist as a baseline (hidden) and only shows releases that appear later, for 30 days. State in `NewReleaseSweepSeenKey` / `NewReleaseSweptArtistsKey`.
 Stage Summary: version 6.9, notes in release-notes/6.9.md. TV home unchanged (no shortcut row; the TV rail is the navigation surface there).
 
+Task ID: IOS-RADIO
+Agent: Claude (Samy's fork)
+
+Task: Radio tab on iOS (same stations, regions and favourites as Android).
+
+Work Log:
+- `shared/radio/RadioStations.kt` is generated from Android's `radio/RadioStations.kt` (areas, regions, curated stations, media ids `omradio:<id>` and `omradio:rb:<h|p>:<uuid>`), without Android types. Keep both lists in sync when stations change.
+- `RadioDirectory`: Ktor port of `RadioStreamResolver` (probe candidate URLs reading headers only, Radio Browser fallback by name, https preferred, 20 min cache, search in Canada then the US, region lists). Accent folding without java.text.
+- `RadioFavoritesStore` (`openmusix.radio.favorites.v1`). `RadioScreen`: 4th bottom tab, search, Favoris, Québec / Canada / États-Unis chips, collapsible regions, directory regions loaded when opened.
+- Playback: `PlayerTrack.streamUrl`; `PlayerController.playStation` resolves the stream then loads it, no history, radio errors invalidate the cached address. `AudioEngineImpl` plays `streamUrl` directly. Like, download and lyrics are hidden for stations. ATS allows http streams (NSAllowsArbitraryLoads).
+- `RadioTest` (JVM). Nothing compiled locally.
+
+Stage Summary:
+- iPhone has the Radio tab. No live-edge offset tuning like Android's ExoPlayer LiveConfiguration (AVPlayer handles HLS live itself).
+
+---
+Task ID: IOS-PLEX-LYRICS
+Agent: Claude (Samy's fork)
+
+Task: Plex and more lyrics sources on iOS.
+
+Work Log:
+- `shared/plex/PlexApi` (Ktor port of the Android `PlexClient` calls: PIN sign-in, resources, parallel connection probes, music sections, artists, artist albums, album tracks, track metadata, hub search, thumb and stream URLs) and `PlexStore` (PIN flow opened in Safari and polled every 2 s, first reachable server with a music section, account and server tokens in the Keychain, server info in NSUserDefaults `openmusix.plex.server`, client id `openmusix.plex.client`).
+- No local sync like Android: iOS browses the server live. Songs use ids `plex:<ratingKey>`; `PlayerController` resolves the part URL (cached, else `/library/metadata`) and plays it through `PlayerTrack.streamUrl`. Plex songs are not downloadable and never sent to YouTube likes.
+- UI: Library › Plex (account card, artists), Plex artist and album screens, "Sur ton Plex" in search showing only artists (and their albums and tracks) that YouTube Music did not return.
+- Lyrics chain: LrcLib exact, SimpMusic (by video id, duration within 10 s), LrcLib search, YouTube Music plain lyrics.
+- `PlexTest` (JVM). Nothing compiled locally.
 ---
 Task ID: home-topbar-shortcuts
 Agent: Claude (thread "Repenser le menu d'accueil et réparer Nouveautés")
@@ -7533,4 +7560,4 @@ Task: Samy asked for the shortcuts in the top bar next to the avatar and setting
 Work Log:
 - Removed the in-page `HomeShortcutsRow`; `rememberHomeTopBarShortcuts` (ui/screens/HomeShortcuts.kt) feeds New Releases, Listen Together (`ListenTogetherInTopBarKey`) and Music recognition buttons into the home top bar actions, before Settings, in both the liquid-glass and frosted pill variants. Phone only (not on TV devices).
 - Dropped the now-unused shortcut title strings.
-Stage Summary: version 7.0, notes in release-notes/7.0.md.
+Stage Summary: version 7.5, notes in release-notes/7.5.md.
