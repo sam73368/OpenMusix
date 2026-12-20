@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.player
 
+import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
@@ -105,7 +106,7 @@ fun MiniPlayer(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onExpand).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Thumbnail(song.thumbnail, 44.dp)
+                Thumbnail(albumCover(song.album?.id, song.thumbnail), 44.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -184,7 +185,7 @@ fun FullPlayer(
 
     Surface(color = if (immersive) Color.Black else baseColors.background, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
-            if (immersive) ImmersiveBackdrop(song?.thumbnail, dimmed = showQueue || showLyrics)
+            if (immersive) ImmersiveBackdrop(albumCover(song?.album?.id, song?.thumbnail), dimmed = showQueue || showLyrics)
             MaterialTheme(colorScheme = playerColors) {
                 Column(
                     modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp),
@@ -248,7 +249,7 @@ fun FullPlayer(
                         } else {
                             Spacer(Modifier.weight(0.1f))
                             Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-                                Thumbnail(song?.thumbnail, 320.dp, shape = RoundedCornerShape(20.dp))
+                                Thumbnail(albumCover(song?.album?.id, song?.thumbnail), 320.dp, shape = RoundedCornerShape(20.dp))
                             }
                             Spacer(Modifier.weight(0.1f))
                         }

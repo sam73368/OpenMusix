@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.theme
 
+import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.ColorScheme
@@ -37,7 +38,9 @@ fun rememberArtworkSeed(
 ): Int? {
     val queue by player.queue.collectAsState()
     val index by player.currentIndex.collectAsState()
-    val url = if (enabled) queue.getOrNull(index)?.thumbnail?.resizedThumbnail(120) else null
+    val song = queue.getOrNull(index)
+    val cover = albumCover(song?.album?.id, song?.thumbnail)
+    val url = if (enabled) cover?.resizedThumbnail(120) else null
     var seed by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(url) {
         if (url == null) return@LaunchedEffect

@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -165,7 +166,7 @@ fun LibraryScreen(
                 }
                 items(data.albums, key = { "album-${it.browseId}" }) { album ->
                     CollectionRow(
-                        thumbnail = album.thumbnail,
+                        thumbnail = albumCover(album.browseId, album.thumbnail),
                         title = album.title,
                         subtitle = listOfNotNull(album.artists.joinToString { it.name }.takeIf { it.isNotBlank() }, album.year?.toString()).joinToString(" • "),
                         onClick = { navigator.push(Screen.Album(album.browseId)) },

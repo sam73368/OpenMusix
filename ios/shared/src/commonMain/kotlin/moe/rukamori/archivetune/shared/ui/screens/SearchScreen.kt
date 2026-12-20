@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.covers.itemCover
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -500,7 +501,7 @@ private fun HeroCard(
                 .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(item.thumbnail, 88.dp, shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(14.dp))
+            Thumbnail(itemCover(item), 88.dp, shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(14.dp))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 typeLabel(item)?.let {
@@ -612,7 +613,7 @@ private fun ResultRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Thumbnail(
-            url = item.thumbnail,
+            url = itemCover(item),
             size = 56.dp,
             shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(8.dp),
         )

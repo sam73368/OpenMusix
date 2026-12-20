@@ -40,6 +40,14 @@ interface PlatformServices : SongFiles {
     )
 
     fun applyInterfaceStyle(style: Int)
+
+    fun pickCoverImage(callback: CoverImageCallback)
+
+    fun coverDirectoryUrl(): String?
+}
+
+interface CoverImageCallback {
+    fun onPicked(fileUrl: String?)
 }
 
 interface ArtworkPixelsCallback {
@@ -86,6 +94,10 @@ object NoPlatformServices : PlatformServices {
     ) = callback.onPixels(null)
 
     override fun applyInterfaceStyle(style: Int) = Unit
+
+    override fun pickCoverImage(callback: CoverImageCallback) = callback.onPicked(null)
+
+    override fun coverDirectoryUrl(): String? = null
 
     override fun downloadedSongIds(): List<String> = emptyList()
 }

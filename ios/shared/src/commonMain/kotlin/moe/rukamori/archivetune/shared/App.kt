@@ -76,6 +76,7 @@ import moe.rukamori.archivetune.shared.ui.player.FullPlayer
 import moe.rukamori.archivetune.shared.ui.player.MiniPlayer
 import moe.rukamori.archivetune.shared.ui.screens.AccountScreen
 import moe.rukamori.archivetune.shared.ui.screens.ThemeScreen
+import moe.rukamori.archivetune.shared.ui.screens.CoverPickerScreen
 import moe.rukamori.archivetune.shared.theme.DarkMode
 import moe.rukamori.archivetune.shared.theme.ThemeCatalog
 import moe.rukamori.archivetune.shared.theme.animateScheme
@@ -165,6 +166,7 @@ fun App(
                                 Screen.NewReleases -> NewReleasesScreen(navigator, player, padding)
                                 Screen.Stats -> StatsScreen(navigator, player, padding)
                                 Screen.Themes -> ThemeScreen(navigator, padding)
+                                is Screen.CoverPicker -> CoverPickerScreen(screen, navigator, platform, padding)
                                 is Screen.PlexArtist -> PlexArtistScreen(screen, navigator, padding)
                                 is Screen.PlexAlbum -> PlexAlbumScreen(screen, navigator, player, padding)
                                 null ->
