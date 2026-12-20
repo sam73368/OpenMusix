@@ -44,6 +44,21 @@ interface PlatformServices : SongFiles {
     fun pickCoverImage(callback: CoverImageCallback)
 
     fun coverDirectoryUrl(): String?
+
+    fun exportBackup(
+        fileName: String,
+        content: String,
+        callback: BackupCallback,
+    )
+
+    fun importBackup(callback: BackupCallback)
+}
+
+interface BackupCallback {
+    fun onDone(
+        content: String?,
+        error: String?,
+    )
 }
 
 interface CoverImageCallback {
@@ -98,6 +113,14 @@ object NoPlatformServices : PlatformServices {
     override fun pickCoverImage(callback: CoverImageCallback) = callback.onPicked(null)
 
     override fun coverDirectoryUrl(): String? = null
+
+    override fun exportBackup(
+        fileName: String,
+        content: String,
+        callback: BackupCallback,
+    ) = callback.onDone(null, "Sauvegarde indisponible")
+
+    override fun importBackup(callback: BackupCallback) = callback.onDone(null, "Restauration indisponible")
 
     override fun downloadedSongIds(): List<String> = emptyList()
 }

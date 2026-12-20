@@ -7667,3 +7667,14 @@ Work Log:
 - `shared/smart/SmartPlaylists.kt`: port of Android `SmartPlaylists` (presets, rules, evaluate) over likes + downloads + stats events; custom rules in `openmusix.smartplaylists.v1`. `SavedSong.addedAt` set when liking/downloading. Library chip "Intelligentes", `SmartPlaylistScreen`, `SmartPlaylistEditorScreen`.
 - Tests: `EqualizerTest`, `SmartPlaylistTest`. Nothing compiled locally.
 Stage Summary: version 12.1, notes in release-notes/12.1.md.
+
+---
+Task ID: IOS-BACKUP-BGDOWNLOADS
+Agent: Claude (Samy's fork)
+Task: iOS parity: backup/restore and background downloads.
+Work Log:
+- `shared/backup/Backup.kt`: JSON file (`OpenMusix-iOS`, format 1) with the library, settings, radio favourites, stats, smart playlists, equalizer and cover override keys (no secrets, no audio files). `BackupScreen` (Mon compte, Réglages › Sauvegarde); Swift `BackupFiles` (share sheet export, document picker import). Restore asks to relaunch the app.
+- Swift `BackgroundDownloader`: background URLSession, one Range task per 4 MB chunk, chunks assembled into the .m4a when all finish, manifest in UserDefaults; `AppDelegate` forwards `handleEventsForBackgroundURLSession`.
+- `DownloadStore` persists its queue (`openmusix.downloads.queue.v1`) and resumes unfinished downloads on launch; finished-while-away files are picked up.
+- Tests: `BackupTest`, `DownloadStoreTest.queueSurvivesRelaunch`. Nothing compiled locally.
+Stage Summary: version 12.6, notes in release-notes/12.6.md.

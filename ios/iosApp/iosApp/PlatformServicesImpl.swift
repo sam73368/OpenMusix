@@ -102,6 +102,22 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         }
     }
 
+    func exportBackup(fileName: String, content: String, callback: BackupCallback) {
+        DispatchQueue.main.async {
+            BackupFiles.export(fileName: fileName, content: content) { error in
+                callback.onDone(content: error == nil ? content : nil, error: error)
+            }
+        }
+    }
+
+    func importBackup(callback: BackupCallback) {
+        DispatchQueue.main.async {
+            BackupFiles.pick { content, error in
+                callback.onDone(content: content, error: error)
+            }
+        }
+    }
+
     func coverDirectoryUrl() -> String? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("OpenMusixCovers", isDirectory: true).absoluteString

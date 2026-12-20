@@ -136,6 +136,9 @@ fun SettingsScreen(
         item { SettingsSection("Scrobbling") }
         item { ScrobbleCards() }
 
+        item { SettingsSection("Sauvegarde") }
+        item { ActionRow("Sauvegarde et restauration", "Garde tes favoris, réglages et statistiques dans un fichier, ou récupère-les.") { navigator.push(Screen.Backup) } }
+
         item { SettingsSection("Application") }
         item { InfoRow("Version", platform.appVersion()) }
         item { SigningInfoCard(signingStatus, platform) }

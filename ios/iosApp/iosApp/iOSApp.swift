@@ -9,8 +9,25 @@ import Shared
 import SwiftUI
 import UIKit
 
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        BackgroundDownloader.shared.activate()
+        return true
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        guard identifier == BackgroundDownloader.identifier else {
+            completionHandler()
+            return
+        }
+        BackgroundDownloader.shared.eventsCompletion = completionHandler
+        BackgroundDownloader.shared.activate()
+    }
+}
+
 @main
 struct OpenMusixApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     /// One audio engine for the whole app lifetime (keeps playing in the background).
     private let engine = AudioEngineImpl()
     private let platform = PlatformServicesImpl()

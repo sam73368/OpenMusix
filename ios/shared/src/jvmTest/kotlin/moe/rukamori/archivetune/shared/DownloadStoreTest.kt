@@ -99,4 +99,21 @@ class DownloadStoreTest {
         SettingsStore(storage).update { it.copy(radioWhenQueueEnds = false) }
         assertEquals(AppSettings(radioWhenQueueEnds = false), SettingsStore(storage).current)
     }
+
+    @Test
+    fun queueSurvivesRelaunch() {
+        val storage = InMemoryStorage()
+        val files = FakeFiles()
+        val store = DownloadStore(files, storage)
+        store.downloadAll(listOf(song("a"), song("b"), song("c")))
+        files.onDisk += "a"
+        val relaunched = FakeFiles().also { it.onDisk += "a" }
+        val again = DownloadStore(relaunched, storage)
+        assertTrue(again.isDownloaded("a"))
+        assertEquals(listOf("b", "c"), relaunched.started)
+        relaunched.finish("b")
+        relaunched.finish("c")
+        assertEquals(setOf("a", "b", "c"), DownloadStore(relaunched, storage).songs.value.map { it.id }.toSet())
+        assertTrue(store.songs.value.isEmpty())
+    }
 }

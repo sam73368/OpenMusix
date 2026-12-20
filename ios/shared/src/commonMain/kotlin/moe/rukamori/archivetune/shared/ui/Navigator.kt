@@ -42,6 +42,8 @@ sealed interface Screen {
 
     data object Equalizer : Screen
 
+    data object Backup : Screen
+
     data class SmartPlaylist(
         val id: String,
     ) : Screen

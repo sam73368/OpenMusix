@@ -82,6 +82,30 @@ class DownloadStore(
     private val pending = ArrayDeque<SongItem>()
     private val running = mutableMapOf<String, SongItem>()
 
+    init {
+        resumeQueue()
+    }
+
+    private fun resumeQueue() {
+        val queued = storage.get(QUEUE_KEY)?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }.orEmpty()
+        if (queued.isEmpty()) return
+        val onDisk = files.downloadedSongIds().toSet()
+        val (finished, unfinished) = queued.partition { it.id in onDisk }
+        if (finished.isNotEmpty()) {
+            val updated = finished.map { it.copy(addedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()) } + _songs.value.filterNot { song -> finished.any { it.id == song.id } }
+            _songs.value = updated
+            persist(updated)
+        }
+        persistQueue(emptyList())
+        unfinished.forEach { download(it.toSongItem()) }
+    }
+
+    private fun persistQueue(list: List<SavedSong>) {
+        storage.set(QUEUE_KEY, json.encodeToString(serializer, list))
+    }
+
+    private fun saveQueue() = persistQueue((running.values + pending).map { it.toSaved() })
+
     private fun loadAndReconcile(): List<SavedSong> {
         val saved =
             storage.get(KEY)?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }.orEmpty()
@@ -102,12 +126,14 @@ class DownloadStore(
         pending.addLast(song)
         setState(song.id, DownloadState.Queued)
         pump()
+        saveQueue()
     }
 
     fun downloadAll(songs: List<SongItem>) = songs.forEach(::download)
 
     fun delete(songId: String) {
         pending.removeAll { it.id == songId }
+        saveQueue()
         setState(songId, null)
         files.deleteDownload(songId)
         val updated = _songs.value.filterNot { it.id == songId }
@@ -149,6 +175,7 @@ class DownloadStore(
             setState(videoId, DownloadState.Failed(error))
         }
         pump()
+        saveQueue()
     }
 
     private fun setState(
@@ -160,6 +187,7 @@ class DownloadStore(
 
     companion object {
         const val KEY = "openmusix.downloads.v1"
+        const val QUEUE_KEY = "openmusix.downloads.queue.v1"
     }
 }
 
