@@ -350,8 +350,7 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.shadow.Shadow
-import moe.rukamori.archivetune.ui.component.ProfileMenuDialog
-import moe.rukamori.archivetune.ui.component.ProfileMenuItem
+import moe.rukamori.archivetune.ui.component.AccountHubDialog
 import moe.rukamori.archivetune.ui.component.AutoResizeText
 import moe.rukamori.archivetune.ui.component.FontSizeRange
 import moe.rukamori.archivetune.ui.component.IconButton
@@ -3272,20 +3271,6 @@ class MainActivity : ComponentActivity() {
                                                                 overflow = TextOverflow.Ellipsis,
                                                             )
                                                         }
-                                                    } else if (isHomeRoute) {
-                                                        Box(
-                                                            modifier = Modifier.fillMaxWidth().then(homeChromeHideModifier),
-                                                            contentAlignment = Alignment.Center,
-                                                        ) {
-                                                            Text(
-                                                                text = stringResource(R.string.home),
-                                                                color = MaterialTheme.colorScheme.onBackground,
-                                                                fontWeight = FontWeight.Bold,
-                                                                style = MaterialTheme.typography.titleLarge,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                            )
-                                                        }
                                                     } else if (isSearchRoute) {
                                                         Box(modifier = Modifier.fillMaxWidth())
                                                     } else {
@@ -3390,72 +3375,11 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     }
                                                     if (profileMenuExpanded) {
-                                                        ProfileMenuDialog(
+                                                        AccountHubDialog(
+                                                            navController = navController,
                                                             accountName = accountName,
                                                             accountImageUrl = accountImageUrl,
-                                                            items = listOf(
-                                                                ProfileMenuItem(
-                                                                    icon = R.drawable.newspaper,
-                                                                    label = stringResource(R.string.news),
-                                                                    description = stringResource(R.string.home_shortcut_news_subtitle),
-                                                                    accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Green,
-                                                                    showBadge = hasUnreadNews,
-                                                                    onClick = {
-                                                                        profileMenuExpanded = false
-                                                                        navController.navigate("news")
-                                                                    },
-                                                                ),
-                                                                ProfileMenuItem(
-                                                                    icon = R.drawable.new_release,
-                                                                    label = stringResource(R.string.new_release_albums),
-                                                                    description = stringResource(R.string.home_shortcut_new_releases_subtitle),
-                                                                    accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Pink,
-                                                                    onClick = {
-                                                                        profileMenuExpanded = false
-                                                                        navController.navigate("new_release")
-                                                                    },
-                                                                ),
-                                                                ProfileMenuItem(
-                                                                    icon = R.drawable.stats,
-                                                                    label = stringResource(R.string.lastfm_dashboard),
-                                                                    description = stringResource(R.string.home_shortcut_lastfm_subtitle),
-                                                                    accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Amber,
-                                                                    onClick = {
-                                                                        profileMenuExpanded = false
-                                                                        navController.navigate("lastfm_dashboard")
-                                                                    },
-                                                                ),
-                                                                if (isTvDevice) {
-                                                                    null
-                                                                } else {
-                                                                    ProfileMenuItem(
-                                                                        icon = R.drawable.mic,
-                                                                        label = stringResource(R.string.music_recognition),
-                                                                        description = stringResource(R.string.home_shortcut_recognition_subtitle),
-                                                                        accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Violet,
-                                                                        onClick = {
-                                                                            profileMenuExpanded = false
-                                                                            navController.navigate(MusicRecognitionRoute)
-                                                                        },
-                                                                    )
-                                                                },
-
-                                                                if (listenTogetherInTopBar) {
-                                                                    ProfileMenuItem(
-                                                                        icon = R.drawable.diversity_listen_together,
-                                                                        label = stringResource(R.string.listen_together),
-                                                                        description = stringResource(R.string.home_shortcut_listen_together_subtitle),
-                                                                        accent = moe.rukamori.archivetune.ui.screens.HomeShortcutAccents.Cyan,
-                                                                        onClick = {
-                                                                            profileMenuExpanded = false
-                                                                            navController.navigate("listen_together_from_topbar")
-                                                                        },
-                                                                    )
-                                                                } else {
-                                                                    null
-                                                                },
-
-                                                            ).filterNotNull(),
+                                                            hasUnreadNews = hasUnreadNews,
                                                             onDismiss = { profileMenuExpanded = false },
                                                         )
                                                     }

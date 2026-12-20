@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_hub_section_accounts">Comptes connectés</string>
+    <string name="account_hub_section_activity">Mon activité</string>
+    <string name="account_hub_section_data">Mes données</string>
+    <string name="account_hub_connected">Connecté</string>
+    <string name="account_hub_not_connected">Non connecté</string>
+    <string name="account_hub_manage">Gérer mon compte YouTube Music</string>
+    <string name="account_hub_sign_in">Touche pour te connecter</string>
+    <string name="account_hub_youtube">YouTube Music</string>
+    <string name="account_hub_youtube_hint">Tes playlists, j\'aime et recommandations</string>
+    <string name="account_hub_plex">Plex</string>
+    <string name="account_hub_plex_hint">Écoute la musique de ton serveur Plex</string>
+    <string name="account_hub_spotify_hint">Importe tes playlists et utilise Spotify</string>
+    <string name="account_hub_lastfm">Last.fm</string>
+    <string name="account_hub_lastfm_hint">Enregistre ce que tu écoutes (scrobble)</string>
+    <string name="account_hub_discord">Discord</string>
+    <string name="account_hub_discord_hint">Affiche ce que tu écoutes sur ton profil</string>
+    <string name="account_hub_backup">Sauvegarde et restauration</string>
+    <string name="account_hub_backup_hint">Garde ta bibliothèque, tes réglages et tes comptes</string>
+</resources>

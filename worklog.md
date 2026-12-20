@@ -7610,3 +7610,14 @@ Work Log:
 - `MusicService.resumeForAlarm` added for the "resume" source.
 - Nothing compiled locally.
 Stage Summary: version 9.5, notes in release-notes/9.5.md.
+
+---
+Task ID: account-hub
+Agent: Claude (thread "Retirer « Accueil » et rendre le profil utile")
+Task: Samy asked to remove the truncated "Accueil" title from the home top bar and to make the avatar useful (account settings).
+Work Log:
+- MainActivity: the home route no longer renders a title in the top app bar; the avatar opens `AccountHubDialog` instead of a menu that repeated the top-bar shortcuts.
+- `ui/component/AccountHubDialog.kt`: header (YouTube Music name/photo, tap = `settings/account`), connected accounts with live status from DataStore (YouTube Music cookie, Plex tokens + server name, Spotify sp_dc, Last.fm session, Discord token), activity (Last.fm dashboard, News with unread badge) and Backup/restore.
+- `ProfileMenuDialog`: optional section headers, Connected/Not connected chip, clickable header with custom subtitle, scrollable content (max 620dp).
+- Strings in `account_hub_strings.xml` (en + fr). Nothing compiled locally.
+Stage Summary: version 10.1, notes in release-notes/10.1.md.

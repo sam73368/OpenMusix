@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -56,6 +59,8 @@ fun ProfileMenuDialog(
     accountImageUrl: String?,
     items: List<ProfileMenuItem>,
     onDismiss: () -> Unit,
+    headerSubtitle: String? = null,
+    onHeaderClick: (() -> Unit)? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -94,6 +99,8 @@ fun ProfileMenuDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = 620.dp)
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Row(
@@ -104,7 +111,16 @@ fun ProfileMenuDialog(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .then(
+                                    if (onHeaderClick != null) {
+                                        Modifier.clickable(onClick = onHeaderClick)
+                                    } else {
+                                        Modifier
+                                    },
+                                ).padding(vertical = 4.dp),
                         ) {
                             if (accountName.isNotBlank()) {
                                 Surface(
@@ -145,7 +161,7 @@ fun ProfileMenuDialog(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = stringResource(R.string.account),
+                                        text = headerSubtitle ?: stringResource(R.string.account),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -174,7 +190,18 @@ fun ProfileMenuDialog(
                         Spacer(Modifier.height(8.dp))
                     }
 
+                    var previousSection: String? = null
                     items.forEach { item ->
+                        if (item.section != null && item.section != previousSection) {
+                            Text(
+                                text = item.section,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 6.dp),
+                            )
+                        }
+                        previousSection = item.section
                         val accent = item.accent ?: MaterialTheme.colorScheme.primary
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -223,6 +250,36 @@ fun ProfileMenuDialog(
                                     )
                                 }
                             }
+                            if (item.connected != null) {
+                                val statusColor =
+                                    if (item.connected) {
+                                        Color(0xFF3EE6A0)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(statusColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .background(statusColor, CircleShape),
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            if (item.connected) R.string.account_hub_connected else R.string.account_hub_not_connected,
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = statusColor,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                         Spacer(Modifier.height(6.dp))
                     }
@@ -238,5 +295,7 @@ data class ProfileMenuItem(
     val description: String? = null,
     val accent: Color? = null,
     val showBadge: Boolean = false,
+    val section: String? = null,
+    val connected: Boolean? = null,
     val onClick: () -> Unit,
 )
