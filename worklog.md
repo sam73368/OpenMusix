@@ -7655,3 +7655,15 @@ Work Log:
 - `CoverPickerScreen` (search, preview, phone image, restore original); Swift `CoverImagePicker` (PHPicker, resized JPEG in Application Support/OpenMusixCovers).
 - `CoverTest`. Nothing compiled locally.
 Stage Summary: version 11.6, notes in release-notes/11.6.md.
+
+---
+Task ID: IOS-EQ-SMART
+Agent: Claude (Samy's fork)
+Task: iOS parity: equalizer and smart playlists.
+Work Log:
+- `shared/equalizer/Equalizer.kt`: 10-band settings, presets, custom profiles (`openmusix.equalizer.v1`, `openmusix.equalizer.profiles.v1`), auto headroom; `AudioEngine.setEqualizer` fed from MainViewController.
+- Swift `Equalizer.swift`: MTAudioProcessingTap on the AVPlayerItem's audio track (RBJ peaking biquads + low shelf for bass, preamp, balance, clip); attached in `AudioEngineImpl` only while the equalizer is on.
+- `EqualizerScreen` (player "Égaliseur" button, Réglages › Lecture).
+- `shared/smart/SmartPlaylists.kt`: port of Android `SmartPlaylists` (presets, rules, evaluate) over likes + downloads + stats events; custom rules in `openmusix.smartplaylists.v1`. `SavedSong.addedAt` set when liking/downloading. Library chip "Intelligentes", `SmartPlaylistScreen`, `SmartPlaylistEditorScreen`.
+- Tests: `EqualizerTest`, `SmartPlaylistTest`. Nothing compiled locally.
+Stage Summary: version 12.1, notes in release-notes/12.1.md.

@@ -142,7 +142,7 @@ class DownloadStore(
         val song = running.remove(videoId) ?: return
         if (error == null) {
             setState(videoId, null)
-            val updated = listOf(song.toSaved()) + _songs.value.filterNot { it.id == videoId }
+            val updated = listOf(song.toSaved().copy(addedAt = kotlin.time.Clock.System.now().toEpochMilliseconds())) + _songs.value.filterNot { it.id == videoId }
             _songs.value = updated
             persist(updated)
         } else {

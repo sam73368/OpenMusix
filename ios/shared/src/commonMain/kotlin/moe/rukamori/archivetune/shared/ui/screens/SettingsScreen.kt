@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.theme.ThemeCatalog
 import androidx.compose.foundation.clickable
@@ -67,6 +68,7 @@ fun SettingsScreen(
         item { ActionRow("Thème", "${ThemeCatalog.label(settings.themeId)} · ${ThemeCatalog.darkMode(settings.darkMode).label}") { navigator.push(Screen.Themes) } }
 
         item { SettingsSection("Lecture") }
+        item { ActionRow("Égaliseur", if (EqualizerStore.shared.settings.value.enabled) "Activé" else "Désactivé") { navigator.push(Screen.Equalizer) } }
         item {
             SwitchRow(
                 title = "Lecteur immersif",

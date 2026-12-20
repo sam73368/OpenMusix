@@ -40,6 +40,16 @@ sealed interface Screen {
 
     data object Themes : Screen
 
+    data object Equalizer : Screen
+
+    data class SmartPlaylist(
+        val id: String,
+    ) : Screen
+
+    data class SmartPlaylistEditor(
+        val id: String?,
+    ) : Screen
+
     data class CoverPicker(
         val albumId: String,
         val title: String,

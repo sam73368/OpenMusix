@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.player
 
+import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
 import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -140,6 +141,7 @@ fun MiniPlayer(
 fun FullPlayer(
     player: PlayerController,
     onCollapse: () -> Unit,
+    onOpenEqualizer: () -> Unit = {},
 ) {
     val queue by player.queue.collectAsState()
     val index by player.currentIndex.collectAsState()
@@ -337,7 +339,7 @@ fun FullPlayer(
                             Icon(AppIcons.Next, contentDescription = "Suivant", modifier = Modifier.size(36.dp))
                         }
                     }
-                    PlayerExtrasRow(player)
+                    PlayerExtrasRow(player, onOpenEqualizer)
                     Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.background))
                 }
             }
@@ -420,7 +422,11 @@ fun DownloadButton(
 }
 
 @Composable
-private fun PlayerExtrasRow(player: PlayerController) {
+private fun PlayerExtrasRow(
+    player: PlayerController,
+    onOpenEqualizer: () -> Unit,
+) {
+    val equalizer by EqualizerStore.shared.settings.collectAsState()
     val sleepEndsAt by player.sleepEndsAtMs.collectAsState()
     val sleepAtSongEnd by player.sleepAtSongEnd.collectAsState()
     val speed by player.speed.collectAsState()
@@ -465,6 +471,12 @@ private fun PlayerExtrasRow(player: PlayerController) {
                     })
                 }
             }
+        }
+        TextButton(onClick = onOpenEqualizer) {
+            Text(
+                "Égaliseur",
+                color = if (equalizer.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Box {
             TextButton(onClick = { speedMenu = true }) {
