@@ -79,6 +79,8 @@ import moe.rukamori.archivetune.shared.ui.screens.ThemeScreen
 import moe.rukamori.archivetune.shared.ui.screens.CoverPickerScreen
 import moe.rukamori.archivetune.shared.ui.screens.EqualizerScreen
 import moe.rukamori.archivetune.shared.ui.screens.BackupScreen
+import moe.rukamori.archivetune.shared.ui.screens.AlarmEditorScreen
+import moe.rukamori.archivetune.shared.ui.screens.AlarmsScreen
 import moe.rukamori.archivetune.shared.ui.screens.SmartPlaylistEditorScreen
 import moe.rukamori.archivetune.shared.ui.screens.SmartPlaylistScreen
 import moe.rukamori.archivetune.shared.theme.DarkMode
@@ -172,6 +174,8 @@ fun App(
                                 Screen.Themes -> ThemeScreen(navigator, padding)
                                 Screen.Equalizer -> EqualizerScreen(navigator, padding)
                                 Screen.Backup -> BackupScreen(navigator, platform, padding)
+                                Screen.Alarms -> AlarmsScreen(navigator, platform, padding)
+                                is Screen.AlarmEditor -> AlarmEditorScreen(screen, navigator, platform, padding)
                                 is Screen.CoverPicker -> CoverPickerScreen(screen, navigator, platform, padding)
                                 is Screen.SmartPlaylist -> SmartPlaylistScreen(screen, navigator, player, padding)
                                 is Screen.SmartPlaylistEditor -> SmartPlaylistEditorScreen(screen, navigator, padding)

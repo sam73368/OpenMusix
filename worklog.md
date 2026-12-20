@@ -7678,3 +7678,13 @@ Work Log:
 - `DownloadStore` persists its queue (`openmusix.downloads.queue.v1`) and resumes unfinished downloads on launch; finished-while-away files are picked up.
 - Tests: `BackupTest`, `DownloadStoreTest.queueSurvivesRelaunch`. Nothing compiled locally.
 Stage Summary: version 12.6, notes in release-notes/12.6.md.
+
+---
+Task ID: IOS-MUSIC-ALARMS
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android 9.5 music alarms.
+Work Log:
+- `shared/alarm/MusicAlarms.kt`: `MusicAlarm` model and `AlarmStore` (`openmusix.alarms.v1`), UUID ids; `AlarmsScreen` / `AlarmEditorScreen` (time input, weekdays, song from downloads or likes, radio after), top-bar alarm shortcut like Android.
+- Swift `MusicAlarms.swift`: AlarmKit (iOS 26+, guarded) weekly or one-shot alarms, custom sound = first 29 s of the downloaded song as CAF in Library/Sounds, "Écouter" button runs `OpenAlarmIntent` (opens the app, flags the alarm in UserDefaults); `MainViewController` plays the alarm's song when it sees the flag. Info.plist: NSAlarmKitUsageDescription, NSSupportsLiveActivities.
+- `MusicAlarmTest`. Nothing compiled locally.
+Stage Summary: version 13.1, notes in release-notes/13.1.md.

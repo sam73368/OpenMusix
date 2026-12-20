@@ -23,6 +23,7 @@ import moe.rukamori.archivetune.shared.catalog.AlbumEditionService
 import moe.rukamori.archivetune.shared.catalog.AlbumKindRepository
 import moe.rukamori.archivetune.shared.catalog.NewReleasesLoader
 import moe.rukamori.archivetune.shared.catalog.SharedCatalog
+import moe.rukamori.archivetune.shared.alarm.AlarmStore
 import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
@@ -72,6 +73,7 @@ fun MainViewController(
     SmartPlaylistStore.shared = SmartPlaylistStore(UserDefaultsStorage())
     EqualizerStore.shared = EqualizerStore(UserDefaultsStorage())
     Backup.storage = UserDefaultsStorage()
+    AlarmStore.shared = AlarmStore(UserDefaultsStorage())
     scope.launch {
         EqualizerStore.shared.settings.collect { current ->
             val eq = Equalizer.toEngine(current)
@@ -102,6 +104,12 @@ fun MainViewController(
     scope.launch {
         scrobble.flushPending()
         while (isActive) {
+            platform.consumeTriggeredAlarm()?.let { id ->
+                val alarm = AlarmStore.shared.alarm(id)
+                AlarmStore.shared.markFired(id)
+                val wake = alarm?.song?.let { listOf(it.toSongItem()) } ?: library.data.value.likedSongs.shuffled().take(50).map { it.toSongItem() }
+                if (wake.isNotEmpty()) player.playQueue(wake, 0, title = alarm?.title ?: "Réveil", continueWithRadio = alarm?.continueWithRadio ?: true)
+            }
             val song = player.currentSong?.takeUnless { it.id.isRadioMediaId() }
             val key = song?.let { "${player.playGeneration}:${it.id}" }
             tracker.tick(song, key, player.isPlaying.value, Clock.System.now().toEpochMilliseconds())

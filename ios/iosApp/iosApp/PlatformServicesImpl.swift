@@ -118,6 +118,28 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         }
     }
 
+    func alarmsSupported() -> Bool {
+        MusicAlarms.supported
+    }
+
+    func scheduleAlarm(id: String, hour: Int32, minute: Int32, weekdays: KotlinIntArray, title: String, songId: String?, callback: AlarmCallback) {
+        var days: [Int] = []
+        for index in 0..<Int(weekdays.size) {
+            days.append(Int(weekdays.get(index: Int32(index))))
+        }
+        MusicAlarms.schedule(id: id, hour: Int(hour), minute: Int(minute), weekdays: days, title: title, songId: songId) { error in
+            callback.onResult(error: error)
+        }
+    }
+
+    func cancelAlarm(id: String) {
+        MusicAlarms.cancel(id: id)
+    }
+
+    func consumeTriggeredAlarm() -> String? {
+        MusicAlarms.consumeTriggered()
+    }
+
     func coverDirectoryUrl() -> String? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("OpenMusixCovers", isDirectory: true).absoluteString

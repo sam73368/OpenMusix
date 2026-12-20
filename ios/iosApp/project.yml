@@ -12,7 +12,7 @@ packages:
     from: "0.4.0"
 settings:
   base:
-    MARKETING_VERSION: "12.6"
+    MARKETING_VERSION: "13.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
 targets:
@@ -35,6 +35,8 @@ targets:
         UIBackgroundModes:
           - audio
         ITSAppUsesNonExemptEncryption: false
+        NSAlarmKitUsageDescription: OpenMusix crée les réveils musicaux que tu programmes dans l'app.
+        NSSupportsLiveActivities: true
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         LSApplicationQueriesSchemes:
