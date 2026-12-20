@@ -140,6 +140,14 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         MusicAlarms.consumeTriggered()
     }
 
+    func startDiscordLogin(authorizeUrl: String, callbackScheme: String, callback: DiscordLoginCallback) {
+        DispatchQueue.main.async {
+            DiscordLogin.start(authorizeUrl: authorizeUrl, callbackScheme: callbackScheme) { redirect, error in
+                callback.onFinished(redirectUrl: redirect, error: error)
+            }
+        }
+    }
+
     func coverDirectoryUrl() -> String? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("OpenMusixCovers", isDirectory: true).absoluteString

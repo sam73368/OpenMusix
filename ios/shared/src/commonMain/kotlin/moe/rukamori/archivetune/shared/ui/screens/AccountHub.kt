@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.shared.account.AccountState
 import moe.rukamori.archivetune.shared.account.LocalAccount
+import moe.rukamori.archivetune.shared.discord.DiscordStore
 import moe.rukamori.archivetune.shared.catalog.NewReleaseContent
 import moe.rukamori.archivetune.shared.catalog.SharedCatalog
 import moe.rukamori.archivetune.shared.library.LocalLibrary
@@ -129,6 +130,8 @@ fun AccountScreen(
     val info = (accountState as? AccountState.SignedIn)?.info
     val youTubeConnected = accountState is AccountState.SignedIn
     val plexServer = (plexState as? PlexState.Connected)?.server
+    val discord = DiscordStore.shared
+    val discordSettings = discord?.settings?.collectAsState()?.value
     val items =
         listOf(
             HubItem(
@@ -163,6 +166,14 @@ fun AccountScreen(
                 OpenMusixCyan,
                 scrobble.listenBrainzUser != null,
             ) { navigator.push(Screen.Settings) },
+            HubItem(
+                "Comptes connectés",
+                "Discord",
+                discordSettings?.account?.displayName ?: "Montre à tes amis ce que tu écoutes",
+                AppIcons.Group,
+                AccentViolet,
+                discordSettings?.account != null,
+            ) { navigator.push(Screen.Discord) },
             HubItem(
                 "Mon activité",
                 "Mes statistiques",

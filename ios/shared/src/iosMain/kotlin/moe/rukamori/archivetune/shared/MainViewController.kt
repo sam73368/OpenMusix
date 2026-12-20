@@ -25,6 +25,7 @@ import moe.rukamori.archivetune.shared.catalog.NewReleasesLoader
 import moe.rukamori.archivetune.shared.catalog.SharedCatalog
 import moe.rukamori.archivetune.shared.alarm.AlarmStore
 import moe.rukamori.archivetune.shared.listentogether.ListenTogether
+import moe.rukamori.archivetune.shared.discord.DiscordStore
 import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
 import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
@@ -77,6 +78,7 @@ fun MainViewController(
     Backup.storage = UserDefaultsStorage()
     AlarmStore.shared = AlarmStore(UserDefaultsStorage())
     ListenTogether.shared = ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also { it.start() }
+    val discord = DiscordStore(platform, UserDefaultsStorage(), scope).also { DiscordStore.shared = it }
     scope.launch {
         EqualizerStore.shared.settings.collect { current ->
             val eq = Equalizer.toEngine(current)
@@ -116,6 +118,7 @@ fun MainViewController(
             val song = player.currentSong?.takeUnless { it.id.isRadioMediaId() }
             val key = song?.let { "${player.playGeneration}:${it.id}" }
             tracker.tick(song, key, player.isPlaying.value, Clock.System.now().toEpochMilliseconds())
+            discord.onPlayback(player.currentSong, player.isPlaying.value, player.positionMs.value, player.durationMs.value)
             delay(1000)
         }
     }
