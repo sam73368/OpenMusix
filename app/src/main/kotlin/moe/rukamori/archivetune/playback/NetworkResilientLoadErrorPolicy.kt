@@ -21,7 +21,7 @@ import java.nio.channels.UnresolvedAddressException
 import javax.net.ssl.SSLException
 
 class NetworkResilientLoadErrorPolicy(
-    private val onStreamRejected: ((mediaId: String, responseCode: Int, attempt: Int) -> Boolean)? = null,
+    private val onStreamRejected: ((mediaId: String, responseCode: Int, attempt: Int, failedUrl: String?) -> Boolean)? = null,
 ) : DefaultLoadErrorHandlingPolicy() {
     override fun getMinimumLoadableRetryCount(dataType: Int): Int =
         if (dataType == C.DATA_TYPE_MEDIA) NETWORK_RETRY_COUNT else super.getMinimumLoadableRetryCount(dataType)
@@ -33,7 +33,7 @@ class NetworkResilientLoadErrorPolicy(
         if (rejectedCode != null &&
             mediaId != null &&
             loadErrorInfo.errorCount <= STREAM_REFRESH_ATTEMPTS &&
-            onStreamRejected?.invoke(mediaId, rejectedCode, loadErrorInfo.errorCount) == true
+            onStreamRejected?.invoke(mediaId, rejectedCode, loadErrorInfo.errorCount, rejectedStreamUrl(exception)) == true
         ) {
             return streamRefreshDelayMs(loadErrorInfo.errorCount)
         }
@@ -71,6 +71,20 @@ class NetworkResilientLoadErrorPolicy(
             }
             return null
         }
+        /** The URL the server actually refused (after resolution), so its client can be put aside. */
+        fun rejectedStreamUrl(throwable: Throwable?): String? {
+            var current = throwable
+            var depth = 0
+            while (current != null && depth < 8) {
+                if (current is HttpDataSource.InvalidResponseCodeException) {
+                    return current.dataSpec.uri.toString()
+                }
+                current = current.cause
+                depth++
+            }
+            return null
+        }
+
         private const val DEFAULT_RETRY_COUNT = 3
         private val DELAYS_MS = longArrayOf(250L, 600L, 1_200L, 2_000L, 3_000L)
 

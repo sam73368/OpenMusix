@@ -57,6 +57,23 @@ object StreamUrlProbe {
         return Regex("""([?&])range=[^&]*""").replace(url) { match -> "${match.groupValues[1]}range=0-1" }
     }
 
+    /**
+     * The Range header of the probe. A 2-byte read used to pass while the player's real read
+     * (the whole first chunk) was refused with 403, so a dead URL was accepted again and again.
+     * When the size is known (clen), ask for the same window the player opens; the response is
+     * closed right after its status line, so little data is transferred.
+     */
+    fun probeRangeHeader(url: String): String {
+        val httpUrl = url.toHttpUrlOrNull() ?: return "bytes=0-1"
+        if (httpUrl.queryParameter("range") != null) return "bytes=0-1"
+        val contentLength = httpUrl.queryParameter("clen")?.toLongOrNull()?.takeIf { it > 2 } ?: return "bytes=0-1"
+        val window = minOf(contentLength, PLAYER_CHUNK_BYTES)
+        return "bytes=0-${window - 1}"
+    }
+
+    /** Same chunk size as MusicService.CHUNK_LENGTH. */
+    private const val PLAYER_CHUNK_BYTES = 8L * 1024 * 1024
+
     fun potOf(url: String): String? = url.toHttpUrlOrNull()?.queryParameter("pot")?.takeIf { it.isNotBlank() }
 
     fun withPoToken(
@@ -82,7 +99,7 @@ object StreamUrlProbe {
         val request =
             StreamClientUtils
                 .applyRequestProfile(
-                    Request.Builder().url(target).header("Range", "bytes=0-1"),
+                    Request.Builder().url(target).header("Range", probeRangeHeader(target.toString())),
                     StreamClientUtils.resolveRequestProfile(target),
                 ).get()
                 .build()
@@ -97,10 +114,11 @@ object StreamUrlProbe {
                     .use { response ->
                         classify(response.code).also { result ->
                             Timber.tag(TAG).i(
-                                "Probe c=%s itag=%s pot=%b -> HTTP %d (%s)",
+                                "Probe c=%s itag=%s pot=%b range=%s -> HTTP %d (%s)",
                                 target.queryParameter("c"),
                                 target.queryParameter("itag"),
                                 target.queryParameter("pot") != null,
+                                request.header("Range"),
                                 response.code,
                                 result,
                             )
