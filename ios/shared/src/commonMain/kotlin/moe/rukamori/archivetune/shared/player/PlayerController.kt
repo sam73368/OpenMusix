@@ -94,13 +94,14 @@ class PlayerController(
         startIndex: Int = 0,
         title: String? = null,
         continueWithRadio: Boolean = true,
+        autoplay: Boolean = true,
     ) {
         if (songs.isEmpty()) return
         radioJob?.cancel()
         autoRadio = continueWithRadio && radioWhenQueueEnds()
         _queue.value = songs
         _queueTitle.value = title
-        playIndex(startIndex.coerceIn(songs.indices))
+        playIndex(startIndex.coerceIn(songs.indices), autoplay)
     }
 
     /** Plays one song followed by its YouTube Music radio. */
@@ -109,7 +110,10 @@ class PlayerController(
         extendWithRadio(song)
     }
 
-    fun playIndex(index: Int) {
+    fun playIndex(
+        index: Int,
+        autoplay: Boolean = true,
+    ) {
         val song = _queue.value.getOrNull(index) ?: return
         _currentIndex.value = index
         _positionMs.value = 0L
@@ -127,7 +131,7 @@ class PlayerController(
             updateNavigation()
             return
         }
-        engine.load(song.toPlayerTrack(), autoplay = true)
+        engine.load(song.toPlayerTrack(), autoplay = autoplay)
         onSongStarted(song)
         updateNavigation()
         maybeExtendQueue()
@@ -207,6 +211,12 @@ class PlayerController(
         _speed.value = rate
         engine.setPlaybackRate(rate)
     }
+
+    fun play() {
+        if (currentSong != null) engine.play()
+    }
+
+    fun pause() = engine.pause()
 
     fun togglePlayPause() {
         if (_isPlaying.value) engine.pause() else if (currentSong != null) engine.play()

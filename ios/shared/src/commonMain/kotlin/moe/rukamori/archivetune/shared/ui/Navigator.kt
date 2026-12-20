@@ -46,6 +46,8 @@ sealed interface Screen {
 
     data object Alarms : Screen
 
+    data object ListenTogether : Screen
+
     data class AlarmEditor(
         val id: String?,
     ) : Screen

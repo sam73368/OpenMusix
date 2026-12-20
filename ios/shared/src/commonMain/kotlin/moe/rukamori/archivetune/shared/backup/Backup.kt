@@ -14,6 +14,7 @@ import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
 import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.listentogether.ListenTogether
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
@@ -47,6 +48,7 @@ object Backup {
             EqualizerStore.KEY,
             EqualizerStore.PROFILES_KEY,
             CoverStore.KEY,
+            ListenTogether.KEY,
         )
 
     var storage: KeyValueStorage = InMemoryStorage()
