@@ -5507,16 +5507,27 @@ class MusicService :
         mediaId: String,
         responseCode: Int,
         attempt: Int,
+        failedUrl: String?,
     ): Boolean {
         if (isFullyDownloaded(mediaId)) return false
         val cached = playbackUrlCache[mediaId]
         if (cached != null && isExtractorPlaybackUri(android.net.Uri.parse(cached.url))) return false
+        if (failedUrl != null && isExtractorPlaybackUri(android.net.Uri.parse(failedUrl))) return false
         Timber.tag(TAG).i(
             "Stream for %s answered HTTP %d mid-playback (attempt %d); re-resolving on the retry while the buffer keeps playing",
             mediaId,
             responseCode,
             attempt,
         )
+        // A fresh URL from the client that was just refused is refused again (it passes the tiny
+        // probe but not the real read), so put that client aside before re-resolving: the next
+        // attempt then goes to another client instead of looping on the same one.
+        failedUrl
+            ?.takeIf { moe.rukamori.archivetune.utils.StreamUrlProbe.isProbeable(it) }
+            ?.takeUnless { YTPlayerUtils.isExpiredOrNearExpiredStreamUrl(it) }
+            ?.let { StreamClientUtils.resolveRequestProfile(it).clientKey }
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { YTPlayerUtils.markStreamClientFailed(mediaId, it, responseCode) }
         playbackUrlCache.remove(mediaId)
         extractorPlaybackUrlCache.remove(mediaId)
         YTPlayerUtils.invalidateCachedStreamUrls(mediaId)
@@ -5536,19 +5547,18 @@ class MusicService :
 
         val failedUrl = responseException.dataSpec.uri.toString()
         val requestProfile = StreamClientUtils.resolveRequestProfile(failedUrl)
-        val authFingerprint = YouTube.currentPlaybackAuthState().fingerprint
-
-        val extractorAuthFingerprint = ArchiveTuneExtractorCacheFingerprintPrefix + authFingerprint
+        val extractorAuthFingerprint = ArchiveTuneExtractorCacheFingerprintPrefix + YouTube.currentPlaybackAuthState().fingerprint
         val cachedFailedUrl = playbackUrlCache[mediaId]?.takeIf { it.url == failedUrl }
         val cachedExtractorFailedUrl = extractorPlaybackUrlCache[mediaId]?.takeIf { it.url == failedUrl }
         val failedExpiredUrl =
             YTPlayerUtils.isExpiredOrNearExpiredStreamUrl(failedUrl) ||
                 (
+                    // Only the clock decides "expired". This used to compare the entry's
+                    // streamCacheFingerprint with the full auth fingerprint, which never matched, so
+                    // every 403 looked like an expired URL, the rejecting client was never put aside
+                    // and the retry kept picking that same client forever.
                     cachedFailedUrl?.let {
-                        !it.isValidFor(
-                            authFingerprint = authFingerprint,
-                            minimumRemainingMs = YTPlayerUtils.STREAM_URL_EXPIRY_SAFETY_MS,
-                        )
+                        it.expiresAtMs <= System.currentTimeMillis() + YTPlayerUtils.STREAM_URL_EXPIRY_SAFETY_MS
                     } == true
                 ) ||
                 (
@@ -7996,7 +8006,7 @@ class MusicService :
 
         if (mediaId.isLocalMediaId() || (mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId())) return
 
-        val prefetchAuthFingerprint = YouTube.currentPlaybackAuthState().fingerprint
+        val prefetchAuthFingerprint = YouTube.currentPlaybackAuthState().streamCacheFingerprint
         if (playbackUrlCache[mediaId]?.isValidFor(
                 authFingerprint = prefetchAuthFingerprint,
                 minimumRemainingMs = YTPlayerUtils.STREAM_URL_EXPIRY_SAFETY_MS,
@@ -11581,7 +11591,7 @@ class MusicService :
         studioOnly: Boolean,
         lowDataModeActive: Boolean,
     ): DataSpec? {
-        val authFingerprint = YouTube.currentPlaybackAuthState().fingerprint
+        val authFingerprint = YouTube.currentPlaybackAuthState().streamCacheFingerprint
         val knownMeta = alternateStreamMeta[mediaId]
         alternateUrlCache[mediaId]
             ?.takeIf { knownMeta != null }
@@ -11884,7 +11894,7 @@ class MusicService :
             )
         }
 
-        val authFingerprint = YouTube.currentPlaybackAuthState().fingerprint
+        val authFingerprint = YouTube.currentPlaybackAuthState().streamCacheFingerprint
         playbackUrlCache[mediaId]
             ?.takeUnless { lowDataModeActive }
             ?.takeIf {

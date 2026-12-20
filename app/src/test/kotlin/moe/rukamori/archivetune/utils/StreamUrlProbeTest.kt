@@ -53,4 +53,13 @@ class StreamUrlProbeTest {
         assertEquals("$base&range=0-1", StreamUrlProbe.probeUrlFor("$base&range=0-9999999"))
         assertEquals(base, StreamUrlProbe.probeUrlFor(base))
     }
+
+    @Test
+    fun probeRangeMatchesThePlayersFirstChunk() {
+        val vr = "https://rr1.googlevideo.com/videoplayback?c=ANDROID_VR&itag=251"
+        assertEquals("bytes=0-1", StreamUrlProbe.probeRangeHeader(vr))
+        assertEquals("bytes=0-3999999", StreamUrlProbe.probeRangeHeader("$vr&clen=4000000"))
+        assertEquals("bytes=0-8388607", StreamUrlProbe.probeRangeHeader("$vr&clen=20000000"))
+        assertEquals("bytes=0-1", StreamUrlProbe.probeRangeHeader("$vr&clen=4000000&range=0-9999"))
+    }
 }
