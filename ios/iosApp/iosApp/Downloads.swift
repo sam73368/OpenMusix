@@ -44,45 +44,27 @@ enum Downloads {
     }
 
     static func download(videoId: String, progress: @escaping (Double) -> Void) async throws {
-        let source = try await StreamResolver.audioURL(videoId: videoId)
-        let partURL = directory.appendingPathComponent(videoId).appendingPathExtension("part")
-        try? FileManager.default.removeItem(at: partURL)
-        FileManager.default.createFile(atPath: partURL.path, contents: nil)
-        do {
-            let handle = try FileHandle(forWritingTo: partURL)
-            defer { try? handle.close() }
-            var offset: Int64 = 0
-            var total: Int64?
-            while true {
-                try Task.checkCancellation()
-                var request = URLRequest(url: source)
-                request.setValue("bytes=\(offset)-\(offset + chunkSize - 1)", forHTTPHeaderField: "Range")
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse else { throw DownloadFailed(status: 0) }
-                guard (200...299).contains(http.statusCode) else { throw DownloadFailed(status: http.statusCode) }
-                if total == nil {
-                    if let range = http.value(forHTTPHeaderField: "Content-Range"),
-                       let slash = range.lastIndex(of: "/"),
-                       let size = Int64(range[range.index(after: slash)...]) {
-                        total = size
-                    } else {
-                        total = Int64(data.count)
-                    }
-                }
-                try handle.write(contentsOf: data)
-                offset += Int64(data.count)
-                if let total, total > 0 {
-                    progress(min(1.0, Double(offset) / Double(total)))
-                }
-                if data.isEmpty || http.statusCode == 200 { break }
-                if let total, offset >= total { break }
-            }
-        } catch {
-            try? FileManager.default.removeItem(at: partURL)
-            throw error
-        }
-        let destination = fileURL(for: videoId)
-        try? FileManager.default.removeItem(at: destination)
-        try FileManager.default.moveItem(at: partURL, to: destination)
+        try await BackgroundDownloader.shared.download(videoId: videoId, progress: progress)
     }
+
+    static func chunkURL(videoId: String, index: Int) -> URL {
+        directory.appendingPathComponent("\(videoId).chunk\(index)")
+    }
+
+    static func probe(_ source: URL) async throws -> Int64? {
+        var request = URLRequest(url: source)
+        request.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+        let (_, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw DownloadFailed(status: 0) }
+        guard (200...299).contains(http.statusCode) else { throw DownloadFailed(status: http.statusCode) }
+        guard http.statusCode == 206,
+              let range = http.value(forHTTPHeaderField: "Content-Range"),
+              let slash = range.lastIndex(of: "/"),
+              let size = Int64(range[range.index(after: slash)...]),
+              size > 0
+        else { return nil }
+        return size
+    }
+
+    static var chunkBytes: Int64 { chunkSize }
 }

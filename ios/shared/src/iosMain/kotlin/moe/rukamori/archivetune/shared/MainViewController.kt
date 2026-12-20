@@ -23,6 +23,7 @@ import moe.rukamori.archivetune.shared.catalog.AlbumEditionService
 import moe.rukamori.archivetune.shared.catalog.AlbumKindRepository
 import moe.rukamori.archivetune.shared.catalog.NewReleasesLoader
 import moe.rukamori.archivetune.shared.catalog.SharedCatalog
+import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
 import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
@@ -70,6 +71,7 @@ fun MainViewController(
     CoverStore.localBase = platform.coverDirectoryUrl()
     SmartPlaylistStore.shared = SmartPlaylistStore(UserDefaultsStorage())
     EqualizerStore.shared = EqualizerStore(UserDefaultsStorage())
+    Backup.storage = UserDefaultsStorage()
     scope.launch {
         EqualizerStore.shared.settings.collect { current ->
             val eq = Equalizer.toEngine(current)

@@ -168,6 +168,13 @@ fun AccountScreen(
                 AppIcons.BarChart,
                 AccentAmber,
             ) { navigator.push(Screen.Stats) },
+            HubItem(
+                "Mon activité",
+                "Sauvegarde et restauration",
+                "Garder tes favoris et réglages dans un fichier, ou les récupérer",
+                AppIcons.Download,
+                AccentViolet,
+            ) { navigator.push(Screen.Backup) },
         )
 
     LazyColumn(contentPadding = contentPadding) {
