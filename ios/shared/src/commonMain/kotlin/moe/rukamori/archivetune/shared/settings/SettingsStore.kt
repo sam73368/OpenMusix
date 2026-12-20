@@ -23,6 +23,10 @@ data class AppSettings(
     val showLyricsButton: Boolean = true,
     val immersivePlayer: Boolean = true,
     val showVideosInSearch: Boolean = false,
+    val themeId: String = "openmusix",
+    val darkMode: String = "ON",
+    val pureBlack: Boolean = false,
+    val randomThemeOnStartup: Boolean = false,
 )
 
 class SettingsStore(

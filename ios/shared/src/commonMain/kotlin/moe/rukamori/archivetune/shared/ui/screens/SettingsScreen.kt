@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.ui.Screen
+import moe.rukamori.archivetune.shared.theme.ThemeCatalog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,6 +62,9 @@ fun SettingsScreen(
 
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = "Réglages", onBack = navigator::back) }
+
+        item { SettingsSection("Apparence") }
+        item { ActionRow("Thème", "${ThemeCatalog.label(settings.themeId)} · ${ThemeCatalog.darkMode(settings.darkMode).label}") { navigator.push(Screen.Themes) } }
 
         item { SettingsSection("Lecture") }
         item {
@@ -184,7 +189,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsSection(title: String) {
+internal fun SettingsSection(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
@@ -195,7 +200,7 @@ private fun SettingsSection(title: String) {
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -215,7 +220,7 @@ private fun SwitchRow(
 }
 
 @Composable
-private fun ActionRow(
+internal fun ActionRow(
     title: String,
     subtitle: String,
     enabled: Boolean = true,
