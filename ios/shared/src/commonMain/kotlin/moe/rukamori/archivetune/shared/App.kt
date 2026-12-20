@@ -76,13 +76,16 @@ import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.Tab
 import moe.rukamori.archivetune.shared.ui.player.FullPlayer
 import moe.rukamori.archivetune.shared.ui.player.MiniPlayer
+import moe.rukamori.archivetune.shared.ui.screens.AccountScreen
 import moe.rukamori.archivetune.shared.ui.screens.AlbumScreen
 import moe.rukamori.archivetune.shared.ui.screens.ArtistItemsScreen
 import moe.rukamori.archivetune.shared.ui.screens.ArtistScreen
 import moe.rukamori.archivetune.shared.ui.screens.HomeScreen
 import moe.rukamori.archivetune.shared.ui.screens.LibraryScreen
+import moe.rukamori.archivetune.shared.ui.screens.NewReleasesScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlaylistScreen
 import moe.rukamori.archivetune.shared.ui.screens.SearchScreen
+import moe.rukamori.archivetune.shared.ui.screens.StatsScreen
 
 private val OpenMusixColors =
     darkColorScheme(
@@ -140,6 +143,9 @@ fun App(
                                 is Screen.Playlist -> PlaylistScreen(screen, navigator, player, padding)
                                 is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
                                 Screen.Settings -> SettingsScreen(navigator, padding, signingStatus, platform)
+                                Screen.Account -> AccountScreen(navigator, padding)
+                                Screen.NewReleases -> NewReleasesScreen(navigator, player, padding)
+                                Screen.Stats -> StatsScreen(navigator, player, padding)
                                 is Screen.PlexArtist -> PlexArtistScreen(screen, navigator, padding)
                                 is Screen.PlexAlbum -> PlexAlbumScreen(screen, navigator, player, padding)
                                 null ->

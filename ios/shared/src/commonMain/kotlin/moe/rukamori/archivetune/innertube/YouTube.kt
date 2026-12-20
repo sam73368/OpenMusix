@@ -654,6 +654,57 @@ object YouTube {
             page to songs.distinctByPlaylistEntry()
         }
 
+    suspend fun newReleaseAlbums(): Result<List<AlbumItem>> =
+        runCatching {
+            val albums = mutableListOf<AlbumItem>()
+            val response = innerTube.browse(WEB_REMIX, browseId = "FEmusic_new_releases_albums").body<BrowseResponse>()
+            val sectionList =
+                response.contents
+                    ?.singleColumnBrowseResultsRenderer
+                    ?.tabs
+                    ?.firstOrNull()
+                    ?.tabRenderer
+                    ?.content
+                    ?.sectionListRenderer
+                    ?: response.contents?.sectionListRenderer
+            albums += sectionList?.contents.orEmpty().newReleaseAlbumItems()
+            var continuation =
+                sectionList?.continuations?.getContinuation()
+                    ?: sectionList?.contents?.lastOrNull()?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token
+                    ?: sectionList?.contents?.lastOrNull()?.gridRenderer?.continuations?.getContinuation()
+            var pages = 1
+            while (continuation != null && pages < 10) {
+                val next = innerTube.browse(WEB_REMIX, continuation = continuation).body<BrowseResponse>()
+                val sectionContinuation = next.continuationContents?.sectionListContinuation
+                val gridContinuation = next.continuationContents?.gridContinuation
+                continuation =
+                    when {
+                        sectionContinuation != null -> {
+                            albums += sectionContinuation.contents.newReleaseAlbumItems()
+                            sectionContinuation.continuations?.getContinuation()
+                                ?: sectionContinuation.contents.lastOrNull()?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token
+                        }
+                        gridContinuation != null -> {
+                            albums +=
+                                gridContinuation.items
+                                    .mapNotNull { it.musicTwoRowItemRenderer }
+                                    .mapNotNull(NewReleaseAlbumPage::fromMusicTwoRowItemRenderer)
+                            gridContinuation.continuations?.getContinuation()
+                        }
+                        else -> null
+                    }
+                pages++
+            }
+            albums.distinctBy { it.id }
+        }
+
+    private fun List<SectionListRenderer.Content>.newReleaseAlbumItems(): List<AlbumItem> =
+        flatMap { content ->
+            content.gridRenderer?.items.orEmpty().mapNotNull { it.musicTwoRowItemRenderer } +
+                content.musicCarouselShelfRenderer?.contents.orEmpty().mapNotNull { it.musicTwoRowItemRenderer } +
+                content.itemSectionRenderer?.contents.orEmpty().mapNotNull { it.gridRenderer }.flatMap { it.items }.mapNotNull { it.musicTwoRowItemRenderer }
+        }.mapNotNull(NewReleaseAlbumPage::fromMusicTwoRowItemRenderer)
+
     suspend fun home(continuation: String? = null): Result<HomePage> =
         runCatching {
             if (continuation != null) {

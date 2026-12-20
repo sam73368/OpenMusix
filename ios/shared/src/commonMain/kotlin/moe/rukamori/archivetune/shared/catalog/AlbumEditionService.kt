@@ -299,4 +299,5 @@ class AlbumEditionService(
 object SharedCatalog {
     var editions: AlbumEditionService = AlbumEditionService(InMemoryStorage())
     var albumKinds: AlbumKindRepository = AlbumKindRepository(InMemoryStorage())
+    var newReleases: NewReleasesLoader = NewReleasesLoader(InMemoryStorage())
 }
