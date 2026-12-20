@@ -330,5 +330,22 @@ fun ArtistMenu(
                 }
             }
         }
+
+        item {
+            if (!moe.rukamori.archivetune.ui.tv.LocalTvLayout.current) {
+                MenuSectionDivider()
+                MenuSurfaceSection {
+                    moe.rukamori.archivetune.ui.screens.alarm.WakeUpWithMusicListItem(
+                        source = moe.rukamori.archivetune.alarm.AlarmSource(
+                            type = moe.rukamori.archivetune.alarm.AlarmSourceType.ARTIST,
+                            id = originalArtist.id,
+                            title = originalArtist.artist.name,
+                            thumbnailUrl = originalArtist.artist.thumbnailUrl,
+                        ),
+                        onMenuDismiss = onDismiss,
+                    )
+                }
+            }
+        }
     }
 }

@@ -189,6 +189,7 @@ private fun searchableSettingsRoute(parentKey: String, scrollKey: String?): Stri
             "audiophile" -> "settings/player/audiophile"
             "sources" -> "settings/sources"
             "android_auto" -> "settings/android_auto"
+            "music_alarms" -> "alarms"
             "jiosaavn" -> "settings/sources"
             "deezer" -> "settings/deezer"
             "applemusic" -> "settings/applemusic"
@@ -228,6 +229,7 @@ private fun searchableSettingsRoute(parentKey: String, scrollKey: String?): Stri
                 "account",
                 "logcat",
                 "listen_together",
+                "music_alarms",
             )
     return if (!supportsScroll || scrollKey.isNullOrBlank()) route else "$route?scrollTo=$scrollKey"
 }

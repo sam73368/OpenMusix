@@ -7598,3 +7598,15 @@ Work Log:
 - Artist page: videos and clean twins dropped, album sections show the fullest edition, newest first. "Tout voir" on albums loads every page and groups Albums / Live / Compilations / EP / Singles. Album page: "Autres versions" limited to the same family and artist, plus cached siblings.
 - Search: hero card for the top result, artists row, then Songs / Albums / playlists sections from parallel filtered searches (deduplicated), album version preferred over single, clips hidden unless `AppSettings.showVideosInSearch`, recent searches (`LibraryData.searches`), live suggestions with recommended items.
 - Nothing compiled locally.
+
+---
+Task ID: music-alarms
+Agent: Claude (thread "Réveiller avec sa musique OpenMusix")
+Task: Samy asked for alarms that start with chosen songs, playlists or artists, reachable from phone clock apps, with as many options as possible.
+Work Log:
+- Research: Google Clock only offers music alarms from partner apps (Spotify, YouTube Music, Pandora, Deezer, Calm), so OpenMusix plays its own alarms and integrates with the clock through `AlarmManager.setAlarmClock` (shown as the phone's next alarm), the `AlarmClock` intents (`SET_ALARM`, `SHOW_ALARMS`, `DISMISS_ALARM`, `SNOOZE_ALARM`, handled by `alarm/ClockIntentActivity`), MediaStore alarm tones (`AlarmToneExporter`) and an automation action `moe.rukamori.archivetune.action.WAKE_WITH_MUSIC`.
+- `alarm/`: `MusicAlarm` model + `MusicAlarmStore` (SharedPreferences `openmusix_music_alarms`), `MusicAlarmScheduler`, `MusicAlarmReceiver` (boot/time changes), `AlarmQueueResolver` (12 source types, offline fallback to downloads), `AlarmRingService` (foreground mediaPlayback service binding MusicService, fade-in through `playerVolume`, backup system tone, TTS, vibration, snooze, auto stop, test mode), `AlarmRingActivity` (lock-screen UI with sunrise, hold or math challenge), `MusicAlarmNotifications`.
+- UI: `ui/screens/alarm/` (alarms screen at route `alarms`, editor, source picker), settings entry, home top-bar shortcut, "Wake up with this" + "Use as phone alarm tone" in song/album/artist/playlist menus. All hidden on TV.
+- `MusicService.resumeForAlarm` added for the "resume" source.
+- Nothing compiled locally.
+Stage Summary: version 9.5, notes in release-notes/9.5.md.

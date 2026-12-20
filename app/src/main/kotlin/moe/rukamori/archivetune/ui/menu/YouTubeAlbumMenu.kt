@@ -675,5 +675,23 @@ fun YouTubeAlbumMenu(
                 }
             }
         }
+
+        item {
+            if (!moe.rukamori.archivetune.ui.tv.LocalTvLayout.current) {
+                MenuSectionDivider()
+                MenuSurfaceSection {
+                    moe.rukamori.archivetune.ui.screens.alarm.WakeUpWithMusicListItem(
+                        source = moe.rukamori.archivetune.alarm.AlarmSource(
+                            type = moe.rukamori.archivetune.alarm.AlarmSourceType.ALBUM,
+                            id = albumItem.browseId,
+                            title = albumItem.title,
+                            subtitle = albumItem.artists?.joinToString { it.name },
+                            thumbnailUrl = albumItem.thumbnail,
+                        ),
+                        onMenuDismiss = onDismiss,
+                    )
+                }
+            }
+        }
     }
 }

@@ -1099,6 +1099,23 @@ public fun PlaylistMenu(
                 }
             }
         }
+
+        item {
+            if (!moe.rukamori.archivetune.ui.tv.LocalTvLayout.current) {
+                MenuSectionDivider()
+                MenuSurfaceSection {
+                    moe.rukamori.archivetune.ui.screens.alarm.WakeUpWithMusicListItem(
+                        source = moe.rukamori.archivetune.alarm.AlarmSource(
+                            type = moe.rukamori.archivetune.alarm.AlarmSourceType.PLAYLIST,
+                            id = playlist.id,
+                            title = playlist.playlist.name,
+                            thumbnailUrl = playlist.thumbnails.firstOrNull(),
+                        ),
+                        onMenuDismiss = onDismiss,
+                    )
+                }
+            }
+        }
     }
 
     syncProgress?.let { progress ->

@@ -159,6 +159,7 @@ internal object SettingsIconPalette {
     val Content = Color(0xFFFFB300)
     val Behavior = Color(0xFF78909C)
     val AndroidAuto = Color(0xFF00ACC1)
+    val Alarms = Color(0xFFFFB547)
     val Integration = Color(0xFF7C4DFF)
     val AiIntegration = Color(0xFFF06292)
     val DiscordExperimental = Color(0xFF5865F2)
@@ -654,6 +655,17 @@ fun buildSettingsGroups(
                 SettingsChild(stringResource(R.string.settings_search_open_supported_links_by_default), "open_supported_links", listOf("open links", "supported links", "default links", "deep link", "default browser app")),
             ),
         )
+    val musicAlarms =
+        SettingsItem(
+            key = "music_alarms",
+            icon = painterResource(R.drawable.alarm),
+            title = stringResource(R.string.music_alarms),
+            subtitle = stringResource(R.string.music_alarms_settings_subtitle),
+            accentColor = SettingsIconPalette.Alarms,
+            keywords = listOf("alarm", "alarms", "wake up", "clock", "réveil", "réveils", "alarme", "horloge", "sonnerie", "ringtone"),
+            onClick = { navController.navigate("alarms") },
+            hidden = moe.rukamori.archivetune.ui.tv.LocalTvLayout.current,
+        )
     val androidAuto =
         SettingsItem(
             key = "android_auto",
@@ -1126,6 +1138,7 @@ fun buildSettingsGroups(
             items =
                 listOf(
                     playback,
+                    musicAlarms,
                     sources,
                     jioSaavn,
                     deezer,

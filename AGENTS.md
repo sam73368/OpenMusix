@@ -101,6 +101,8 @@ here must preserve the invariants below.
 - **TIDAL public-instance fallback** returns early when no instance is configured or discovered (after still kicking off discovery), instead of throwing and logging a stack trace per song.
 - **Mid-stream URL rejection never stops playback.** googlevideo URLs are bound to the client IP, so a 5G/LTE/Wi-Fi handover turns the next range request into HTTP 403. `NetworkResilientLoadErrorPolicy` calls `MusicService.refreshRejectedStreamInBackground` for 403/410 (first `STREAM_REFRESH_ATTEMPTS` errors): it drops the cached URLs and the loader retries through `ResolvingDataSource`, which resolves a fresh URL while the 40 s+ buffer keeps playing. Only when that fails does `onPlayerError` re-prepare the player.
 
+- **Music alarms (`alarm/`, `ui/screens/alarm/`).** Phone only: every entry point (settings item, home shortcut, menu items) is hidden on TV. Alarms are scheduled with `AlarmManager.setAlarmClock` and always rescheduled through `MusicAlarmScheduler` (boot, time and permission changes via `MusicAlarmReceiver`). `AlarmRingService` must start playback inside the alarm's foreground-service exemption, keep the backup system tone if the music has not started after 30 s, and restore `playerVolume`, the media volume and the repeat mode it changed when the alarm ends (saved in `MusicAlarmStore`). Alarm-created queues fall back to downloaded songs when offline; keep that fallback.
+
 ## Modules & submodules
 
 - Gradle modules: `:app :core :moriextractor :audio:decent-usb-audio-driver :spotifycore :canvas :jiosaavn :lastfm :musixmatch :shazamkit :morideobfuscator :lyrics:kugou :lyrics:lrclib :lyrics:betterlyrics :lyrics:unison :lyrics:youlyplus` (see `settings.gradle.kts`).

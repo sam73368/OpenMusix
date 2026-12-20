@@ -1042,6 +1042,33 @@ fun YouTubeSongMenu(
         }
 
         item {
+            if (!moe.rukamori.archivetune.ui.tv.LocalTvLayout.current) {
+                MenuSurfaceSection {
+                    Column {
+                        moe.rukamori.archivetune.ui.screens.alarm.WakeUpWithMusicListItem(
+                            source =
+                                moe.rukamori.archivetune.alarm.AlarmSource(
+                                    type = moe.rukamori.archivetune.alarm.AlarmSourceType.SONG,
+                                    id = song.id,
+                                    title = song.title,
+                                    subtitle = song.artists.joinToString { it.name },
+                                    thumbnailUrl = song.thumbnail,
+                                ),
+                            onMenuDismiss = onDismiss,
+                        )
+                        moe.rukamori.archivetune.ui.screens.alarm.SetAsAlarmToneListItem(
+                            songId = song.id,
+                            title = song.title,
+                            artist = song.artists.joinToString { it.name },
+                            onMenuDismiss = onDismiss,
+                        )
+                    }
+                }
+                MenuSectionDivider()
+            }
+        }
+
+        item {
             MenuSurfaceSection {
                 Column {
                     ListItem(
