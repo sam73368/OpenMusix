@@ -82,6 +82,65 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
     func downloadedSongIds() -> [String] {
         Downloads.allIds()
     }
+
+    func loadArtworkPixels(url: String, callback: ArtworkPixelsCallback) {
+        guard let address = URL(string: url) else {
+            callback.onPixels(pixels: nil)
+            return
+        }
+        URLSession.shared.dataTask(with: address) { data, _, _ in
+            let pixels = data.flatMap { ArtworkPixels.sample($0, side: 48) }
+            DispatchQueue.main.async { callback.onPixels(pixels: pixels) }
+        }.resume()
+    }
+
+    func applyInterfaceStyle(style: Int32) {
+        let interfaceStyle: UIUserInterfaceStyle
+        switch style {
+        case 1: interfaceStyle = .dark
+        case 2: interfaceStyle = .light
+        default: interfaceStyle = .unspecified
+        }
+        DispatchQueue.main.async {
+            for scene in UIApplication.shared.connectedScenes {
+                guard let windowScene = scene as? UIWindowScene else { continue }
+                for window in windowScene.windows {
+                    window.overrideUserInterfaceStyle = interfaceStyle
+                }
+            }
+        }
+    }
+}
+
+enum ArtworkPixels {
+    static func sample(_ data: Data, side: Int) -> KotlinIntArray? {
+        guard let image = UIImage(data: data)?.cgImage else { return nil }
+        var buffer = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn: Bool = buffer.withUnsafeMutableBytes { raw in
+            guard let context = CGContext(
+                data: raw.baseAddress,
+                width: side,
+                height: side,
+                bitsPerComponent: 8,
+                bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return nil }
+        let result = KotlinIntArray(size: Int32(side * side))
+        for index in 0..<(side * side) {
+            let r = UInt32(buffer[index * 4])
+            let g = UInt32(buffer[index * 4 + 1])
+            let b = UInt32(buffer[index * 4 + 2])
+            let argb = 0xFF00_0000 | (r << 16) | (g << 8) | b
+            result.set(index: Int32(index), value: Int32(bitPattern: argb))
+        }
+        return result
+    }
 }
 
 /// Reads the provisioning profile SideStore/AltStore embedded when signing the app.

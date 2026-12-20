@@ -33,6 +33,17 @@ interface PlatformServices : SongFiles {
         key: String,
         value: String?,
     )
+
+    fun loadArtworkPixels(
+        url: String,
+        callback: ArtworkPixelsCallback,
+    )
+
+    fun applyInterfaceStyle(style: Int)
+}
+
+interface ArtworkPixelsCallback {
+    fun onPixels(pixels: IntArray?)
 }
 
 interface YouTubeLoginCallback {
@@ -68,6 +79,13 @@ object NoPlatformServices : PlatformServices {
     ) = callback.onFinished(videoId, "Téléchargement indisponible")
 
     override fun deleteDownload(videoId: String) = Unit
+
+    override fun loadArtworkPixels(
+        url: String,
+        callback: ArtworkPixelsCallback,
+    ) = callback.onPixels(null)
+
+    override fun applyInterfaceStyle(style: Int) = Unit
 
     override fun downloadedSongIds(): List<String> = emptyList()
 }

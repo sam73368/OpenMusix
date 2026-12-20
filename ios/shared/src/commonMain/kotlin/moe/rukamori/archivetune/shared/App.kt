@@ -26,9 +26,10 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,9 +68,6 @@ import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.SigningExpiryBanner
 import moe.rukamori.archivetune.shared.ui.rememberSigningStatus
 import moe.rukamori.archivetune.shared.ui.AppIcons
-import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
-import moe.rukamori.archivetune.shared.ui.OpenMusixNavy
-import moe.rukamori.archivetune.shared.ui.OpenMusixPink
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
@@ -77,6 +75,12 @@ import moe.rukamori.archivetune.shared.ui.Tab
 import moe.rukamori.archivetune.shared.ui.player.FullPlayer
 import moe.rukamori.archivetune.shared.ui.player.MiniPlayer
 import moe.rukamori.archivetune.shared.ui.screens.AccountScreen
+import moe.rukamori.archivetune.shared.ui.screens.ThemeScreen
+import moe.rukamori.archivetune.shared.theme.DarkMode
+import moe.rukamori.archivetune.shared.theme.ThemeCatalog
+import moe.rukamori.archivetune.shared.theme.animateScheme
+import moe.rukamori.archivetune.shared.theme.rememberArtworkSeed
+import androidx.compose.foundation.isSystemInDarkTheme
 import moe.rukamori.archivetune.shared.ui.screens.AlbumScreen
 import moe.rukamori.archivetune.shared.ui.screens.ArtistItemsScreen
 import moe.rukamori.archivetune.shared.ui.screens.ArtistScreen
@@ -86,20 +90,6 @@ import moe.rukamori.archivetune.shared.ui.screens.NewReleasesScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlaylistScreen
 import moe.rukamori.archivetune.shared.ui.screens.SearchScreen
 import moe.rukamori.archivetune.shared.ui.screens.StatsScreen
-
-private val OpenMusixColors =
-    darkColorScheme(
-        primary = OpenMusixCyan,
-        onPrimary = Color(0xFF00222B),
-        primaryContainer = Color(0xFF123A52),
-        onPrimaryContainer = Color(0xFFCDF6FF),
-        secondary = OpenMusixPink,
-        onSecondary = Color(0xFF3E0024),
-        background = OpenMusixNavy,
-        surface = OpenMusixNavy,
-        surfaceVariant = Color(0xFF1A2440),
-        surfaceContainerHigh = Color(0xFF1A2440),
-    )
 
 @Composable
 fun App(
@@ -121,7 +111,35 @@ fun App(
             .build()
     }
     CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account, LocalDownloads provides downloads, LocalSettings provides settings, LocalRadioFavorites provides radioFavorites, LocalPlex provides plex, LocalScrobble provides scrobble, LocalStats provides stats) {
-        MaterialTheme(colorScheme = OpenMusixColors) {
+        val appSettings by settings.settings.collectAsState()
+        LaunchedEffect(Unit) {
+            if (settings.current.randomThemeOnStartup) {
+                settings.update { it.copy(themeId = ThemeCatalog.randomId(it.themeId)) }
+            }
+        }
+        val darkMode = ThemeCatalog.darkMode(appSettings.darkMode)
+        val systemDark = isSystemInDarkTheme()
+        val dark =
+            when (darkMode) {
+                DarkMode.AUTO -> systemDark
+                DarkMode.ON -> true
+                DarkMode.OFF -> false
+            }
+        LaunchedEffect(darkMode) {
+            platform.applyInterfaceStyle(
+                when (darkMode) {
+                    DarkMode.AUTO -> 0
+                    DarkMode.ON -> 1
+                    DarkMode.OFF -> 2
+                },
+            )
+        }
+        val artworkSeed = rememberArtworkSeed(player, platform, appSettings.themeId == ThemeCatalog.ARTWORK)
+        val colorScheme =
+            remember(appSettings.themeId, artworkSeed, dark, appSettings.pureBlack) {
+                ThemeCatalog.colorScheme(appSettings.themeId, artworkSeed, dark, appSettings.pureBlack)
+            }
+        MaterialTheme(colorScheme = animateScheme(colorScheme)) {
             val navigator = remember { Navigator() }
             var playerExpanded by remember { mutableStateOf(false) }
             val signingStatus = rememberSigningStatus(platform)
@@ -146,6 +164,7 @@ fun App(
                                 Screen.Account -> AccountScreen(navigator, padding)
                                 Screen.NewReleases -> NewReleasesScreen(navigator, player, padding)
                                 Screen.Stats -> StatsScreen(navigator, player, padding)
+                                Screen.Themes -> ThemeScreen(navigator, padding)
                                 is Screen.PlexArtist -> PlexArtistScreen(screen, navigator, padding)
                                 is Screen.PlexAlbum -> PlexAlbumScreen(screen, navigator, player, padding)
                                 null ->

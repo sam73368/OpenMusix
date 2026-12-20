@@ -7632,3 +7632,15 @@ Work Log:
 - `YouTube.newReleaseAlbums()` in the iOS innertube copy; new screens in `Navigator`/`App.kt`; icons Person, NewReleases, BarChart, ChevronRight.
 - Nothing compiled locally.
 Stage Summary: version 10.6, notes in release-notes/10.6.md.
+
+---
+Task ID: IOS-THEMES
+Agent: Claude (Samy's fork)
+Task: iOS parity: Android themes (palette picker, dynamic artwork colour, dark mode, pure black, random theme on startup).
+Work Log:
+- `shared/theme/AppTheme.kt`: `ThemeCatalog` with Android's 65 seed palettes (French names), OpenMusix scheme, Material You schemes from `com.materialkolor:material-color-utilities` (Monochrome/Neutral/TonalSpot by chroma, like Android's `paletteStyleFor`), artwork seed via QuantizerCelebi + Score.
+- `shared/theme/ThemeRuntime.kt`: `rememberArtworkSeed` (pixels sampled in Swift `ArtworkPixels`), animated colour scheme.
+- `PlatformServices.loadArtworkPixels` / `applyInterfaceStyle` (window style so the status bar follows the chosen mode).
+- `ThemeScreen` (Réglages › Apparence), settings fields themeId/darkMode/pureBlack/randomThemeOnStartup, `ThemeCatalogTest`.
+- Nothing compiled locally.
+Stage Summary: version 11.1, notes in release-notes/11.1.md.
