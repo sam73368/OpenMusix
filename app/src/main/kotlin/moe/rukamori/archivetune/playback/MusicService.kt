@@ -14154,6 +14154,22 @@ class MusicService :
         }
     }
 
+    fun resumeForAlarm(onResult: (Boolean) -> Unit) {
+        cancelIdleStop()
+        promoteToStartedService()
+        ensureStartedAsForeground()
+        runWhenQueueRestored {
+            if (player.mediaItemCount == 0 || player.currentMediaItem == null) {
+                onResult(false)
+                return@runWhenQueueRestored
+            }
+            if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+            player.prepare()
+            player.play()
+            onResult(true)
+        }
+    }
+
     private fun runWhenQueueRestored(action: () -> Unit) {
         if (queueRestoreCompleted.value) {
             action()

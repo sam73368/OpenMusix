@@ -730,6 +730,25 @@ fun AlbumMenu(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
 
+                    if (!moe.rukamori.archivetune.ui.tv.LocalTvLayout.current) {
+                        HorizontalDivider(
+                            modifier = dividerModifier,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            thickness = 0.5.dp,
+                        )
+                        moe.rukamori.archivetune.ui.screens.alarm.WakeUpWithMusicListItem(
+                            source =
+                                moe.rukamori.archivetune.alarm.AlarmSource(
+                                    type = moe.rukamori.archivetune.alarm.AlarmSourceType.ALBUM,
+                                    id = album.id,
+                                    title = album.album.title,
+                                    subtitle = album.artists.joinToString { it.name },
+                                    thumbnailUrl = album.album.thumbnailUrl,
+                                ),
+                            onMenuDismiss = onDismiss,
+                        )
+                    }
+
                     if (!isLocalAlbum) {
                         HorizontalDivider(
                             modifier = dividerModifier,

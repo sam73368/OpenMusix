@@ -42,7 +42,8 @@ fun rememberHomeTopBarShortcuts(
     val newReleasesTitle = stringResource(R.string.new_release_albums)
     val listenTogetherTitle = stringResource(R.string.listen_together)
     val recognitionTitle = stringResource(R.string.music_recognition)
-    return remember(navController, showListenTogether, newReleasesTitle, listenTogetherTitle, recognitionTitle) {
+    val alarmsTitle = stringResource(R.string.music_alarms)
+    return remember(navController, showListenTogether, newReleasesTitle, listenTogetherTitle, recognitionTitle, alarmsTitle) {
         listOfNotNull(
             HomeShortcut(
                 key = "new_release",
@@ -68,6 +69,13 @@ fun rememberHomeTopBarShortcuts(
                 title = recognitionTitle,
                 accent = HomeShortcutAccents.Violet,
                 onClick = { navController.navigate(MusicRecognitionRoute) },
+            ),
+            HomeShortcut(
+                key = "music_alarms",
+                icon = R.drawable.alarm,
+                title = alarmsTitle,
+                accent = HomeShortcutAccents.Amber,
+                onClick = { navController.navigate("alarms") },
             ),
         )
     }

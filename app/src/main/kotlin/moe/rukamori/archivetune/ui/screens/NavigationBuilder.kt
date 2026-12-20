@@ -512,6 +512,15 @@ fun NavGraphBuilder.navigationBuilder(
     ) {
         YouTubeBrowseScreen(navController)
     }
+    composable(
+        route = "alarms?edit={edit}",
+        arguments = listOf(navArgument("edit") { type = NavType.StringType; nullable = true; defaultValue = null }),
+    ) {
+        moe.rukamori.archivetune.ui.screens.alarm.MusicAlarmsScreen(
+            navController = navController,
+            editId = it.arguments?.getString("edit")?.toIntOrNull(),
+        )
+    }
     composable("settings") {
         SettingsScreen(navController, latestVersionName())
     }

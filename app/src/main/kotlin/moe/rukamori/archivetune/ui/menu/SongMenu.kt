@@ -1368,6 +1368,23 @@ fun SongMenu(
                             Modifier.clickable { showSleepTimerSheet = true },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
+                    moe.rukamori.archivetune.ui.screens.alarm.WakeUpWithMusicListItem(
+                        source =
+                            moe.rukamori.archivetune.alarm.AlarmSource(
+                                type = moe.rukamori.archivetune.alarm.AlarmSourceType.SONG,
+                                id = song.id,
+                                title = song.song.title,
+                                subtitle = song.artists.joinToString { it.name },
+                                thumbnailUrl = song.song.thumbnailUrl,
+                            ),
+                        onMenuDismiss = onDismiss,
+                    )
+                    moe.rukamori.archivetune.ui.screens.alarm.SetAsAlarmToneListItem(
+                        songId = song.id,
+                        title = song.song.title,
+                        artist = song.artists.joinToString { it.name },
+                        onMenuDismiss = onDismiss,
+                    )
                 }
             }
         }
