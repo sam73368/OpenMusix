@@ -52,6 +52,26 @@ interface PlatformServices : SongFiles {
     )
 
     fun importBackup(callback: BackupCallback)
+
+    fun alarmsSupported(): Boolean
+
+    fun scheduleAlarm(
+        id: String,
+        hour: Int,
+        minute: Int,
+        weekdays: IntArray,
+        title: String,
+        songId: String?,
+        callback: AlarmCallback,
+    )
+
+    fun cancelAlarm(id: String)
+
+    fun consumeTriggeredAlarm(): String?
+}
+
+interface AlarmCallback {
+    fun onResult(error: String?)
 }
 
 interface BackupCallback {
@@ -121,6 +141,22 @@ object NoPlatformServices : PlatformServices {
     ) = callback.onDone(null, "Sauvegarde indisponible")
 
     override fun importBackup(callback: BackupCallback) = callback.onDone(null, "Restauration indisponible")
+
+    override fun alarmsSupported(): Boolean = false
+
+    override fun scheduleAlarm(
+        id: String,
+        hour: Int,
+        minute: Int,
+        weekdays: IntArray,
+        title: String,
+        songId: String?,
+        callback: AlarmCallback,
+    ) = callback.onResult("Réveils indisponibles")
+
+    override fun cancelAlarm(id: String) = Unit
+
+    override fun consumeTriggeredAlarm(): String? = null
 
     override fun downloadedSongIds(): List<String> = emptyList()
 }

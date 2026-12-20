@@ -44,6 +44,12 @@ sealed interface Screen {
 
     data object Backup : Screen
 
+    data object Alarms : Screen
+
+    data class AlarmEditor(
+        val id: String?,
+    ) : Screen
+
     data class SmartPlaylist(
         val id: String,
     ) : Screen
