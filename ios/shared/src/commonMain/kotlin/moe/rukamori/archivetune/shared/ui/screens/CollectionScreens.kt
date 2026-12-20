@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -196,7 +197,23 @@ fun AlbumScreen(
                 .sortedBy { it.year ?: Int.MAX_VALUE }
         }
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = page?.album?.title ?: "Album", onBack = navigator::back) }
+        item {
+            ScreenHeader(title = page?.album?.title ?: "Album", onBack = navigator::back) {
+                val loaded = page?.album
+                if (loaded != null) {
+                    IconButton(onClick = {
+                        navigator.push(
+                            Screen.CoverPicker(
+                                albumId = loaded.id,
+                                title = loaded.title,
+                                query = (loaded.artists.orEmpty().map { it.name } + loaded.title).joinToString(" "),
+                                currentThumbnail = loaded.thumbnail,
+                            ),
+                        )
+                    }) { Icon(AppIcons.Image, contentDescription = "Changer la pochette") }
+                }
+            }
+        }
         when {
             error != null -> item { ErrorBox(error, onRetry = retry) }
             page == null -> item { LoadingBox() }
@@ -206,7 +223,7 @@ fun AlbumScreen(
                 val totalMs = songs.sumOf { (it.duration ?: 0).toLong() } * 1000L
                 item {
                     CollectionHeader(
-                        thumbnail = album.thumbnail,
+                        thumbnail = albumCover(album.id, album.thumbnail),
                         title = album.title,
                         subtitle = album.artists.orEmpty().joinToString { it.name },
                         details = listOfNotNull(album.year?.toString(), "${songs.size} titres", formatDuration(totalMs).takeIf { totalMs > 0 }).joinToString(" • "),

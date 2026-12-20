@@ -40,6 +40,13 @@ sealed interface Screen {
 
     data object Themes : Screen
 
+    data class CoverPicker(
+        val albumId: String,
+        val title: String,
+        val query: String,
+        val currentThumbnail: String?,
+    ) : Screen
+
     data class PlexArtist(
         val ratingKey: String,
         val title: String,

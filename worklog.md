@@ -7644,3 +7644,14 @@ Work Log:
 - `ThemeScreen` (Réglages › Apparence), settings fields themeId/darkMode/pureBlack/randomThemeOnStartup, `ThemeCatalogTest`.
 - Nothing compiled locally.
 Stage Summary: version 11.1, notes in release-notes/11.1.md.
+
+---
+Task ID: IOS-COVER-CHANGE
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android 2.2: change an album's cover.
+Work Log:
+- `shared/covers/CoverStore.kt` (key `openmusix.cover.overrides.v1`, keeps the first original, phone images stored as `local-cover:<file>` and resolved against the current container), `albumCover`/`itemCover` helpers used by album/Plex headers, library rows, song rows, search, player, lock screen artwork and the artwork theme colour.
+- `shared/covers/CoverSearch.kt`: Apple Music / Deezer / MusicBrainz search ported from Android `AlbumCoverSearch` (Ktor), direct links accepted.
+- `CoverPickerScreen` (search, preview, phone image, restore original); Swift `CoverImagePicker` (PHPicker, resized JPEG in Application Support/OpenMusixCovers).
+- `CoverTest`. Nothing compiled locally.
+Stage Summary: version 11.6, notes in release-notes/11.6.md.

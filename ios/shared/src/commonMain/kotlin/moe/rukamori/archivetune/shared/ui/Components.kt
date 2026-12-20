@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.ui
 
+import moe.rukamori.archivetune.shared.covers.itemCover
+import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +129,7 @@ fun SongRow(
             )
         }
         if (showThumbnail) {
-            Thumbnail(song.thumbnail, 48.dp)
+            Thumbnail(albumCover(song.album?.id, song.thumbnail), 48.dp)
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -193,7 +195,7 @@ fun ItemCard(
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Thumbnail(
-            url = item.thumbnail,
+            url = itemCover(item),
             size = 138.dp,
             shape = if (isArtist) CircleShape else RoundedCornerShape(10.dp),
         )

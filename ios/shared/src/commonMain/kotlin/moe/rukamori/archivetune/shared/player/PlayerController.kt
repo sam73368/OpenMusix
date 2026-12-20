@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.player
 
+import moe.rukamori.archivetune.shared.covers.CoverStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -354,6 +355,6 @@ fun SongItem.toPlayerTrack(): PlayerTrack =
         title = title,
         artist = artists.joinToString { it.name },
         album = album?.name,
-        artworkUrl = thumbnail.resizedThumbnail(720),
+        artworkUrl = CoverStore.shared.coverFor(album?.id) ?: thumbnail.resizedThumbnail(720),
         durationMs = (duration ?: 0) * 1000L,
     )

@@ -94,6 +94,19 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         }.resume()
     }
 
+    func pickCoverImage(callback: CoverImageCallback) {
+        DispatchQueue.main.async {
+            CoverImagePicker.present { url in
+                callback.onPicked(fileUrl: url)
+            }
+        }
+    }
+
+    func coverDirectoryUrl() -> String? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("OpenMusixCovers", isDirectory: true).absoluteString
+    }
+
     func applyInterfaceStyle(style: Int32) {
         let interfaceStyle: UIUserInterfaceStyle
         switch style {

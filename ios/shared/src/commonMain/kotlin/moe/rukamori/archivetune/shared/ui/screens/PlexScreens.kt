@@ -7,6 +7,9 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import androidx.compose.material3.IconButton
+import moe.rukamori.archivetune.shared.plex.PLEX_ID_PREFIX
+import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -198,7 +201,20 @@ fun PlexAlbumScreen(
     val currentId = player.currentSongIdState()
     val (tracks, error, retry) = rememberPlexLoad(screen.ratingKey) { plex.api.albumTracks(it, screen.ratingKey) }
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = screen.title, onBack = navigator::back) }
+        item {
+            ScreenHeader(title = screen.title, onBack = navigator::back) {
+                IconButton(onClick = {
+                    navigator.push(
+                        Screen.CoverPicker(
+                            albumId = PLEX_ID_PREFIX + screen.ratingKey,
+                            title = screen.title,
+                            query = listOfNotNull(tracks?.firstOrNull()?.artist, screen.title).joinToString(" "),
+                            currentThumbnail = tracks?.firstOrNull()?.let(plex::toSongItem)?.thumbnail,
+                        ),
+                    )
+                }) { Icon(AppIcons.Image, contentDescription = "Changer la pochette") }
+            }
+        }
         when {
             error != null -> item { ErrorBox(error, onRetry = retry) }
             tracks == null -> item { LoadingBox() }
@@ -207,7 +223,7 @@ fun PlexAlbumScreen(
                 val songs = tracks.map(plex::toSongItem)
                 item {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Thumbnail(songs.first().thumbnail, 200.dp, shape = RoundedCornerShape(16.dp))
+                        Thumbnail(albumCover(PLEX_ID_PREFIX + screen.ratingKey, songs.first().thumbnail), 200.dp, shape = RoundedCornerShape(16.dp))
                         Spacer(Modifier.size(12.dp))
                         Text(screen.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(tracks.first().artist, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
@@ -281,7 +297,7 @@ private fun PlexAlbumRow(
     onClick: () -> Unit,
 ) {
     PlexRow(
-        plex.server?.let { PlexApi.thumbUrl(it, album.thumb, 300) },
+        albumCover(PLEX_ID_PREFIX + album.ratingKey, plex.server?.let { PlexApi.thumbUrl(it, album.thumb, 300) }),
         album.title,
         listOfNotNull(album.artist, album.year?.toString()).joinToString(" · "),
         RoundedCornerShape(8.dp),

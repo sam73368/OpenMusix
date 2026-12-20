@@ -23,6 +23,7 @@ import moe.rukamori.archivetune.shared.catalog.AlbumEditionService
 import moe.rukamori.archivetune.shared.catalog.AlbumKindRepository
 import moe.rukamori.archivetune.shared.catalog.NewReleasesLoader
 import moe.rukamori.archivetune.shared.catalog.SharedCatalog
+import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.LibraryStore
@@ -62,6 +63,8 @@ fun MainViewController(
     SharedCatalog.editions = AlbumEditionService(UserDefaultsStorage())
     SharedCatalog.albumKinds = AlbumKindRepository(UserDefaultsStorage())
     SharedCatalog.newReleases = NewReleasesLoader(UserDefaultsStorage())
+    CoverStore.shared = CoverStore(UserDefaultsStorage())
+    CoverStore.localBase = platform.coverDirectoryUrl()
     val scrobble = ScrobbleStore(platform, UserDefaultsStorage(), scope)
     val stats = StatsStore(UserDefaultsStorage())
     val tracker =
