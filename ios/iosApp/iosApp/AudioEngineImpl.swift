@@ -28,6 +28,9 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     private var nowPlaying: [String: Any] = [:]
     private var artworkTask: URLSessionDataTask?
     private var playbackRate: Float = 1.0
+    private let equalizer = EqualizerProcessor()
+    private var equalizerParameters = EqualizerParameters()
+    private var equalizerTask: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -157,10 +160,40 @@ final class AudioEngineImpl: NSObject, AudioEngine {
             DispatchQueue.main.async { self?.listener?.onError(message: message) }
         }
         player.replaceCurrentItem(with: item)
+        attachEqualizer(to: item)
         if autoplay {
             play()
         }
         reportState()
+    }
+
+    func setEqualizer(enabled: Bool, gainsDb: KotlinFloatArray, preampDb: Float, bassBoostDb: Float, balance: Float) {
+        var gains: [Float] = []
+        for index in 0..<Int(gainsDb.size) {
+            gains.append(gainsDb.get(index: Int32(index)))
+        }
+        let next = EqualizerParameters(enabled: enabled, gainsDb: gains, preampDb: preampDb, bassBoostDb: bassBoostDb, balance: balance)
+        guard next != equalizerParameters else { return }
+        equalizerParameters = next
+        equalizer.update(next)
+        if enabled, let item = player.currentItem, item.audioMix == nil {
+            attachEqualizer(to: item)
+        }
+    }
+
+    private func attachEqualizer(to item: AVPlayerItem) {
+        equalizerTask?.cancel()
+        guard equalizerParameters.enabled else { return }
+        let processor = equalizer
+        equalizerTask = Task { [weak self, weak item] in
+            guard let asset = item?.asset else { return }
+            let tracks = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
+            guard !Task.isCancelled, let track = tracks.first else { return }
+            await MainActor.run {
+                guard let self, let item, self.player.currentItem === item, item.audioMix == nil else { return }
+                item.audioMix = EqualizerTap.makeAudioMix(track: track, processor: processor)
+            }
+        }
     }
 
     private func reportState() {

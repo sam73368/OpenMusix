@@ -43,6 +43,14 @@ interface AudioEngine {
 
     fun setPlaybackRate(rate: Float)
 
+    fun setEqualizer(
+        enabled: Boolean,
+        gainsDb: FloatArray,
+        preampDb: Float,
+        bassBoostDb: Float,
+        balance: Float,
+    )
+
     /** Tells the lock screen whether next/previous are available. */
     fun setQueueNavigation(
         hasNext: Boolean,

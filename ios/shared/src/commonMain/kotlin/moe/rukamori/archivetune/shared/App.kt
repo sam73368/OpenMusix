@@ -77,6 +77,9 @@ import moe.rukamori.archivetune.shared.ui.player.MiniPlayer
 import moe.rukamori.archivetune.shared.ui.screens.AccountScreen
 import moe.rukamori.archivetune.shared.ui.screens.ThemeScreen
 import moe.rukamori.archivetune.shared.ui.screens.CoverPickerScreen
+import moe.rukamori.archivetune.shared.ui.screens.EqualizerScreen
+import moe.rukamori.archivetune.shared.ui.screens.SmartPlaylistEditorScreen
+import moe.rukamori.archivetune.shared.ui.screens.SmartPlaylistScreen
 import moe.rukamori.archivetune.shared.theme.DarkMode
 import moe.rukamori.archivetune.shared.theme.ThemeCatalog
 import moe.rukamori.archivetune.shared.theme.animateScheme
@@ -166,7 +169,10 @@ fun App(
                                 Screen.NewReleases -> NewReleasesScreen(navigator, player, padding)
                                 Screen.Stats -> StatsScreen(navigator, player, padding)
                                 Screen.Themes -> ThemeScreen(navigator, padding)
+                                Screen.Equalizer -> EqualizerScreen(navigator, padding)
                                 is Screen.CoverPicker -> CoverPickerScreen(screen, navigator, platform, padding)
+                                is Screen.SmartPlaylist -> SmartPlaylistScreen(screen, navigator, player, padding)
+                                is Screen.SmartPlaylistEditor -> SmartPlaylistEditorScreen(screen, navigator, padding)
                                 is Screen.PlexArtist -> PlexArtistScreen(screen, navigator, padding)
                                 is Screen.PlexAlbum -> PlexAlbumScreen(screen, navigator, player, padding)
                                 null ->
@@ -192,7 +198,14 @@ fun App(
                         enter = slideInVertically(initialOffsetY = { it }),
                         exit = slideOutVertically(targetOffsetY = { it }),
                     ) {
-                        FullPlayer(player = player, onCollapse = { playerExpanded = false })
+                        FullPlayer(
+                            player = player,
+                            onCollapse = { playerExpanded = false },
+                            onOpenEqualizer = {
+                                playerExpanded = false
+                                navigator.push(Screen.Equalizer)
+                            },
+                        )
                     }
                 }
             }

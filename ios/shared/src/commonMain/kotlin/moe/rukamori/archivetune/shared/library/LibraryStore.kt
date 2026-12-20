@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.library
 
+import kotlin.time.Clock
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +58,7 @@ data class SavedSong(
     val duration: Int? = null,
     val thumbnail: String = "",
     val explicit: Boolean = false,
+    val addedAt: Long = 0L,
 ) {
     fun toSongItem(): SongItem =
         SongItem(
@@ -159,7 +161,7 @@ class LibraryStore(
             if (data.likedSongs.any { it.id == song.id }) {
                 data.copy(likedSongs = data.likedSongs.filterNot { it.id == song.id })
             } else {
-                data.copy(likedSongs = listOf(song.toSaved()) + data.likedSongs)
+                data.copy(likedSongs = listOf(song.toSaved().copy(addedAt = Clock.System.now().toEpochMilliseconds())) + data.likedSongs)
             }
         }
 

@@ -64,6 +64,7 @@ enum class LibrarySection(
     PLEX("Plex"),
     ALBUMS("Albums"),
     PLAYLISTS("Playlists"),
+    SMART("Intelligentes"),
     HISTORY("Historique"),
     STATS("Statistiques"),
 }
@@ -112,6 +113,7 @@ fun LibraryScreen(
             LibrarySection.YOUTUBE -> item { YouTubeLibrary(navigator) }
             LibrarySection.PLEX -> item { PlexLibrary(navigator) }
             LibrarySection.STATS -> item { StatsContent(navigator, player) }
+            LibrarySection.SMART -> smartPlaylistList(navigator)
             LibrarySection.LIKED ->
                 songSection(
                     songs = data.likedSongs,
@@ -190,7 +192,7 @@ fun LibraryScreen(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.songSection(
+internal fun androidx.compose.foundation.lazy.LazyListScope.songSection(
     songs: List<SavedSong>,
     currentId: String?,
     title: String,
@@ -258,7 +260,7 @@ private fun CollectionRow(
 }
 
 @Composable
-private fun EmptyText(text: String) {
+internal fun EmptyText(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyLarge,
