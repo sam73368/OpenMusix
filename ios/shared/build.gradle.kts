@@ -58,6 +58,7 @@ kotlin {
                 implementation("io.ktor:ktor-client-core:$ktorVersion")
                 implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
                 implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
+                implementation("io.ktor:ktor-client-websockets:$ktorVersion")
                 implementation("io.coil-kt.coil3:coil-compose:$coilVersion")
                 implementation("io.coil-kt.coil3:coil-network-ktor3:$coilVersion")
                 implementation("com.materialkolor:material-color-utilities:5.0.1")

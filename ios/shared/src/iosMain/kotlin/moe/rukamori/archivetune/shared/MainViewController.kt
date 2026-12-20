@@ -24,6 +24,8 @@ import moe.rukamori.archivetune.shared.catalog.AlbumKindRepository
 import moe.rukamori.archivetune.shared.catalog.NewReleasesLoader
 import moe.rukamori.archivetune.shared.catalog.SharedCatalog
 import moe.rukamori.archivetune.shared.alarm.AlarmStore
+import moe.rukamori.archivetune.shared.listentogether.ListenTogether
+import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
 import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
@@ -74,6 +76,7 @@ fun MainViewController(
     EqualizerStore.shared = EqualizerStore(UserDefaultsStorage())
     Backup.storage = UserDefaultsStorage()
     AlarmStore.shared = AlarmStore(UserDefaultsStorage())
+    ListenTogether.shared = ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also { it.start() }
     scope.launch {
         EqualizerStore.shared.settings.collect { current ->
             val eq = Equalizer.toEngine(current)

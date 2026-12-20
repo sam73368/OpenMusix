@@ -7688,3 +7688,14 @@ Work Log:
 - Swift `MusicAlarms.swift`: AlarmKit (iOS 26+, guarded) weekly or one-shot alarms, custom sound = first 29 s of the downloaded song as CAF in Library/Sounds, "Écouter" button runs `OpenAlarmIntent` (opens the app, flags the alarm in UserDefaults); `MainViewController` plays the alarm's song when it sees the flag. Info.plist: NSAlarmKitUsageDescription, NSSupportsLiveActivities.
 - `MusicAlarmTest`. Nothing compiled locally.
 Stage Summary: version 13.1, notes in release-notes/13.1.md.
+
+---
+Task ID: IOS-LISTEN-TOGETHER
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android listen together.
+Work Log:
+- `shared/listentogether/ListenTogetherProtocol.kt`: JSON protocol models from Android `listentogether/Protocol.kt` (same message types and field names), the two JSON servers, chat envelopes (reply, shared track, GIF, hidden avatar/control) compatible with Android.
+- `shared/listentogether/ListenTogether.kt`: Ktor WebSocket client (binary JSON frames like Android, ping 25 s, reconnect with session token, backoff), host sync (change_track with queue, play/pause, seek detection, sync_queue, 10 s heartbeat), guest sync (load paused, buffer_ready, apply on buffer_complete or after timeout, drift tolerance like Android), join requests, suggestions, kick, host transfer, chat. Settings in `openmusix.listentogether.v1` (in backup keys).
+- `PlayerController.play/pause` and `autoplay` for `playQueue`; Swift `AudioEngineImpl.seekTo` keeps a seek until the item is ready.
+- `ListenTogetherScreen` (top-bar group icon like Android). `ListenTogetherTest`. Nothing compiled locally.
+Stage Summary: version 13.6, notes in release-notes/13.6.md.

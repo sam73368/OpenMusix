@@ -24,6 +24,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     private var loadTask: Task<Void, Never>?
     private var loadGeneration = 0
     private var isResolving = false
+    private var pendingSeekMs: Int64?
     private var currentTrack: PlayerTrack?
     private var nowPlaying: [String: Any] = [:]
     private var artworkTask: URLSessionDataTask?
@@ -68,6 +69,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         let generation = loadGeneration
         loadTask?.cancel()
         currentTrack = track
+        pendingSeekMs = nil
         isResolving = true
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -110,6 +112,11 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     }
 
     func seekTo(positionMs: Int64) {
+        guard let item = player.currentItem, item.status == .readyToPlay else {
+            pendingSeekMs = positionMs
+            return
+        }
+        pendingSeekMs = nil
         let time = CMTime(seconds: Double(positionMs) / 1000.0, preferredTimescale: 600)
         player.seek(to: time) { [weak self] _ in
             DispatchQueue.main.async { self?.updateNowPlayingPlayback() }
@@ -155,6 +162,13 @@ final class AudioEngineImpl: NSObject, AudioEngine {
             self?.listener?.onTrackEnded()
         }
         itemStatusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            if item.status == .readyToPlay {
+                DispatchQueue.main.async {
+                    guard let self, self.player.currentItem === item, let pending = self.pendingSeekMs else { return }
+                    self.seekTo(positionMs: pending)
+                }
+                return
+            }
             guard item.status == .failed else { return }
             let message = item.error?.localizedDescription ?? "Erreur de lecture"
             DispatchQueue.main.async { self?.listener?.onError(message: message) }

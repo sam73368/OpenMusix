@@ -102,6 +102,7 @@ fun HomeTopBar(navigator: Navigator) {
         }
         Spacer(Modifier.weight(1f))
         IconButton(onClick = { navigator.push(Screen.NewReleases) }) { Icon(AppIcons.NewReleases, contentDescription = "Nouveautés") }
+        IconButton(onClick = { navigator.push(Screen.ListenTogether) }) { Icon(AppIcons.Group, contentDescription = "Écoute partagée") }
         IconButton(onClick = { navigator.push(Screen.Alarms) }) { Icon(AppIcons.Alarm, contentDescription = "Réveils musicaux") }
         IconButton(onClick = { navigator.push(Screen.Settings) }) { Icon(AppIcons.Settings, contentDescription = "Réglages") }
     }

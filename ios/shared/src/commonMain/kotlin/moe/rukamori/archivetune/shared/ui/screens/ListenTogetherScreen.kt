@@ -1,0 +1,497 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import moe.rukamori.archivetune.shared.account.AccountState
+import moe.rukamori.archivetune.shared.account.LocalAccount
+import moe.rukamori.archivetune.shared.listentogether.ListenTogether
+import moe.rukamori.archivetune.shared.listentogether.LtChatEntry
+import moe.rukamori.archivetune.shared.listentogether.LtConnectionState
+import moe.rukamori.archivetune.shared.listentogether.LtRole
+import moe.rukamori.archivetune.shared.listentogether.LtServers
+import moe.rukamori.archivetune.shared.listentogether.RepliedMessage
+import moe.rukamori.archivetune.shared.listentogether.TrackInfo
+import moe.rukamori.archivetune.shared.ui.AppIcons
+import moe.rukamori.archivetune.shared.ui.Navigator
+import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
+import moe.rukamori.archivetune.shared.ui.OpenMusixPink
+import moe.rukamori.archivetune.shared.ui.ScreenHeader
+import moe.rukamori.archivetune.shared.ui.Thumbnail
+
+@Composable
+fun ListenTogetherScreen(
+    navigator: Navigator,
+    contentPadding: PaddingValues,
+) {
+    val session = ListenTogether.shared
+    if (session == null) {
+        LazyColumn(contentPadding = contentPadding) {
+            item { ScreenHeader(title = "Écoute partagée", onBack = navigator::back) }
+            item { EmptyText("L'écoute partagée n'est pas disponible.") }
+        }
+        return
+    }
+    val room by session.room.collectAsState()
+    val notice by session.notice.collectAsState()
+    if (room == null) LobbyContent(session, notice, navigator, contentPadding) else RoomContent(session, notice, navigator, contentPadding)
+}
+
+@Composable
+private fun NoticeRow(
+    text: String,
+    onDismiss: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        IconButton(onClick = onDismiss) { Icon(AppIcons.Close, contentDescription = "Fermer") }
+    }
+}
+
+@Composable
+private fun LobbyContent(
+    session: ListenTogether,
+    notice: String?,
+    navigator: Navigator,
+    contentPadding: PaddingValues,
+) {
+    val settings by session.settings.collectAsState()
+    val connection by session.connection.collectAsState()
+    val accountState by LocalAccount.current.state.collectAsState()
+    val accountName = (accountState as? AccountState.SignedIn)?.info?.name
+    var name by remember { mutableStateOf(settings.username.ifBlank { accountName.orEmpty() }) }
+    var code by remember { mutableStateOf("") }
+    var waitingForHost by remember { mutableStateOf(false) }
+    val busy = connection == LtConnectionState.CONNECTING || (waitingForHost && connection == LtConnectionState.CONNECTED)
+    LazyColumn(contentPadding = contentPadding) {
+        item { ScreenHeader(title = "Écoute partagée", onBack = navigator::back) }
+        item {
+            Text(
+                "Écoute la même musique en même temps que tes amis, sur iPhone ou Android. L'hôte choisit la musique, les invités suivent automatiquement et tout le monde peut discuter et proposer des chansons.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        notice?.let { message ->
+            item {
+                NoticeRow(message) {
+                    waitingForHost = false
+                    session.dismissNotice()
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(32) },
+                label = { Text("Ton nom") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+        item {
+            Button(
+                onClick = {
+                    waitingForHost = false
+                    session.createRoom(name)
+                },
+                enabled = name.isNotBlank() && !busy,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            ) { Text("Créer un salon") }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { value -> code = value.filter { it.isLetterOrDigit() }.uppercase().take(8) },
+                    label = { Text("Code du salon") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                FilledTonalButton(
+                    onClick = {
+                        waitingForHost = true
+                        session.joinRoom(code, name)
+                    },
+                    enabled = name.isNotBlank() && code.length >= 4 && !busy,
+                ) { Text("Rejoindre") }
+            }
+        }
+        if (busy) {
+            item {
+                Text(
+                    if (connection == LtConnectionState.CONNECTING) "Connexion au serveur…" else "Demande envoyée. En attente de l'accord de l'hôte…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = OpenMusixCyan,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+        item { SettingsSection("Serveur") }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LtServers.servers.forEach { server ->
+                    FilterChip(
+                        selected = settings.serverUrl == server.url,
+                        onClick = { session.updateSettings { it.copy(serverUrl = server.url) } },
+                        label = { Text(server.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
+            }
+        }
+        item {
+            Text(
+                "Choisis le même serveur que tes amis. Les salons d'OpenMusix Android et iPhone sont compatibles.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+        item { SettingsSection("Quand tu es l'hôte") }
+        item {
+            SwitchRow("Accepter tout le monde", "Les personnes qui ont le code entrent sans que tu aies à accepter", settings.autoApproveJoins) { value ->
+                session.updateSettings { it.copy(autoApproveJoins = value) }
+            }
+        }
+        item {
+            SwitchRow("Jouer les propositions tout de suite", "Une chanson proposée par un invité passe sans attendre ton accord", settings.autoApproveSuggestions) { value ->
+                session.updateSettings { it.copy(autoApproveSuggestions = value) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomContent(
+    session: ListenTogether,
+    notice: String?,
+    navigator: Navigator,
+    contentPadding: PaddingValues,
+) {
+    val room by session.room.collectAsState()
+    val role by session.role.collectAsState()
+    val me by session.userId.collectAsState()
+    val connection by session.connection.collectAsState()
+    val requests by session.joinRequests.collectAsState()
+    val suggestions by session.suggestions.collectAsState()
+    val buffering by session.bufferingUsers.collectAsState()
+    val chat by session.chat.collectAsState()
+    var draft by remember { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<RepliedMessage?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
+    val current = room ?: return
+    val isHost = role == LtRole.HOST
+    LazyColumn(contentPadding = contentPadding) {
+        item { ScreenHeader(title = "Écoute partagée", onBack = navigator::back) }
+        notice?.let { message -> item { NoticeRow(message, session::dismissNotice) } }
+        item {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(16.dp),
+            ) {
+                Text("Code du salon", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SelectionContainer {
+                    Text(current.roomCode, fontSize = 36.sp, fontWeight = FontWeight.Bold, color = OpenMusixCyan, letterSpacing = 4.sp)
+                }
+                Text(
+                    listOf(
+                        if (isHost) "Tu es l'hôte" else "Tu es invité",
+                        "${current.users.size} personne" + if (current.users.size > 1) "s" else "",
+                        when (connection) {
+                            LtConnectionState.CONNECTED -> "connecté"
+                            LtConnectionState.CONNECTING -> "reconnexion…"
+                            LtConnectionState.ERROR -> "hors ligne"
+                            LtConnectionState.DISCONNECTED -> "déconnecté"
+                        },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        current.currentTrack?.let { track ->
+            item {
+                TrackLine(track, if (current.isPlaying) "En écoute" else "En pause")
+            }
+        }
+        if (buffering.isNotEmpty()) {
+            item {
+                Text(
+                    "Chargement chez ${buffering.size} personne" + (if (buffering.size > 1) "s" else "") + "…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        }
+        if (isHost && requests.isNotEmpty()) {
+            item { SettingsSection("Demandes pour entrer") }
+            items(requests, key = { "req-" + it.userId }) { request ->
+                DecisionRow(request.username, "veut rejoindre le salon", onAccept = { session.approveJoin(request.userId) }, onReject = { session.rejectJoin(request.userId) })
+            }
+        }
+        if (isHost && suggestions.isNotEmpty()) {
+            item { SettingsSection("Propositions") }
+            items(suggestions, key = { "sug-" + it.suggestionId }) { suggestion ->
+                DecisionRow(suggestion.trackInfo.title, "proposée par ${suggestion.fromUsername}", onAccept = { session.approveSuggestion(suggestion) }, onReject = { session.rejectSuggestion(suggestion) })
+            }
+        }
+        item { SettingsSection("Dans le salon") }
+        items(current.users, key = { "user-" + it.userId }) { user ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.Person, contentDescription = null, tint = if (user.isHost) OpenMusixPink else MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(user.username + if (user.userId == me) " (toi)" else "", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull("Hôte".takeIf { user.isHost }, "déconnecté".takeIf { !user.isConnected }).joinToString(" · ").ifEmpty { "Invité" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (isHost && user.userId != me) {
+                    TextButton(onClick = { session.transferHost(user.userId) }) { Text("Rendre hôte") }
+                    TextButton(onClick = { session.kick(user.userId) }) { Text("Retirer") }
+                }
+            }
+        }
+        if (!isHost) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(onClick = {
+                        info = if (session.suggestCurrent()) "Chanson proposée à l'hôte." else "Lance d'abord une chanson à proposer."
+                    }) { Text("Proposer ma chanson") }
+                    OutlinedButton(onClick = session::requestSync) { Text("Resynchroniser") }
+                }
+            }
+        } else {
+            item {
+                Text(
+                    "Ce que tu écoutes est joué chez tout le monde : lance un album, une playlist ou une chanson comme d'habitude.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+        info?.let { text -> item { Text(text, color = OpenMusixCyan, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) } }
+        item { SettingsSection("Discussion") }
+        if (chat.isEmpty()) item { EmptyText("Aucun message pour l'instant.") }
+        items(chat, key = { "chat-" + it.id }) { entry ->
+            ChatLine(
+                entry,
+                onReply = { replyTo = RepliedMessage(entry.username, entry.text.take(80)) },
+                onPlay = { track ->
+                    session.playShared(track)
+                    if (!isHost) info = "Chanson proposée à l'hôte."
+                },
+                isHost = isHost,
+            )
+        }
+        replyTo?.let { target ->
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Réponse à ${target.username} : ${target.message}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { replyTo = null }) { Icon(AppIcons.Close, contentDescription = "Annuler la réponse") }
+                }
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(500) },
+                    placeholder = { Text("Écris un message") },
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = {
+                        session.sendChat(draft, replyTo)
+                        draft = ""
+                        replyTo = null
+                    },
+                    enabled = draft.isNotBlank(),
+                ) { Icon(AppIcons.Send, contentDescription = "Envoyer") }
+            }
+        }
+        item {
+            TextButton(
+                onClick = {
+                    session.sendChat(draft, replyTo, shareCurrent = true)
+                    draft = ""
+                    replyTo = null
+                },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) { Text("Partager la chanson en cours dans la discussion") }
+        }
+        item {
+            OutlinedButton(
+                onClick = session::leaveRoom,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+            ) { Text(if (isHost) "Fermer le salon et quitter" else "Quitter le salon") }
+        }
+    }
+}
+
+@Composable
+private fun TrackLine(
+    track: TrackInfo,
+    label: String,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Thumbnail(track.thumbnail, 48.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = OpenMusixPink)
+            Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun DecisionRow(
+    title: String,
+    subtitle: String,
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick = onReject) { Icon(AppIcons.Close, contentDescription = "Refuser") }
+        IconButton(onClick = onAccept) { Icon(AppIcons.Check, contentDescription = "Accepter", tint = OpenMusixCyan) }
+    }
+}
+
+@Composable
+private fun ChatLine(
+    entry: LtChatEntry,
+    onReply: () -> Unit,
+    onPlay: (TrackInfo) -> Unit,
+    isHost: Boolean,
+) {
+    if (entry.system) {
+        Text(
+            entry.text,
+            style = MaterialTheme.typography.bodySmall,
+            fontStyle = FontStyle.Italic,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        return
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onReply).padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Text(
+            if (entry.mine) "Toi" else entry.username,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (entry.mine) OpenMusixCyan else OpenMusixPink,
+        )
+        entry.replyTo?.let { reply ->
+            Text(
+                "↪ ${reply.username} : ${reply.message}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        entry.gifUrl?.let { url -> Thumbnail(url, 120.dp, modifier = Modifier.padding(vertical = 4.dp)) }
+        if (entry.text.isNotBlank()) Text(entry.text, style = MaterialTheme.typography.bodyMedium)
+        entry.sharedTrack?.let { track ->
+            TrackLine(track, if (isHost) "Touche pour la jouer" else "Touche pour la proposer", onClick = { onPlay(track) })
+        }
+    }
+}
