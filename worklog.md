@@ -7621,3 +7621,14 @@ Work Log:
 - `ProfileMenuDialog`: optional section headers, Connected/Not connected chip, clickable header with custom subtitle, scrollable content (max 620dp).
 - Strings in `account_hub_strings.xml` (en + fr). Nothing compiled locally.
 Stage Summary: version 10.1, notes in release-notes/10.1.md.
+
+---
+Task ID: IOS-ACCOUNT-TOPBAR
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android 8.5/10.1: home top bar shortcuts, no "Accueil" title, account page, New Releases.
+Work Log:
+- `ui/screens/AccountHub.kt`: `HomeTopBar` (avatar → Mon compte, Nouveautés, Réglages), `AccountScreen` (YouTube Music header, connected accounts with status, stats), `StatsScreen`, `NewReleasesScreen`.
+- `catalog/NewReleases.kt`: port of Android's sweep baseline tracker + loader (catalogue FEmusic_new_releases_albums + followed artists, 30 days fresh), stored under `openmusix.newreleases.sweep.v1`.
+- `YouTube.newReleaseAlbums()` in the iOS innertube copy; new screens in `Navigator`/`App.kt`; icons Person, NewReleases, BarChart, ChevronRight.
+- Nothing compiled locally.
+Stage Summary: version 10.6, notes in release-notes/10.6.md.

@@ -28,7 +28,6 @@ import moe.rukamori.archivetune.shared.ui.ErrorBox
 import moe.rukamori.archivetune.shared.ui.ItemCard
 import moe.rukamori.archivetune.shared.ui.LoadingBox
 import moe.rukamori.archivetune.shared.ui.Navigator
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.SectionTitle
 
 @Composable
@@ -59,7 +58,7 @@ fun HomeScreen(
     }
 
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Accueil", onBack = null) }
+        item { HomeTopBar(navigator) }
         when {
             error != null -> item { ErrorBox(error!!, onRetry = { reloadKey++ }) }
             page == null -> item { LoadingBox() }
