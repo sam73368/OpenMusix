@@ -11,6 +11,7 @@ import moe.rukamori.archivetune.shared.catalog.TextFold
 
 object LyricsTitleMatch {
     private const val MIN_SIMILARITY = 0.8
+    private const val MIN_CONTAINMENT = 0.4
     private val BRACKETED = Regex("""[(\[{][^)\]}]*[)\]}]""")
     private val ARTIST_SEPARATORS = Regex("""\s*(?:,|&|/|;|\bfeat\.?|\bft\.?|\bfeaturing\b|\bx\b|\bet\b|\band\b)\s*""", RegexOption.IGNORE_CASE)
 
@@ -49,6 +50,17 @@ object LyricsTitleMatch {
         val foundNames = names(found)
         if (wantedNames.isEmpty() || foundNames.isEmpty()) return true
         return wantedNames.any { name -> foundNames.any { it == name || similarity(it, name) >= MIN_SIMILARITY } }
+    }
+
+    fun sameLyrics(
+        a: String,
+        b: String,
+    ): Boolean {
+        val first = words(a).zipWithNext().toSet()
+        val second = words(b).zipWithNext().toSet()
+        val smallest = minOf(first.size, second.size)
+        if (smallest == 0) return true
+        return first.count { it in second }.toDouble() / smallest >= MIN_CONTAINMENT
     }
 
     private fun names(artist: String): List<String> =

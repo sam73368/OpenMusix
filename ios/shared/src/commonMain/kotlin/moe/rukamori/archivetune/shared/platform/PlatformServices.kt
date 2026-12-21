@@ -69,6 +69,8 @@ interface PlatformServices : SongFiles {
 
     fun consumeTriggeredAlarm(): String?
 
+    fun romanize(text: String): String?
+
     fun recordMicrophone(
         durationMs: Long,
         callback: MicrophoneCallback,
@@ -184,6 +186,8 @@ object NoPlatformServices : PlatformServices {
     override fun cancelAlarm(id: String) = Unit
 
     override fun consumeTriggeredAlarm(): String? = null
+
+    override fun romanize(text: String): String? = null
 
     override fun recordMicrophone(
         durationMs: Long,

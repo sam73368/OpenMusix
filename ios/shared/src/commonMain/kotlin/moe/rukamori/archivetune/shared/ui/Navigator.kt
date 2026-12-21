@@ -55,6 +55,8 @@ sealed interface Screen {
 
     data object Moods : Screen
 
+    data object LyricsSettings : Screen
+
     data object YearInMusic : Screen
 
     data class Browse(

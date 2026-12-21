@@ -93,6 +93,7 @@ fun SettingsScreen(
                 onChange = { value -> settingsStore.update { it.copy(showLyricsButton = value) } },
             )
         }
+        item { ActionRow("Paroles", "Romanisation, traduction et service d'IA.") { navigator.push(Screen.LyricsSettings) } }
 
         item { SettingsSection("Recherche") }
         item {
@@ -161,7 +162,7 @@ fun SettingsScreen(
             }
         }
         item {
-            ActionRow("Paroles", "Fournies par LrcLib, SimpMusic et YouTube Music.") {
+            ActionRow("Paroles", "Fournies par LrcLib, SimpMusic, BetterLyrics, KuGou et YouTube Music.") {
                 uriHandler.openUri("https://lrclib.net")
             }
         }

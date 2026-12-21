@@ -97,6 +97,7 @@ import moe.rukamori.archivetune.shared.ui.screens.ListenTogetherScreen
 import moe.rukamori.archivetune.shared.ui.screens.DiscordScreen
 import moe.rukamori.archivetune.shared.ui.screens.MusicRecognitionScreen
 import moe.rukamori.archivetune.shared.ui.screens.MoodsScreen
+import moe.rukamori.archivetune.shared.ui.screens.LyricsSettingsScreen
 import moe.rukamori.archivetune.shared.ui.screens.YearInMusicScreen
 import moe.rukamori.archivetune.shared.ui.screens.BrowseScreen
 import moe.rukamori.archivetune.shared.ui.screens.PodcastScreen
@@ -186,6 +187,7 @@ fun App(
                                 Screen.Discord -> DiscordScreen(navigator, padding)
                                 Screen.MusicRecognition -> MusicRecognitionScreen(navigator, player, platform, padding)
                                 Screen.Moods -> MoodsScreen(navigator, padding)
+                                Screen.LyricsSettings -> LyricsSettingsScreen(navigator, padding)
                                 Screen.YearInMusic -> YearInMusicScreen(navigator, player, padding)
                                 is Screen.Browse -> BrowseScreen(screen, navigator, player, padding)
                                 is Screen.Podcast -> PodcastScreen(screen, navigator, player, padding)

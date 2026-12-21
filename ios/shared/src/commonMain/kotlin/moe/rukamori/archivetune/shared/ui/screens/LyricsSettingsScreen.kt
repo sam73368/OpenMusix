@@ -1,0 +1,160 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import moe.rukamori.archivetune.shared.ai.AiProvider
+import moe.rukamori.archivetune.shared.ai.TranslationLanguages
+import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
+import moe.rukamori.archivetune.shared.settings.LocalSettings
+import moe.rukamori.archivetune.shared.ui.Navigator
+import moe.rukamori.archivetune.shared.ui.ScreenHeader
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LyricsSettingsScreen(
+    navigator: Navigator,
+    contentPadding: PaddingValues,
+) {
+    val store = LocalSettings.current
+    val settings by store.settings.collectAsState()
+    val provider = AiProvider.from(settings.aiProvider)
+    var key by remember { mutableStateOf("") }
+    var hasKey by remember { mutableStateOf(LyricsExtras.shared.hasKey()) }
+    var model by remember(settings.aiProvider) { mutableStateOf(settings.aiModel) }
+    var endpoint by remember { mutableStateOf(settings.aiEndpoint) }
+
+    LazyColumn(contentPadding = contentPadding) {
+        item { ScreenHeader(title = "Paroles", onBack = navigator::back) }
+        item {
+            Text(
+                "Les paroles viennent de LrcLib, SimpMusic, BetterLyrics, KuGou et YouTube Music.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        item { SettingsSection("Affichage") }
+        item {
+            SwitchRow(
+                title = "Romanisation",
+                subtitle = "Sous les paroles en japonais, coréen, chinois, russe, hindi... afficher leur prononciation en lettres latines.",
+                checked = settings.lyricsRomanize,
+                onChange = { value -> store.update { it.copy(lyricsRomanize = value) } },
+            )
+        }
+        item {
+            SwitchRow(
+                title = "Traduction",
+                subtitle = "Afficher la traduction sous chaque ligne. Demande un service d'IA ou DeepL ci-dessous.",
+                checked = settings.lyricsTranslate,
+                onChange = { value -> store.update { it.copy(lyricsTranslate = value) } },
+            )
+        }
+        item { SettingsSection("Langue de traduction") }
+        item {
+            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TranslationLanguages.all.forEach { (code, label) ->
+                    FilterChip(
+                        selected = settings.translationLanguage == code,
+                        onClick = { store.update { it.copy(translationLanguage = code) } },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
+        item { SettingsSection("Service de traduction") }
+        item {
+            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AiProvider.entries.forEach { entry ->
+                    FilterChip(
+                        selected = provider == entry,
+                        onClick = { store.update { it.copy(aiProvider = entry.name, aiModel = "") } },
+                        label = { Text(entry.label) },
+                    )
+                }
+            }
+        }
+        if (provider != AiProvider.NONE) {
+            item {
+                OutlinedTextField(
+                    value = key,
+                    onValueChange = { key = it },
+                    singleLine = true,
+                    label = { Text(if (hasKey) "Clé d'API (enregistrée, tape pour la remplacer)" else "Clé d'API") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            if (provider != AiProvider.DEEPL) {
+                item {
+                    OutlinedTextField(
+                        value = model,
+                        onValueChange = { model = it },
+                        singleLine = true,
+                        label = { Text("Modèle") },
+                        placeholder = { Text(provider.defaultModel.ifBlank { "nom du modèle" }) },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            if (provider == AiProvider.CUSTOM) {
+                item {
+                    OutlinedTextField(
+                        value = endpoint,
+                        onValueChange = { endpoint = it },
+                        singleLine = true,
+                        label = { Text("Adresse (…/v1/chat/completions)") },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            item {
+                Button(
+                    onClick = {
+                        if (key.isNotBlank()) {
+                            LyricsExtras.shared.saveKey(key)
+                            key = ""
+                            hasKey = LyricsExtras.shared.hasKey()
+                        }
+                        store.update { it.copy(aiModel = model.trim(), aiEndpoint = endpoint.trim()) }
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                ) { Text("Enregistrer") }
+            }
+            if (hasKey) {
+                item {
+                    ActionRow("Oublier la clé", "Retire la clé d'API gardée dans le trousseau de l'iPhone.") {
+                        LyricsExtras.shared.saveKey("")
+                        hasKey = false
+                    }
+                }
+            }
+        }
+    }
+}

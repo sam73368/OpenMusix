@@ -7783,3 +7783,15 @@ Work Log:
 - Android's News page is a stub (repository returns no items), so there is nothing to port.
 - `YearInMusicTest` (boundaries vs java.time, per-year summary). Nothing compiled locally.
 Stage Summary: version 16.4, notes in release-notes/16.4.md.
+
+---
+Task ID: IOS-LYRICS-EXTRAS
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android lyrics romanisation, AI/DeepL translation and more providers.
+Work Log:
+- `shared/lyrics/LyricsProviders.kt`: BetterLyrics (TTML lines, background vocals dropped) and KuGou (LRC, title/artist checked with `LyricsTitleMatch`). Last in the chain, after LrcLib and SimpMusic; rejected when they disagree with the YouTube Music text (`LyricsTitleMatch.sameLyrics`, word bigrams like Android's `LyricsConsensus`).
+- `shared/ai/AiLyrics.kt`: same services and prompts as Android's `AiTextService` (OpenAI, Gemini, Mistral, OpenRouter, DeepL, custom); key in the Keychain (`openmusix.ai.key`).
+- Romanisation: `PlatformServices.romanize`, Swift `LyricsRomanizer` (CFStringTokenizer for Japanese, ICU toLatin otherwise), AI only as a fallback.
+- `LyricsView` chips and extra lines, `LyricsSettingsScreen`.
+- `LyricsProvidersTest`, `LyricsExtrasTest`. Nothing compiled locally. Not ported: word-synced lyrics, the other Android providers.
+Stage Summary: version 16.4, notes in release-notes/16.4.md.

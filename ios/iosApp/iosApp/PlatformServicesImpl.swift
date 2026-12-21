@@ -140,6 +140,10 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         MusicAlarms.consumeTriggered()
     }
 
+    func romanize(text: String) -> String? {
+        LyricsRomanizer.romanize(text)
+    }
+
     func recordMicrophone(durationMs: Int64, callback: MicrophoneCallback) {
         MicrophoneSampler.record(durationMs: durationMs) { samples, error in
             guard let samples else {
