@@ -13,6 +13,7 @@ import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.innertube.models.BrowseEndpoint
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.PodcastItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 
 enum class Tab { HOME, SEARCH, LIBRARY, RADIO }
@@ -51,6 +52,18 @@ sealed interface Screen {
     data object Discord : Screen
 
     data object MusicRecognition : Screen
+
+    data object Moods : Screen
+
+    data class Browse(
+        val browseId: String,
+        val params: String?,
+        val title: String,
+    ) : Screen
+
+    data class Podcast(
+        val browseId: String,
+    ) : Screen
 
     data class AlarmEditor(
         val id: String?,
@@ -137,6 +150,10 @@ class Navigator {
             }
             is PlaylistItem -> {
                 push(Screen.Playlist(item.id))
+                true
+            }
+            is PodcastItem -> {
+                push(Screen.Podcast(item.browseId))
                 true
             }
             else -> false

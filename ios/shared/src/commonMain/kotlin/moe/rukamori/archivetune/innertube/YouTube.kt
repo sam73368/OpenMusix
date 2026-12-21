@@ -8,6 +8,13 @@
 package moe.rukamori.archivetune.innertube
 
 import io.ktor.client.call.body
+import moe.rukamori.archivetune.innertube.pages.RelatedPage
+import moe.rukamori.archivetune.innertube.pages.PodcastPage
+import moe.rukamori.archivetune.innertube.pages.MoodAndGenres
+import moe.rukamori.archivetune.innertube.pages.ExplorePage
+import moe.rukamori.archivetune.innertube.pages.BrowseResult
+import moe.rukamori.archivetune.innertube.models.PODCAST_SHOW_BROWSE_PREFIX
+import moe.rukamori.archivetune.innertube.models.MusicCarouselShelfRenderer
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.ArtistItem
@@ -704,6 +711,254 @@ object YouTube {
                 content.musicCarouselShelfRenderer?.contents.orEmpty().mapNotNull { it.musicTwoRowItemRenderer } +
                 content.itemSectionRenderer?.contents.orEmpty().mapNotNull { it.gridRenderer }.flatMap { it.items }.mapNotNull { it.musicTwoRowItemRenderer }
         }.mapNotNull(NewReleaseAlbumPage::fromMusicTwoRowItemRenderer)
+
+    suspend fun podcast(browseId: String): Result<PodcastPage> =
+        runCatching {
+            val normalizedBrowseId =
+                browseId.takeIf { it.startsWith(PODCAST_SHOW_BROWSE_PREFIX) }
+                    ?: "$PODCAST_SHOW_BROWSE_PREFIX$browseId"
+            val response =
+                innerTube
+                    .browse(
+                        client = WEB_REMIX,
+                        browseId = normalizedBrowseId,
+                        setLogin = true,
+                    ).body<BrowseResponse>()
+            PodcastPage.fromResponse(response, normalizedBrowseId)
+        }
+
+    suspend fun podcastContinuation(continuation: String): Result<PodcastPage.Continuation> =
+        runCatching {
+            val response =
+                innerTube
+                    .browse(
+                        client = WEB_REMIX,
+                        continuation = continuation,
+                        setLogin = true,
+                    ).body<BrowseResponse>()
+            PodcastPage.continuationFromResponse(response)
+        }
+
+    private suspend fun homeContinuation(continuation: String): Result<HomePage> =
+        runCatching {
+            val response =
+                innerTube.browse(WEB_REMIX, continuation = continuation).body<BrowseResponse>()
+            val sections =
+                response.continuationContents
+                    ?.sectionListContinuation
+                    ?.contents
+                    ?.mapNotNull { it.musicCarouselShelfRenderer }
+                    ?.mapNotNull {
+                        HomePage.Section.fromMusicCarouselShelfRenderer(it)
+                    }.orEmpty()
+            val nextContinuation =
+                if (sections.isEmpty()) {
+                    null
+                } else {
+                    response.continuationContents
+                        ?.sectionListContinuation
+                        ?.continuations
+                        ?.getContinuation()
+                }
+            HomePage(
+                chips = null,
+                sections = sections,
+                continuation = nextContinuation,
+            )
+        }
+
+    suspend fun explore(): Result<ExplorePage> =
+        runCatching {
+            val response =
+                innerTube
+                    .browse(
+                        client = WEB_REMIX,
+                        browseId = "FEmusic_explore",
+                    ).body<BrowseResponse>()
+            ExplorePage(
+                newReleaseAlbums =
+                    response.contents
+                        ?.singleColumnBrowseResultsRenderer
+                        ?.tabs
+                        ?.firstOrNull()
+                        ?.tabRenderer
+                        ?.content
+                        ?.sectionListRenderer
+                        ?.contents
+                        ?.find {
+                            it.musicCarouselShelfRenderer
+                                ?.header
+                                ?.musicCarouselShelfBasicHeaderRenderer
+                                ?.moreContentButton
+                                ?.buttonRenderer
+                                ?.navigationEndpoint
+                                ?.browseEndpoint
+                                ?.browseId ==
+                                "FEmusic_new_releases_albums"
+                        }?.musicCarouselShelfRenderer
+                        ?.contents
+                        ?.mapNotNull { it.musicTwoRowItemRenderer }
+                        ?.mapNotNull(NewReleaseAlbumPage::fromMusicTwoRowItemRenderer)
+                        .orEmpty(),
+                moodAndGenres =
+                    response.contents
+                        ?.singleColumnBrowseResultsRenderer
+                        ?.tabs
+                        ?.firstOrNull()
+                        ?.tabRenderer
+                        ?.content
+                        ?.sectionListRenderer
+                        ?.contents
+                        ?.find {
+                            it.musicCarouselShelfRenderer
+                                ?.header
+                                ?.musicCarouselShelfBasicHeaderRenderer
+                                ?.moreContentButton
+                                ?.buttonRenderer
+                                ?.navigationEndpoint
+                                ?.browseEndpoint
+                                ?.browseId ==
+                                "FEmusic_moods_and_genres"
+                        }?.musicCarouselShelfRenderer
+                        ?.contents
+                        ?.mapNotNull { it.musicNavigationButtonRenderer }
+                        ?.mapNotNull(MoodAndGenres.Companion::fromMusicNavigationButtonRenderer)
+                        .orEmpty(),
+            )
+        }
+
+    suspend fun moodAndGenres(): Result<List<MoodAndGenres>> =
+        runCatching {
+            val response =
+                innerTube
+                    .browse(
+                        WEB_REMIX,
+                        browseId = "FEmusic_moods_and_genres",
+                    ).body<BrowseResponse>()
+            response.contents
+                ?.singleColumnBrowseResultsRenderer
+                ?.tabs
+                ?.firstOrNull()
+                ?.tabRenderer
+                ?.content
+                ?.sectionListRenderer
+                ?.contents
+                .orEmpty()
+                .mapNotNull(MoodAndGenres.Companion::fromSectionListRendererContent)
+        }
+
+    suspend fun browse(
+        browseId: String,
+        params: String?,
+    ): Result<BrowseResult> =
+        runCatching {
+            val response = innerTube.browse(WEB_REMIX, browseId = browseId, params = params).body<BrowseResponse>()
+            val browseItems =
+                response.contents
+                    ?.singleColumnBrowseResultsRenderer
+                    ?.tabs
+                    ?.firstOrNull()
+                    ?.tabRenderer
+                    ?.content
+                    ?.sectionListRenderer
+                    ?.contents
+                    ?.mapNotNull { content ->
+                        when {
+                            content.gridRenderer != null -> {
+                                BrowseResult.Item(
+                                    title =
+                                        content.gridRenderer.header
+                                            ?.gridHeaderRenderer
+                                            ?.title
+                                            ?.runs
+                                            ?.firstOrNull()
+                                            ?.text,
+                                    items =
+                                        content.gridRenderer.items
+                                            .mapNotNull(GridRenderer.Item::musicTwoRowItemRenderer)
+                                            .mapNotNull(RelatedPage.Companion::fromMusicTwoRowItemRenderer),
+                                )
+                            }
+
+                            content.musicCarouselShelfRenderer != null -> {
+                                BrowseResult.Item(
+                                    title =
+                                        content.musicCarouselShelfRenderer.header
+                                            ?.musicCarouselShelfBasicHeaderRenderer
+                                            ?.title
+                                            ?.runs
+                                            ?.firstOrNull()
+                                            ?.text,
+                                    items =
+                                        content.musicCarouselShelfRenderer.contents
+                                            .mapNotNull(MusicCarouselShelfRenderer.Content::musicTwoRowItemRenderer)
+                                            .mapNotNull(RelatedPage.Companion::fromMusicTwoRowItemRenderer),
+                                )
+                            }
+
+                            else -> {
+                                null
+                            }
+                        }
+                    }.orEmpty()
+            BrowseResult(
+                title =
+                    response.header
+                        ?.musicHeaderRenderer
+                        ?.title
+                        ?.runs
+                        ?.firstOrNull()
+                        ?.text,
+                thumbnail =
+                    response.header
+                        ?.musicImmersiveHeaderRenderer
+                        ?.thumbnail
+                        ?.musicThumbnailRenderer
+                        ?.getThumbnailUrl()
+                        ?: response.header
+                            ?.musicVisualHeaderRenderer
+                            ?.foregroundThumbnail
+                            ?.musicThumbnailRenderer
+                            ?.getThumbnailUrl()
+                        ?: response.header
+                            ?.musicDetailHeaderRenderer
+                            ?.thumbnail
+                            ?.musicThumbnailRenderer
+                            ?.getThumbnailUrl()
+                        ?: response.header
+                            ?.musicEditablePlaylistDetailHeaderRenderer
+                            ?.header
+                            ?.musicDetailHeaderRenderer
+                            ?.thumbnail
+                            ?.musicThumbnailRenderer
+                            ?.getThumbnailUrl()
+                        ?: response.header
+                            ?.musicEditablePlaylistDetailHeaderRenderer
+                            ?.header
+                            ?.musicResponsiveHeaderRenderer
+                            ?.thumbnail
+                            ?.musicThumbnailRenderer
+                            ?.getThumbnailUrl()
+                        ?: response.header
+                            ?.musicHeaderRenderer
+                            ?.thumbnail
+                            ?.thumbnails
+                            ?.lastOrNull()
+                            ?.normalizedUrl
+                        ?: response.header
+                            ?.musicHeaderRenderer
+                            ?.straplineThumbnail
+                            ?.thumbnails
+                            ?.lastOrNull()
+                            ?.normalizedUrl
+                        ?: browseItems
+                            .asSequence()
+                            .flatMap { it.items.asSequence() }
+                            .mapNotNull { it.thumbnail }
+                            .firstOrNull(),
+                items = browseItems,
+            )
+        }
 
     suspend fun home(continuation: String? = null): Result<HomePage> =
         runCatching {
