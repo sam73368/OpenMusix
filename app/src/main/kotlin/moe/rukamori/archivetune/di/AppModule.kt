@@ -16,7 +16,6 @@ import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import dagger.Module
@@ -55,7 +54,8 @@ annotation class VideoCache
 @dagger.hilt.EntryPoint
 @InstallIn(SingletonComponent::class)
 interface CanvasCacheEntryPoint {
-    @PlayerCache
+    // Canvas loops are video: keep them out of the song cache so a slow video write never blocks a song.
+    @VideoCache
     fun playerCache(): Cache
 }
 
@@ -222,7 +222,7 @@ object AppModule {
             val evictor =
                 when (cacheSize) {
                     -1 -> NoOpCacheEvictor()
-                    else -> LeastRecentlyUsedCacheEvictor(cacheSizeMegabytesToBytes(cacheSize))
+                    else -> SafeLruCacheEvictor(cacheSizeMegabytesToBytes(cacheSize))
                 }
             SimpleCache(
                 StorageLocationRepository.cacheDirectory(context, StorageFolderKind.SONG_CACHE),
@@ -257,7 +257,7 @@ object AppModule {
             val evictor =
                 when (cacheSize) {
                     -1 -> NoOpCacheEvictor()
-                    else -> LeastRecentlyUsedCacheEvictor(cacheSizeMegabytesToBytes(cacheSize))
+                    else -> SafeLruCacheEvictor(cacheSizeMegabytesToBytes(cacheSize))
                 }
             SimpleCache(
                 StorageLocationRepository.cacheDirectory(context, StorageFolderKind.VIDEO_CACHE),
