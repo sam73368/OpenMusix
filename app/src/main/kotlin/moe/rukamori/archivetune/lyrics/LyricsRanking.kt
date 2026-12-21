@@ -31,10 +31,12 @@ object LyricsRanking {
     fun pickBest(
         candidates: List<Candidate>,
         durationSeconds: Int,
+        title: String? = null,
     ): Candidate? {
         if (candidates.isEmpty()) return null
+        val agreeing = LyricsConsensus.agreeing(candidates, title, { it.providerName }, { it.lyrics })
         val complete =
-            candidates.filter {
+            agreeing.filter {
                 !LyricsUtils.isLikelyTruncated(it.lyrics, durationSeconds) &&
                     !LyricsUtils.isLikelyTooLong(it.lyrics, durationSeconds)
             }
@@ -42,7 +44,7 @@ object LyricsRanking {
             if (complete.isNotEmpty()) {
                 complete
             } else {
-                listOf(candidates.maxBy { LyricsUtils.lastTimedLineMs(it.lyrics) ?: -1L })
+                listOf(agreeing.maxBy { LyricsUtils.lastTimedLineMs(it.lyrics) ?: -1L })
             }
         val tiers = pool.associateWith { syncTier(it.lyrics) }
         val bestTier = tiers.values.max()

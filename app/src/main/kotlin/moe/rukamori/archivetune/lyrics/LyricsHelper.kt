@@ -184,7 +184,7 @@ class LyricsHelper
                     cache
                         .get(cacheKey)
                         ?.map { LyricsRanking.Candidate(it.providerName, it.lyrics) }
-                        ?.let { LyricsRanking.pickBest(it, mediaMetadata.duration) }
+                        ?.let { LyricsRanking.pickBest(it, mediaMetadata.duration, mediaMetadata.title) }
                         ?.let { LyricsResult(providerName = it.providerName, lyrics = it.lyrics) }
                 if (cached != null) {
                     val cachedIsWordSynced = LyricsUtils.hasWordSyncedLyrics(cached.lyrics)
@@ -301,16 +301,20 @@ class LyricsHelper
                                         "LyricsHelper",
                                         "${provider.name} returned lyrics (word-synced=$isWordSynced, length=${lyrics.length})",
                                     )
-                                    if (isWordSynced) provider.name to lyrics else null
+                                    provider.name to lyrics
                                 }
                             }
                         }.mapNotNull { it.await() }
                 }
 
-            if (results.isEmpty()) return null
+            val wordSynced =
+                LyricsConsensus
+                    .agreeing(results, mediaMetadata.title, { it.first }, { it.second })
+                    .filter { LyricsUtils.hasWordSyncedLyrics(it.second) }
+            if (wordSynced.isEmpty()) return null
 
             val first =
-                results
+                wordSynced
                     .sortedBy { LyricsUncensor.maskedWordCount(it.second) }
                     .firstOrNull { !LyricsUtils.isLikelyTruncated(it.second, mediaMetadata.duration) }
                     ?: return null
@@ -425,14 +429,20 @@ class LyricsHelper
             try {
                 var remaining = providers.size
                 var graceDeadline = 0L
+                var confirmationDeadline = 0L
                 while (remaining > 0) {
                     val message =
                         if (graceDeadline == 0L) {
                             channel.receive()
                         } else {
+                            val now = SystemClock.elapsedRealtime()
+                            if (now >= graceDeadline) {
+                                if (hasConfirmedCandidate(collected) || now >= confirmationDeadline) break
+                                graceDeadline = confirmationDeadline
+                            }
                             val left = graceDeadline - SystemClock.elapsedRealtime()
                             if (left <= 0L) break
-                            withTimeoutOrNull(left) { channel.receive() } ?: break
+                            withTimeoutOrNull(left) { channel.receive() } ?: continue
                         }
                     remaining--
                     val entry = message.firstOrNull() ?: continue
@@ -443,9 +453,17 @@ class LyricsHelper
                             !LyricsUtils.isLikelyTooLong(lyrics, duration)
                     if (!complete) continue
                     val tier = LyricsRanking.syncTier(lyrics)
-                    if (tier == LyricsRanking.TIER_WORD_SYNCED && LyricsRanking.residualMaskedWords(lyrics) == 0) break
+                    val confirmed =
+                        LyricsConsensus.isConfirmed(
+                            candidate = lyrics,
+                            provider = entry.second.providerName,
+                            others = collected.filter { it !== entry }.map { it.second.lyrics },
+                        )
+                    if (tier == LyricsRanking.TIER_WORD_SYNCED && LyricsRanking.residualMaskedWords(lyrics) == 0 && confirmed) break
                     if (tier >= LyricsRanking.TIER_LINE_SYNCED && graceDeadline == 0L) {
-                        graceDeadline = SystemClock.elapsedRealtime() + EARLY_RESULT_GRACE_MS
+                        val now = SystemClock.elapsedRealtime()
+                        graceDeadline = now + EARLY_RESULT_GRACE_MS
+                        confirmationDeadline = now + CONFIRMATION_WAIT_MS
                     }
                 }
             } finally {
@@ -453,6 +471,18 @@ class LyricsHelper
                 channel.close()
             }
             return collected.sortedBy { it.first }.map { it.second }
+        }
+
+        private fun hasConfirmedCandidate(collected: List<Pair<Int, LyricsRanking.Candidate>>): Boolean {
+            val lyrics = collected.map { it.second }
+            return lyrics.any { candidate ->
+                LyricsRanking.isSynced(candidate.lyrics) &&
+                    LyricsConsensus.isConfirmed(
+                        candidate = candidate.lyrics,
+                        provider = candidate.providerName,
+                        others = lyrics.filter { it !== candidate }.map { it.lyrics },
+                    )
+            }
         }
 
         private suspend fun fetchPriorityLyricsResult(
@@ -468,7 +498,7 @@ class LyricsHelper
                 )
             }
             val best =
-                LyricsRanking.pickBest(candidates, mediaMetadata.duration)
+                LyricsRanking.pickBest(candidates, mediaMetadata.duration, mediaMetadata.title)
                     ?: return LyricsResult(providerName = "", lyrics = LYRICS_NOT_FOUND)
             return LyricsResult(providerName = best.providerName, lyrics = best.lyrics)
         }
@@ -485,10 +515,14 @@ class LyricsHelper
                 orderedProviders()
                     .filter { it.isEnabled(context) }
                     .filter { supportsMediaId(it, mediaMetadata.id) }
-            val synced =
+            val fetched =
                 fetchCandidates(providers, mediaMetadata, UPGRADE_PROVIDER_TIMEOUT_MS)
-                    .filter { LyricsRanking.isSynced(it.lyrics) && isMeaningfulLyrics(it.lyrics) }
-            val best = LyricsRanking.pickBest(synced, mediaMetadata.duration) ?: return null
+                    .filter { isMeaningfulLyrics(it.lyrics) }
+            val synced =
+                LyricsConsensus
+                    .agreeing(fetched, mediaMetadata.title, { it.providerName }, { it.lyrics })
+                    .filter { LyricsRanking.isSynced(it.lyrics) }
+            val best = LyricsRanking.pickBest(synced, mediaMetadata.duration, mediaMetadata.title) ?: return null
             if (!LyricsRanking.isSynced(best.lyrics)) return null
             val result = LyricsResult(providerName = best.providerName, lyrics = best.lyrics)
             singleLyricsCache.put(mediaMetadata.lyricsCacheKey, result)
@@ -656,6 +690,7 @@ class LyricsHelper
 
             private const val PROVIDER_TIMEOUT_MS = 8_000L
             private const val EARLY_RESULT_GRACE_MS = 2_000L
+            private const val CONFIRMATION_WAIT_MS = 5_000L
             private const val NOT_FOUND_RETRY_DELAY_MS = 10 * 60_000L
 
             private const val WORD_SYNC_PROVIDER_TIMEOUT_MS = 15_000L
