@@ -7723,3 +7723,26 @@ Work Log:
 - `MusicRecognitionScreen` (top-bar mic button like Android): listen, result with metadata pills and lyrics preview, Écouter (first YouTube Music song match), Rechercher (`Navigator.search` hands the query to the Search tab), Ouvrir dans Shazam, history with filter.
 - `MusicRecognitionTest`. Nothing compiled locally.
 Stage Summary: version 14.6, notes in release-notes/14.6.md.
+
+---
+Task ID: CAST-FLUIDITY
+Agent: Claude (Samy's fork)
+Task: Queue and playlist actions froze the app while casting (Samy's log of Dec 21 + blank player screenshot).
+Work Log:
+- Log showed `Cache call startFile stuck for 1211530ms` then `1767264ms` inside `LeastRecentlyUsedCacheEvictor.evictCache` (endless loop holding the SimpleCache lock). The same fix (`di/SafeLruCacheEvictor`) landed in parallel through PR #32; this branch keeps main's version.
+- Log showed the current song cleared (`songId=null`) for ~70 s after a queue change while the receiver was already streaming it. `GmsCastMediaItemConverter` now remembers sent items by content id and returns them from `toMediaItem`; `MusicService.refreshCastCurrentMetadata` on timeline change fixes a late current item.
+- `PlayerConnection` debounces the Cast queue item version before rebuilding the queue windows.
+- iOS: nothing to port (Cast is AirPlay there, no Media3 cache). Nothing compiled locally.
+Stage Summary: version 14.7, notes in release-notes/14.7.md.
+
+---
+Task ID: CAST-GAPS-AND-DROPS
+Agent: Claude (Samy's fork)
+Task: Gap before each song and no crossfade while casting; playback stopped by itself while casting (two logs of Dec 21).
+Work Log:
+- Gap: the receiver only requested the next song from the phone proxy when the current one ended, and the proxy resolves the stream at that moment (0.5-3 s in the logs). Queue items now carry `setPreloadTime(20.0)`.
+- Crossfade: the Default Media Receiver has no crossfade; `scheduleCrossfade` already skips casting (`crossfade not scheduled: cast session`). Would need a custom web receiver app.
+- Stop: `Session start failed: Cast socket status code 2271` (connection to SAMY-NEST lost), then the phone got an empty queue (`songId=null`). The transfer callback now restores the last receiver state, paused.
+- `toMediaItem` skips the delegate for queue items without `MediaInfo` (was an NPE + stack trace on every status update).
+- Nothing compiled locally.
+Stage Summary: version 14.8, notes in release-notes/14.8.md.
