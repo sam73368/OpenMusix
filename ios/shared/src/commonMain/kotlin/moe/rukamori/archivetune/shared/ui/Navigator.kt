@@ -50,6 +50,8 @@ sealed interface Screen {
 
     data object Discord : Screen
 
+    data object MusicRecognition : Screen
+
     data class AlarmEditor(
         val id: String?,
     ) : Screen
@@ -96,11 +98,21 @@ class Navigator {
     val current: Screen?
         get() = stacks.getValue(tab.value).lastOrNull()
 
+    val pendingSearch = mutableStateOf<String?>(null)
+
     val canGoBack: Boolean
         get() = stacks.getValue(tab.value).isNotEmpty()
 
     fun selectTab(newTab: Tab) {
         if (tab.value == newTab) stacks.getValue(newTab).clear() else tab.value = newTab
+    }
+
+    fun search(query: String) {
+        val text = query.trim()
+        if (text.isEmpty()) return
+        stacks.getValue(Tab.SEARCH).clear()
+        tab.value = Tab.SEARCH
+        pendingSearch.value = text
     }
 
     fun push(screen: Screen) {

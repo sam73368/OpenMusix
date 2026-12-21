@@ -246,6 +246,14 @@ fun SearchScreen(
         focusManager.clearFocus()
     }
 
+    val pendingSearch by navigator.pendingSearch
+    LaunchedEffect(pendingSearch) {
+        val text = pendingSearch ?: return@LaunchedEffect
+        navigator.pendingSearch.value = null
+        tab = SearchTab.ALL
+        submit(text)
+    }
+
     fun onItemClick(
         item: YTItem,
         siblings: List<YTItem>,

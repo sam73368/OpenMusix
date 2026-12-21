@@ -140,6 +140,24 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         MusicAlarms.consumeTriggered()
     }
 
+    func recordMicrophone(durationMs: Int64, callback: MicrophoneCallback) {
+        MicrophoneSampler.record(durationMs: durationMs) { samples, error in
+            guard let samples else {
+                callback.onRecorded(samples: nil, error: error)
+                return
+            }
+            let array = KotlinShortArray(size: Int32(samples.count))
+            for (index, value) in samples.enumerated() {
+                array.set(index: Int32(index), value: value)
+            }
+            callback.onRecorded(samples: array, error: nil)
+        }
+    }
+
+    func cancelMicrophone() {
+        MicrophoneSampler.cancel()
+    }
+
     func startDiscordLogin(authorizeUrl: String, callbackScheme: String, callback: DiscordLoginCallback) {
         DispatchQueue.main.async {
             DiscordLogin.start(authorizeUrl: authorizeUrl, callbackScheme: callbackScheme) { redirect, error in

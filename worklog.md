@@ -7711,3 +7711,15 @@ Work Log:
 - `DiscordScreen` (Mon compte › Discord): connect, show/hide, keep while paused, buttons, disconnect. Presence driven from MainViewController's 1 s loop.
 - `DiscordTest`. Nothing compiled locally.
 Stage Summary: version 14.1, notes in release-notes/14.1.md.
+
+---
+Task ID: IOS-MUSIC-RECOGNITION
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android music recognition.
+Work Log:
+- `shared/shazam/`: `ShazamModels.kt` copied from the Android `shazamkit` module; `ShazamSignatureGenerator.kt` ported to common Kotlin (no java.io/nio/zip: own byte sink, table CRC32, kotlin Base64); `Shazam.kt` same request as Android (discovery v5 tag endpoint, rate limit, retries on 429).
+- `MusicRecognition.kt`: `MusicRecognitionStore` (state Idle/Listening/Processing/Found/Failed, history of 50 in `openmusix.recognition.history.v1`, in backup keys).
+- `PlatformServices.recordMicrophone/cancelMicrophone`; Swift `MusicRecognition.swift` records 8.4 s from AVAudioEngine converted to 16 kHz mono PCM16, then restores the playback session. Info.plist NSMicrophoneUsageDescription.
+- `MusicRecognitionScreen` (top-bar mic button like Android): listen, result with metadata pills and lyrics preview, Écouter (first YouTube Music song match), Rechercher (`Navigator.search` hands the query to the Search tab), Ouvrir dans Shazam, history with filter.
+- `MusicRecognitionTest`. Nothing compiled locally.
+Stage Summary: version 14.6, notes in release-notes/14.6.md.
