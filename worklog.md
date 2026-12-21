@@ -7699,3 +7699,15 @@ Work Log:
 - `PlayerController.play/pause` and `autoplay` for `playQueue`; Swift `AudioEngineImpl.seekTo` keeps a seek until the item is ready.
 - `ListenTogetherScreen` (top-bar group icon like Android). `ListenTogetherTest`. Nothing compiled locally.
 Stage Summary: version 13.6, notes in release-notes/13.6.md.
+
+---
+Task ID: IOS-DISCORD
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android Discord presence.
+Work Log:
+- `shared/discord/Pkce.kt`: SHA-256 + PKCE (S256) in common code.
+- `shared/discord/Discord.kt`: OAuth with the same Discord application and redirect (`discord-<id>:/authorize/callback`, scopes openid identify sdk.social_layer_presence) as Android, token refresh, tokens in the Keychain (`openmusix.discord.token`), account info in `openmusix.discord.v1`; Ktor gateway client (HELLO, heartbeat, IDENTIFY with Bearer token, READY) sending op 3 presence like Android's `DiscordSocialPresenceClient` (listening activity, details/state, timestamps, external-assets images, pause icon, two buttons, platform ios).
+- Swift `DiscordLogin.swift`: ASWebAuthenticationSession; `PlatformServices.startDiscordLogin`.
+- `DiscordScreen` (Mon compte › Discord): connect, show/hide, keep while paused, buttons, disconnect. Presence driven from MainViewController's 1 s loop.
+- `DiscordTest`. Nothing compiled locally.
+Stage Summary: version 14.1, notes in release-notes/14.1.md.

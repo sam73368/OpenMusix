@@ -68,6 +68,19 @@ interface PlatformServices : SongFiles {
     fun cancelAlarm(id: String)
 
     fun consumeTriggeredAlarm(): String?
+
+    fun startDiscordLogin(
+        authorizeUrl: String,
+        callbackScheme: String,
+        callback: DiscordLoginCallback,
+    )
+}
+
+interface DiscordLoginCallback {
+    fun onFinished(
+        redirectUrl: String?,
+        error: String?,
+    )
 }
 
 interface AlarmCallback {
@@ -157,6 +170,12 @@ object NoPlatformServices : PlatformServices {
     override fun cancelAlarm(id: String) = Unit
 
     override fun consumeTriggeredAlarm(): String? = null
+
+    override fun startDiscordLogin(
+        authorizeUrl: String,
+        callbackScheme: String,
+        callback: DiscordLoginCallback,
+    ) = callback.onFinished(null, "Connexion Discord indisponible")
 
     override fun downloadedSongIds(): List<String> = emptyList()
 }
