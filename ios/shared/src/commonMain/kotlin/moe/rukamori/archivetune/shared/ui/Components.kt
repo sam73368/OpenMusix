@@ -45,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.ArtistItem
+import moe.rukamori.archivetune.innertube.models.EpisodeItem
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.PodcastItem
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.shared.player.PlayerController
@@ -89,6 +91,8 @@ fun YTItem.subtitleText(): String =
         is AlbumItem -> listOfNotNull(artists.orEmpty().joinToString { it.name }.takeIf { it.isNotBlank() }, year?.toString()).joinToString(" • ")
         is PlaylistItem -> listOfNotNull(author?.name, songCountText).joinToString(" • ")
         is ArtistItem -> "Artiste"
+        is PodcastItem -> author?.name.orEmpty()
+        is EpisodeItem -> listOfNotNull(podcast?.name, dateText, durationText).joinToString(" • ")
         else -> ""
     }
 
