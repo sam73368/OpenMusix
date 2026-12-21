@@ -54,7 +54,8 @@ annotation class VideoCache
 @dagger.hilt.EntryPoint
 @InstallIn(SingletonComponent::class)
 interface CanvasCacheEntryPoint {
-    @PlayerCache
+    // Canvas loops are video: keep them out of the song cache so a slow video write never blocks a song.
+    @VideoCache
     fun playerCache(): Cache
 }
 

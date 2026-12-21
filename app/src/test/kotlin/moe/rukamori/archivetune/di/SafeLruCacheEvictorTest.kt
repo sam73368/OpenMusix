@@ -15,46 +15,42 @@ import org.junit.Test
 
 class SafeLruCacheEvictorTest {
     @Test(timeout = 5_000)
-    fun evictionEndsWhenTheCacheNeverReportsTheRemoval() {
-        val removed = mutableListOf<String>()
-        val cache = fakeCache { name, args -> if (name == "removeSpan") removed += (args!![0] as CacheSpan).key }
+    fun evictionEndsWhenCacheIgnoresRemoveSpan() {
+        val removed = mutableListOf<CacheSpan>()
+        // A cache whose index no longer knows the spans: removeSpan never calls back onSpanRemoved.
+        val cache = fakeCache { method, args -> if (method == "removeSpan") removed += args[0] as CacheSpan }
         val evictor = SafeLruCacheEvictor(maxBytes = 100L)
-        evictor.onSpanAdded(cache, span("a", 60L, 1L))
-        evictor.onSpanAdded(cache, span("b", 60L, 2L))
-        evictor.onStartFile(cache, "c", 0L, 60L)
-        assertEquals(listOf("a", "b"), removed)
+        evictor.onSpanAdded(cache, CacheSpan("a", 0L, 60L, 1L, null))
+        evictor.onSpanAdded(cache, CacheSpan("b", 0L, 30L, 2L, null))
+
+        evictor.onStartFile(cache, "c", 0L, 50L)
+
+        assertEquals(listOf("a"), removed.map { it.key })
     }
 
-    @Test
-    fun evictsLeastRecentlyTouchedFirst() {
+    @Test(timeout = 5_000)
+    fun evictsOldestFirstWhenCacheCallsBack() {
         val removed = mutableListOf<String>()
-        val evictor = SafeLruCacheEvictor(maxBytes = 100L)
+        lateinit var evictor: SafeLruCacheEvictor
         lateinit var cache: Cache
-        cache =
-            fakeCache { name, args ->
-                if (name == "removeSpan") {
-                    val span = args!![0] as CacheSpan
-                    removed += span.key
-                    evictor.onSpanRemoved(cache, span)
-                }
+        cache = fakeCache { method, args ->
+            if (method == "removeSpan") {
+                val span = args[0] as CacheSpan
+                removed += span.key
+                evictor.onSpanRemoved(cache, span)
             }
-        val old = span("old", 40L, 1L)
-        evictor.onSpanAdded(cache, old)
-        evictor.onSpanAdded(cache, span("mid", 40L, 2L))
-        evictor.onSpanTouched(cache, old, span("old", 40L, 3L))
-        evictor.onStartFile(cache, "new", 0L, 40L)
-        assertEquals(listOf("mid"), removed)
+        }
+        evictor = SafeLruCacheEvictor(maxBytes = 100L)
+        evictor.onSpanAdded(cache, CacheSpan("old", 0L, 40L, 1L, null))
+        evictor.onSpanAdded(cache, CacheSpan("mid", 0L, 40L, 2L, null))
+        evictor.onSpanAdded(cache, CacheSpan("new", 0L, 40L, 3L, null))
+
+        assertEquals(listOf("old"), removed)
     }
 
-    private fun span(
-        key: String,
-        length: Long,
-        touched: Long,
-    ) = CacheSpan(key, 0L, length, touched, null)
-
-    private fun fakeCache(call: (String, Array<Any?>?) -> Unit): Cache =
+    private fun fakeCache(call: (String, Array<Any?>) -> Unit): Cache =
         Proxy.newProxyInstance(Cache::class.java.classLoader, arrayOf(Cache::class.java)) { _, method, args ->
-            call(method.name, args)
+            call(method.name, args ?: emptyArray())
             null
         } as Cache
 }

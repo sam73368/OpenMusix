@@ -13,14 +13,19 @@ import androidx.media3.datasource.cache.CacheEvictor
 import androidx.media3.datasource.cache.CacheSpan
 import java.util.TreeSet
 
-class SafeLruCacheEvictor(
+/**
+ * Least-recently-used evictor that always terminates.
+ *
+ * media3's LeastRecentlyUsedCacheEvictor loops `while (tooBig) cache.removeSpan(oldest)` and relies on the
+ * cache calling back onSpanRemoved. When the cache no longer knows that span (its index and the evictor
+ * disagree), SimpleCache.removeSpan returns silently, the span stays first in the set and the loop spins
+ * forever while holding the cache lock. Field logs showed a loader thread stuck there for 12 minutes,
+ * which froze every song-cache read and write. Here the span is dropped from the set either way.
+ */
+internal class SafeLruCacheEvictor(
     private val maxBytes: Long,
 ) : CacheEvictor {
-    private val spans =
-        TreeSet<CacheSpan> { first, second ->
-            val byTouch = first.lastTouchTimestamp.compareTo(second.lastTouchTimestamp)
-            if (byTouch != 0) byTouch else first.compareTo(second)
-        }
+    private val leastRecentlyUsed = TreeSet<CacheSpan>(::compareSpans)
     private var currentSize = 0L
 
     override fun requiresCacheSpanTouches(): Boolean = true
@@ -33,22 +38,22 @@ class SafeLruCacheEvictor(
         position: Long,
         length: Long,
     ) {
-        if (length != C.LENGTH_UNSET.toLong()) evict(cache, length)
+        if (length != C.LENGTH_UNSET.toLong()) evictCache(cache, length)
     }
 
     override fun onSpanAdded(
         cache: Cache,
         span: CacheSpan,
     ) {
-        if (spans.add(span)) currentSize += span.length
-        evict(cache, 0L)
+        if (leastRecentlyUsed.add(span)) currentSize += span.length
+        evictCache(cache, 0L)
     }
 
     override fun onSpanRemoved(
         cache: Cache,
         span: CacheSpan,
     ) {
-        forget(span)
+        if (leastRecentlyUsed.remove(span)) currentSize -= span.length
     }
 
     override fun onSpanTouched(
@@ -60,18 +65,29 @@ class SafeLruCacheEvictor(
         onSpanAdded(cache, newSpan)
     }
 
-    private fun forget(span: CacheSpan) {
-        if (spans.remove(span)) currentSize = (currentSize - span.length).coerceAtLeast(0L)
-    }
-
-    private fun evict(
+    private fun evictCache(
         cache: Cache,
         requiredSpace: Long,
     ) {
-        while (currentSize + requiredSpace > maxBytes && spans.isNotEmpty()) {
-            val oldest = spans.first()
+        while (currentSize + requiredSpace > maxBytes && leastRecentlyUsed.isNotEmpty()) {
+            val oldest = leastRecentlyUsed.first()
             runCatching { cache.removeSpan(oldest) }
-            forget(oldest)
+            // Normally removeSpan already called onSpanRemoved; if it did not, forget the span ourselves.
+            if (leastRecentlyUsed.remove(oldest)) currentSize -= oldest.length
         }
+    }
+
+    private companion object {
+        fun compareSpans(
+            lhs: CacheSpan,
+            rhs: CacheSpan,
+        ): Int =
+            if (lhs.lastTouchTimestamp == rhs.lastTouchTimestamp) {
+                lhs.compareTo(rhs)
+            } else if (lhs.lastTouchTimestamp < rhs.lastTouchTimestamp) {
+                -1
+            } else {
+                1
+            }
     }
 }
