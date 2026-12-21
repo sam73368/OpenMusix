@@ -69,10 +69,24 @@ interface PlatformServices : SongFiles {
 
     fun consumeTriggeredAlarm(): String?
 
+    fun recordMicrophone(
+        durationMs: Long,
+        callback: MicrophoneCallback,
+    )
+
+    fun cancelMicrophone()
+
     fun startDiscordLogin(
         authorizeUrl: String,
         callbackScheme: String,
         callback: DiscordLoginCallback,
+    )
+}
+
+interface MicrophoneCallback {
+    fun onRecorded(
+        samples: ShortArray?,
+        error: String?,
     )
 }
 
@@ -170,6 +184,13 @@ object NoPlatformServices : PlatformServices {
     override fun cancelAlarm(id: String) = Unit
 
     override fun consumeTriggeredAlarm(): String? = null
+
+    override fun recordMicrophone(
+        durationMs: Long,
+        callback: MicrophoneCallback,
+    ) = callback.onRecorded(null, "Micro indisponible")
+
+    override fun cancelMicrophone() = Unit
 
     override fun startDiscordLogin(
         authorizeUrl: String,
