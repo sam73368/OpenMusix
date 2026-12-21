@@ -65,7 +65,10 @@ import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.AlbumReleaseType
 import moe.rukamori.archivetune.innertube.models.ArtistItem
+import moe.rukamori.archivetune.innertube.models.EpisodeItem
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.PodcastItem
+import moe.rukamori.archivetune.shared.podcast.playItem
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.shared.catalog.AllResults
@@ -266,6 +269,8 @@ fun SearchScreen(
             } else {
                 player.playRadio(item)
             }
+        } else {
+            player.playItem(item, siblings)
         }
     }
 
@@ -306,6 +311,10 @@ fun SearchScreen(
             items(libraryData.searches.take(12), key = { "recent-$it" }) { recent ->
                 SuggestionRow(recent, icon = AppIcons.History, onClick = { submit(recent) }, onRemove = { library.removeSearch(recent) })
             }
+        }
+
+        if (query.isBlank() && submitted.isBlank()) {
+            item(key = "explore") { SearchExplorePanel(navigator) }
         }
 
         if (typing) {
@@ -478,6 +487,8 @@ private fun typeLabel(item: YTItem): String? =
             }
         is ArtistItem -> "Artiste"
         is PlaylistItem -> "Playlist"
+        is PodcastItem -> "Podcast"
+        is EpisodeItem -> "Épisode"
         else -> null
     }
 
