@@ -7748,6 +7748,18 @@ Work Log:
 Stage Summary: version 14.8, notes in release-notes/14.8.md.
 
 ---
+Task ID: IOS-MOODS-PODCASTS
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android moods & genres, YouTube browse pages and podcasts.
+Work Log:
+- iOS `innertube/YouTube.kt`: `podcast`, `podcastContinuation`, `explore`, `moodAndGenres`, `browse` copied from :core (pages already shared).
+- `shared/podcast/Podcasts.kt`: `EpisodeItem.toSongItem`, `playEpisodes`, `playItem` (songs radio, episodes as a queue without radio).
+- `ui/screens/ExploreScreens.kt`: search "Explorer" panel (8 tiles + Tout voir, like Android's SearchHomePanel), `MoodsScreen`, `BrowseScreen` (youtube_browse), `PodcastScreen` (header, description, episodes with continuation). Navigator opens `PodcastItem`; search/home play `EpisodeItem`.
+- Android's Charts screen has no entry point in the app (only a dead route), so it is not ported.
+- `PodcastTest`. Nothing compiled locally.
+Stage Summary: version 15.3, notes in release-notes/15.3.md.
+
+---
 Task ID: LYRICS-WRONG-SONG
 Agent: Claude (Samy's fork)
 Task: TV showed the lyrics of "Sky Is Over" while "Elect the Dead" (Serj Tankian) played; make wrong-song lyrics as unlikely as possible.
@@ -7759,4 +7771,4 @@ Work Log:
 - `MusicService`: REMOTE lyrics stored before `LYRICS_MATCH_CHECK_BEFORE_MS` (2026-12-23 UTC) are re-fetched once when the song plays and replaced when the new pick is a different song.
 - iOS: `shared/lyrics/LyricsTitleMatch` + `LyricsRepository.pickBest` title/artist filter on the LrcLib search fallback (exact `/get`, SimpMusic and YouTube are already id- or signature-bound).
 - Tests: `LyricsConsensusTest`, iOS `LyricsTest.rejectsAnotherSongOfTheSameArtist`. Nothing compiled locally. KuGou and the server-side matchers (BetterLyrics, Unison, YouLyPlus) are covered by the consensus only (submodule not changed).
-Stage Summary: version 14.9, notes in release-notes/14.9.md.
+Stage Summary: version 15.9, notes in release-notes/15.9.md.

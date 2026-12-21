@@ -96,6 +96,9 @@ import moe.rukamori.archivetune.shared.ui.screens.LibraryScreen
 import moe.rukamori.archivetune.shared.ui.screens.ListenTogetherScreen
 import moe.rukamori.archivetune.shared.ui.screens.DiscordScreen
 import moe.rukamori.archivetune.shared.ui.screens.MusicRecognitionScreen
+import moe.rukamori.archivetune.shared.ui.screens.MoodsScreen
+import moe.rukamori.archivetune.shared.ui.screens.BrowseScreen
+import moe.rukamori.archivetune.shared.ui.screens.PodcastScreen
 import moe.rukamori.archivetune.shared.ui.screens.NewReleasesScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlaylistScreen
 import moe.rukamori.archivetune.shared.ui.screens.SearchScreen
@@ -181,6 +184,9 @@ fun App(
                                 Screen.ListenTogether -> ListenTogetherScreen(navigator, padding)
                                 Screen.Discord -> DiscordScreen(navigator, padding)
                                 Screen.MusicRecognition -> MusicRecognitionScreen(navigator, player, platform, padding)
+                                Screen.Moods -> MoodsScreen(navigator, padding)
+                                is Screen.Browse -> BrowseScreen(screen, navigator, player, padding)
+                                is Screen.Podcast -> PodcastScreen(screen, navigator, player, padding)
                                 is Screen.AlarmEditor -> AlarmEditorScreen(screen, navigator, platform, padding)
                                 is Screen.CoverPicker -> CoverPickerScreen(screen, navigator, platform, padding)
                                 is Screen.SmartPlaylist -> SmartPlaylistScreen(screen, navigator, player, padding)

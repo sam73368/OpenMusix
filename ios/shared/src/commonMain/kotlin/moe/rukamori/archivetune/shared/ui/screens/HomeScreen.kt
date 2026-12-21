@@ -21,9 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.innertube.YouTube
-import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.pages.HomePage
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.podcast.playItem
 import moe.rukamori.archivetune.shared.ui.ErrorBox
 import moe.rukamori.archivetune.shared.ui.ItemCard
 import moe.rukamori.archivetune.shared.ui.LoadingBox
@@ -71,7 +71,7 @@ fun HomeScreen(
                                 ItemCard(
                                     item = item,
                                     onClick = {
-                                        if (!navigator.open(item) && item is SongItem) player.playRadio(item)
+                                        if (!navigator.open(item)) player.playItem(item, section.items)
                                     },
                                     modifier = Modifier,
                                 )
