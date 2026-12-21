@@ -131,9 +131,15 @@ class StatsStore(
             period: StatsPeriod,
             nowSec: Long,
             limit: Int,
+        ): StatsSummary = summarizeBetween(data, period.days?.let { nowSec - it * 86_400L } ?: Long.MIN_VALUE, Long.MAX_VALUE, limit)
+
+        fun summarizeBetween(
+            data: StatsData,
+            fromSec: Long,
+            untilSec: Long,
+            limit: Int,
         ): StatsSummary {
-            val since = period.days?.let { nowSec - it * 86_400L } ?: Long.MIN_VALUE
-            val events = data.events.filter { it.at >= since && data.songs.containsKey(it.id) }
+            val events = data.events.filter { it.at in fromSec..untilSec && data.songs.containsKey(it.id) }
             val bySong = events.groupBy { it.id }
             val topSongs =
                 bySong

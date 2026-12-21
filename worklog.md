@@ -7758,3 +7758,14 @@ Work Log:
 - Android's Charts screen has no entry point in the app (only a dead route), so it is not ported.
 - `PodcastTest`. Nothing compiled locally.
 Stage Summary: version 15.3, notes in release-notes/15.3.md.
+
+---
+Task ID: IOS-YEAR-IN-MUSIC
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android Year in Music.
+Work Log:
+- `shared/stats/YearInMusic.kt`: UTC year boundaries (civil-date maths, same UTC years as Android's view model), available years from the first listen, top 5 per year via new `StatsStore.summarizeBetween`.
+- `YearInMusicScreen`: year chips, pager of recap cards (intro, totals, top song, ranked artists, ranked albums, summary), opened from the Stats screen like Android. Image sharing not ported yet.
+- Android's News page is a stub (repository returns no items), so there is nothing to port.
+- `YearInMusicTest` (boundaries vs java.time, per-year summary). Nothing compiled locally.
+Stage Summary: version 15.8, notes in release-notes/15.8.md.
