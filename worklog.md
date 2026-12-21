@@ -7723,3 +7723,14 @@ Work Log:
 - `MusicRecognitionScreen` (top-bar mic button like Android): listen, result with metadata pills and lyrics preview, Écouter (first YouTube Music song match), Rechercher (`Navigator.search` hands the query to the Search tab), Ouvrir dans Shazam, history with filter.
 - `MusicRecognitionTest`. Nothing compiled locally.
 Stage Summary: version 14.6, notes in release-notes/14.6.md.
+
+---
+Task ID: CAST-FLUIDITY
+Agent: Claude (Samy's fork)
+Task: Queue and playlist actions froze the app while casting (Samy's log of Dec 21 + blank player screenshot).
+Work Log:
+- Log showed `Cache call startFile stuck for 1211530ms` then `1767264ms` inside `LeastRecentlyUsedCacheEvictor.evictCache` (endless loop holding the SimpleCache lock). The same fix (`di/SafeLruCacheEvictor`) landed in parallel through PR #32; this branch keeps main's version.
+- Log showed the current song cleared (`songId=null`) for ~70 s after a queue change while the receiver was already streaming it. `GmsCastMediaItemConverter` now remembers sent items by content id and returns them from `toMediaItem`; `MusicService.refreshCastCurrentMetadata` on timeline change fixes a late current item.
+- `PlayerConnection` debounces the Cast queue item version before rebuilding the queue windows.
+- iOS: nothing to port (Cast is AirPlay there, no Media3 cache). Nothing compiled locally.
+Stage Summary: version 14.7, notes in release-notes/14.7.md.

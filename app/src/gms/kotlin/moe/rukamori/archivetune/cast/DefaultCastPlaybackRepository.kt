@@ -75,6 +75,7 @@ import timber.log.Timber
 import com.google.android.gms.cast.MediaMetadata as CastMetadata
 
 private const val MAX_FETCHED_QUEUE_ITEMS = 500
+private const val MAX_REMEMBERED_SENT_ITEMS = 2_000
 
 class DefaultCastPlaybackRepository(
     context: Context,
@@ -430,13 +431,30 @@ private class GmsCastMediaItemConverter(
     private val localMediaServer: LocalCastMediaServer,
 ) : MediaItemConverter {
     private val delegate = DefaultMediaItemConverter()
+    private val sentItems =
+        object : LinkedHashMap<String, MediaItem>(64, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MediaItem>?): Boolean = size > MAX_REMEMBERED_SENT_ITEMS
+        }
 
     override fun toMediaQueueItem(mediaItem: MediaItem): MediaQueueItem {
         val castMediaItem = mediaItem.resolveForReceiver()
-        return delegate.toMediaQueueItem(castMediaItem)
+        val queueItem = delegate.toMediaQueueItem(castMediaItem)
+        val contentId = queueItem.media?.contentId
+        if (!contentId.isNullOrBlank() && mediaItem.localConfiguration?.tag != null) {
+            synchronized(sentItems) { sentItems[contentId] = mediaItem }
+        }
+        return queueItem
     }
 
-    override fun toMediaItem(mediaQueueItem: MediaQueueItem): MediaItem =
+    override fun toMediaItem(mediaQueueItem: MediaQueueItem): MediaItem {
+        val contentId = mediaQueueItem.media?.contentId
+        if (!contentId.isNullOrBlank()) {
+            synchronized(sentItems) { sentItems[contentId] }?.let { return it }
+        }
+        return convertReceiverItem(mediaQueueItem)
+    }
+
+    private fun convertReceiverItem(mediaQueueItem: MediaQueueItem): MediaItem =
         try {
             delegate
                 .toMediaItem(mediaQueueItem)
