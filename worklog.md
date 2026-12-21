@@ -7768,4 +7768,4 @@ Work Log:
 - `YearInMusicScreen`: year chips, pager of recap cards (intro, totals, top song, ranked artists, ranked albums, summary), opened from the Stats screen like Android. Image sharing not ported yet.
 - Android's News page is a stub (repository returns no items), so there is nothing to port.
 - `YearInMusicTest` (boundaries vs java.time, per-year summary). Nothing compiled locally.
-Stage Summary: version 15.8, notes in release-notes/15.8.md.
+Stage Summary: version 16.3, notes in release-notes/16.3.md.

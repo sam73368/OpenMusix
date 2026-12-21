@@ -84,6 +84,7 @@ class ArtistItemsViewModel
         val itemsLayout = MutableStateFlow(ArtistItemsPageLayout.LIST)
         val albumOverrides = MutableStateFlow<Map<String, ArtistAlbumGrouping.Override>>(emptyMap())
         val albumReplacements = MutableStateFlow<Map<String, AlbumItem>>(emptyMap())
+        val otherVersions = MutableStateFlow<List<AlbumItem>>(emptyList())
         private var mbOverrides: Map<String, ArtistAlbumGrouping.Override> = emptyMap()
         private var editionResult: AlbumEditionService.Result? = null
 
@@ -216,8 +217,11 @@ class ArtistItemsViewModel
         @Synchronized
         private fun publishAlbumState() {
             val result = editionResult
-            albumOverrides.value = ArtistAlbumGrouping.withEditionBases(mbOverrides, result?.baseOf.orEmpty())
+            val others = result?.otherVersions.orEmpty()
+            albumOverrides.value =
+                ArtistAlbumGrouping.withOtherVersions(ArtistAlbumGrouping.withEditionBases(mbOverrides, result?.baseOf.orEmpty()), others)
             albumReplacements.value = result?.replacements.orEmpty()
+            otherVersions.value = others
         }
 
         private suspend fun resolveAlbumKinds(albums: List<AlbumItem>) {
