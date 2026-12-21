@@ -76,6 +76,7 @@ import com.google.android.gms.cast.MediaMetadata as CastMetadata
 
 private const val MAX_FETCHED_QUEUE_ITEMS = 500
 private const val MAX_REMEMBERED_SENT_ITEMS = 2_000
+private const val RECEIVER_PRELOAD_SECONDS = 20.0
 
 class DefaultCastPlaybackRepository(
     context: Context,
@@ -166,12 +167,23 @@ class DefaultCastPlaybackRepository(
                 .setMediaItemConverter(converter)
                 .build()
         val feeder = CastQueueFeeder { remotePlayer.isCastSessionAvailable }
+        val transferCallback = SafeCastTransferCallback(localPlayer, feeder)
+        remotePlayer.addListener(
+            object : Player.Listener {
+                override fun onEvents(
+                    player: Player,
+                    events: Player.Events,
+                ) {
+                    transferCallback.rememberReceiverState(player)
+                }
+            },
+        )
         val castPlayer =
             CastPlayer
                 .Builder(context.applicationContext)
                 .setLocalPlayer(localPlayer)
                 .setRemotePlayer(remotePlayer)
-                .setTransferCallback(SafeCastTransferCallback(localPlayer, feeder))
+                .setTransferCallback(transferCallback)
                 .build()
         return CastQueueForwardingPlayer(
             castPlayer = castPlayer,
@@ -322,11 +334,42 @@ private class SafeCastTransferCallback(
     private val localPlayer: Player,
     private val feeder: CastQueueFeeder,
 ) : CastPlayer.TransferCallback {
+    private var lastReceiverState: PlayerTransferState? = null
+    private var lastReceiverStateAt = 0L
+
+    fun rememberReceiverState(player: Player) {
+        if (player.mediaItemCount == 0 || player.currentTimeline.isEmpty) return
+        lastReceiverState = runCatching { PlayerTransferState.fromPlayer(player) }.getOrNull() ?: return
+        lastReceiverStateAt = SystemClock.elapsedRealtime()
+    }
+
+    private fun lostSessionState(): PlayerTransferState? {
+        val saved = lastReceiverState ?: return null
+        val elapsed = if (saved.playWhenReady) SystemClock.elapsedRealtime() - lastReceiverStateAt else 0L
+        Timber.tag("Cast").w(
+            "The receiver left without its queue; restoring %d songs on the phone (current=%d), paused",
+            saved.mediaItems.size,
+            saved.currentMediaItemIndex,
+        )
+        return saved
+            .buildUpon()
+            .setCurrentPosition((saved.currentPosition + elapsed).coerceAtLeast(0L))
+            .setPlayWhenReady(false)
+            .build()
+    }
+
     override fun transferState(
         sourcePlayer: Player,
         targetPlayer: Player,
     ) {
-        val fullState = PlayerTransferState.fromPlayer(sourcePlayer)
+        val sourceState = PlayerTransferState.fromPlayer(sourcePlayer)
+        val fullState =
+            if (targetPlayer === localPlayer && sourceState.mediaItems.isEmpty()) {
+                lostSessionState() ?: sourceState
+            } else {
+                sourceState
+            }
+        if (targetPlayer === localPlayer) lastReceiverState = null
         if (targetPlayer !== localPlayer) {
             feeder.cancel()
             val plan = CastQueuePlan.inPlayOrder(sourcePlayer, fullState.mediaItems, fullState.currentMediaItemIndex)
@@ -438,7 +481,11 @@ private class GmsCastMediaItemConverter(
 
     override fun toMediaQueueItem(mediaItem: MediaItem): MediaQueueItem {
         val castMediaItem = mediaItem.resolveForReceiver()
-        val queueItem = delegate.toMediaQueueItem(castMediaItem)
+        val queueItem =
+            MediaQueueItem
+                .Builder(delegate.toMediaQueueItem(castMediaItem))
+                .setPreloadTime(RECEIVER_PRELOAD_SECONDS)
+                .build()
         val contentId = queueItem.media?.contentId
         if (!contentId.isNullOrBlank() && mediaItem.localConfiguration?.tag != null) {
             synchronized(sentItems) { sentItems[contentId] = mediaItem }
@@ -451,6 +498,7 @@ private class GmsCastMediaItemConverter(
         if (!contentId.isNullOrBlank()) {
             synchronized(sentItems) { sentItems[contentId] }?.let { return it }
         }
+        if (mediaQueueItem.media == null) return mediaQueueItem.toFallbackMediaItem()
         return convertReceiverItem(mediaQueueItem)
     }
 
