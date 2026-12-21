@@ -261,4 +261,21 @@ class AlbumEditionsTest {
         assertTrue(AlbumEditions.sharesArtist(first, second))
         assertFalse(AlbumEditions.sharesArtist(first, third))
     }
+
+    @Test
+    fun hugeRemasteredBoxSetNeverHidesTheStudioAlbum() {
+        val studio = album("studio", "Metallica (Remastered)", 2021)
+        val box = album("box", "Metallica (Remastered Deluxe Box Set)", 1991)
+        val studioTracks = (1..12).map { "Song $it (Remastered 2021)" }
+        val boxTracks = studioTracks + (1..181).map { "Song ${it % 12 + 1} (Live at Venue $it)" }
+        val decision = AlbumEditions.decide(listOf(edition(box, boxTracks), edition(studio, studioTracks)))
+
+        assertEquals("studio", decision.displayId)
+        assertEquals("box", decision.baseId)
+        assertEquals(1, AlbumEditions.partition(listOf(edition(box, boxTracks), edition(studio, studioTracks))).size)
+        assertTrue(AlbumEditions.isBloated(193, 12))
+        assertFalse(AlbumEditions.isBloated(16, 14))
+        assertFalse(AlbumEditions.isBloated(25, 15))
+        assertTrue(AlbumEditions.isBloated(26, 15))
+    }
 }

@@ -32,6 +32,8 @@ class AlbumEditionService(
         val display: List<AlbumItem>,
         val replacements: Map<String, AlbumItem>,
         val baseOf: Map<String, AlbumItem>,
+        /** Bloated editions (huge deluxe/box sets) hidden from the main list, shown under "Other versions". */
+        val otherVersions: List<AlbumItem> = emptyList(),
     )
 
     @Serializable
@@ -118,6 +120,7 @@ class AlbumEditionService(
 
         val replacements = HashMap<String, AlbumItem>()
         val baseOf = HashMap<String, AlbumItem>()
+        val others = LinkedHashMap<String, AlbumItem>()
         for (family in AlbumEditions.families(universe.values.toList())) {
             if (family.size < 2) continue
             val editions = family.map { AlbumEditions.Edition(it, tracksOf(it.id)) }
@@ -132,6 +135,11 @@ class AlbumEditionService(
                     if (edition.album.id != decision.displayId) replacements[edition.album.id] = display
                 }
                 if (display.id != base.id) baseOf[display.id] = base
+                val displaySize = byId[decision.displayId]?.tracks?.size ?: 0
+                for (edition in cluster) {
+                    val size = edition.tracks?.size ?: continue
+                    if (AlbumEditions.isBloated(size, displaySize)) others.getOrPut(edition.album.id) { edition.album }
+                }
             }
         }
 
@@ -141,7 +149,7 @@ class AlbumEditionService(
             if (!shown.containsKey(chosen.id)) shown[chosen.id] = chosen
         }
         val listIds = albums.mapTo(HashSet()) { it.id }
-        return Result(shown.values.toList(), replacements.filterKeys { it in listIds }, baseOf)
+        return Result(shown.values.toList(), replacements.filterKeys { it in listIds }, baseOf, others.values.toList())
     }
 
     fun quick(albums: List<AlbumItem>): Result {

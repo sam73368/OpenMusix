@@ -18,6 +18,7 @@ object AlbumEditions {
     private val featuringSuffix = Regex("""\b(feat|ft|featuring)\b.*$""")
 
     const val MAX_UPDATE_YEAR_GAP = 2
+    const val MAX_EXTRA_TRACKS = 10
     private const val MIN_TRACK_OVERLAP = 0.5
 
     data class Edition(
@@ -202,12 +203,36 @@ object AlbumEditions {
             ).first()
             .value
 
+    /**
+     * True when an edition is a bloated reissue of a [coreSize]-track album: more than [MAX_EXTRA_TRACKS]
+     * extra songs (Samy's rule, Dec 2026; e.g. Metallica's 193-track remastered deluxe box set).
+     * Such editions are never shown as the album itself; they go to the "Other versions" group instead.
+     */
+    fun isBloated(
+        size: Int,
+        coreSize: Int,
+    ): Boolean = coreSize > 0 && size - coreSize > MAX_EXTRA_TRACKS
+
+    private fun core(editions: List<Edition>): Edition {
+        val smallest = editions.mapNotNull { edition -> edition.tracks?.size?.takeIf { it > 0 } }.minOrNull() ?: 0
+        return editions
+            .withIndex()
+            .sortedWith(
+                compareBy<IndexedValue<Edition>> { if (isBloated(it.value.tracks?.size ?: 0, smallest)) 1 else 0 }
+                    .thenBy { it.value.album.year ?: Int.MAX_VALUE }
+                    .thenBy { if (hasEditionMarker(it.value.album.title)) 1 else 0 }
+                    .thenBy { it.value.tracks?.size ?: Int.MAX_VALUE }
+                    .thenBy { it.index },
+            ).first()
+            .value
+    }
+
     fun partition(editions: List<Edition>): List<List<Edition>> {
         if (editions.size < 2 || editions.any { it.tracks.isNullOrEmpty() }) return listOf(editions)
         val remaining = editions.toMutableList()
         val clusters = mutableListOf<List<Edition>>()
         while (remaining.isNotEmpty()) {
-            val base = earliest(remaining)
+            val base = core(remaining)
             val baseKeys = base.tracks.orEmpty().map(::trackKey).filter { it.isNotBlank() }.toSet()
             val cluster =
                 remaining.filter {
@@ -238,7 +263,8 @@ object AlbumEditions {
         require(family.isNotEmpty())
         if (family.size == 1) return Decision(family[0].album.id, family[0].album.id)
 
-        val base = earliest(family)
+        val base = core(family)
+        val original = earliest(family)
         val baseTracks = base.tracks
         if (baseTracks.isNullOrEmpty()) {
             return heuristicDecision(family.map { it.album })
@@ -251,6 +277,7 @@ object AlbumEditions {
             if (edition === base) continue
             val tracks = edition.tracks ?: continue
             if (overlap(baseKeys, tracks) < MIN_TRACK_OVERLAP) continue
+            if (isBloated(tracks.size, baseTracks.size)) continue
             val baseYear = base.album.year
             val editionYear = edition.album.year
             if (baseYear != null && editionYear != null) {
@@ -271,7 +298,7 @@ object AlbumEditions {
                         .thenByDescending { it.album.explicit }
                         .thenBy { it.album.year ?: Int.MAX_VALUE },
                 ).first()
-        return Decision(display.album.id, base.album.id)
+        return Decision(display.album.id, original.album.id)
     }
 
     fun heuristicDecision(family: List<AlbumItem>): Decision {
