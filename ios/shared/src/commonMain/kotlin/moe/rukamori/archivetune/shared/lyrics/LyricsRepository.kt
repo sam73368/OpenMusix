@@ -147,7 +147,7 @@ class LyricsRepository(
                 if (artist.isNotBlank()) parameter("artist_name", artist)
             }
         if (!response.status.isSuccess()) return null
-        return pickBest(response.body<List<LrcLibTrack>>(), duration)
+        return pickBest(response.body<List<LrcLibTrack>>(), duration, title, artist)
     }
 
     companion object {
@@ -175,8 +175,15 @@ class LyricsRepository(
         fun pickBest(
             candidates: List<LrcLibTrack>,
             duration: Int?,
+            title: String? = null,
+            artist: String? = null,
         ): LrcLibTrack? {
-            val usable = candidates.filter { it.hasLyrics() }
+            val usable =
+                candidates.filter { track ->
+                    track.hasLyrics() &&
+                        (title == null || LyricsTitleMatch.titleMatches(title, track.trackName)) &&
+                        (artist == null || LyricsTitleMatch.artistMatches(artist, track.artistName))
+                }
             val closeEnough =
                 if (duration == null || duration <= 0) {
                     usable

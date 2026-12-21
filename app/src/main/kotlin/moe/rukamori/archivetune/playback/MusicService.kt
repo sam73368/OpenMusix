@@ -1867,6 +1867,28 @@ class MusicService :
                 } else if (
                     stored != null &&
                     stored.source == LyricsEntity.Source.REMOTE.value &&
+                    stored.updatedAt < LYRICS_MATCH_CHECK_BEFORE_MS
+                ) {
+                    val fresh = lyricsHelper.getLyricsWithProvider(mediaMetadata, forceRefresh = true)
+                    val replace =
+                        fresh.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
+                            fresh.lyrics != stored.lyrics &&
+                            moe.rukamori.archivetune.lyrics.LyricsConsensus.sameSong(stored.lyrics, fresh.lyrics) != true
+                    database.query {
+                        if (replace) {
+                            upgradeRemoteLyrics(
+                                id = mediaMetadata.id,
+                                previousLyrics = stored.lyrics,
+                                lyrics = fresh.lyrics,
+                                providerName = fresh.providerName,
+                            )
+                        } else {
+                            touchRemoteLyrics(id = mediaMetadata.id, previousLyrics = stored.lyrics)
+                        }
+                    }
+                } else if (
+                    stored != null &&
+                    stored.source == LyricsEntity.Source.REMOTE.value &&
                     System.currentTimeMillis() - stored.updatedAt > UNSYNCED_LYRICS_RETRY_MS &&
                     !moe.rukamori.archivetune.lyrics.LyricsRanking.isSynced(stored.lyrics)
                 ) {
@@ -14285,6 +14307,7 @@ class MusicService :
         private const val TIDAL_CACHE_KEY_PREFIX = "tidal:"
         private const val ALTERNATE_UPLOAD_CACHE_KEY_PREFIX = "ytalt:"
         private const val UNSYNCED_LYRICS_RETRY_MS = 30L * 60 * 1000
+        private const val LYRICS_MATCH_CHECK_BEFORE_MS = 1_797_984_000_000L
         private const val ALTERNATE_SEARCH_TIMEOUT_MS = 8_000L
 
         private const val PLAYBACK_RESOLVE_TIMEOUT_MS = 90_000L

@@ -54,4 +54,12 @@ class LyricsTest {
         assertEquals(synced, LyricsRepository.pickBest(listOf(tooLong, plain, synced), 200))
         assertNull(LyricsRepository.pickBest(listOf(tooLong), 200))
     }
+
+    @Test
+    fun rejectsAnotherSongOfTheSameArtist() {
+        val wrong = LrcLibTrack(trackName = "Sky Is Over", artistName = "Serj Tankian", duration = 175.0, syncedLyrics = "[00:01.00]sky")
+        val right = LrcLibTrack(trackName = "Elect The Dead", artistName = "Serj Tankian", duration = 176.0, syncedLyrics = "[00:01.00]dead")
+        assertEquals(right, LyricsRepository.pickBest(listOf(wrong, right), 174, "Elect the Dead", "Serj Tankian"))
+        assertNull(LyricsRepository.pickBest(listOf(wrong), 174, "Elect the Dead", "Serj Tankian"))
+    }
 }

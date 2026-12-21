@@ -82,9 +82,18 @@ object BiniLyricsProvider : LyricsProvider {
             val body = LyricsProviderHttp.get(url) ?: return@withContext null
             val root = LyricsProviderHttp.parseJson(body).asObject() ?: return@withContext null
             val results = root.array("results") ?: return@withContext null
-            val hit = results.firstOrNull().asObject() ?: return@withContext null
+            val hit =
+                results
+                    .mapNotNull { it.asObject() }
+                    .firstOrNull { result ->
+                        if (!isrc.isNullOrBlank()) return@firstOrNull true
+                        val found = HIT_TITLE_KEYS.firstNotNullOfOrNull { key -> result.string(key) }
+                        found == null || LyricsTitleMatch.titleMatches(title, found)
+                    } ?: return@withContext null
 
             val document = hit.string("lyricsUrl") ?: return@withContext null
             LyricsProviderHttp.get(document)?.let(LyricsPayload::toLyrics)
         }
+
+    private val HIT_TITLE_KEYS = listOf("title", "trackName", "track_name", "track", "name", "song")
 }
