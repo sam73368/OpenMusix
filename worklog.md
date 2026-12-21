@@ -7746,3 +7746,17 @@ Work Log:
 - `toMediaItem` skips the delegate for queue items without `MediaInfo` (was an NPE + stack trace on every status update).
 - Nothing compiled locally.
 Stage Summary: version 14.8, notes in release-notes/14.8.md.
+
+---
+Task ID: LYRICS-WRONG-SONG
+Agent: Claude (Samy's fork)
+Task: TV showed the lyrics of "Sky Is Over" while "Elect the Dead" (Serj Tankian) played; make wrong-song lyrics as unlikely as possible.
+Work Log:
+- Causes in the code: several providers accepted a hit without checking its title. LrcLib picked by duration only, Genius accepted an artist-only match, PaxSenix's minimum score was reachable with the artist alone, Apple Music (account) and BiniLyrics took the first search hit.
+- `LyricsTitleMatch`: accent/case-folded title core (brackets and " - " suffix dropped) equal or Levenshtein similarity >= 0.8, artist name match. Used by the app LrcLib search (now in `LrcLibLyricsProvider`, the module is kept for the full list), Genius, PaxSenix, Apple Music and BiniLyrics.
+- `LyricsConsensus`: word-bigram overlap (containment >= 0.4 = same song). `agreeing` groups candidates, weighs video-bound providers (YouTube Music, YouTube Subtitle, SimpMusic) x2 and +0.5 when the text contains the title phrase, and drops the losing groups; ties keep everything. Applied in `LyricsRanking.pickBest` (new `title` param), the word-synced priority path and `findSyncedUpgrade`.
+- `fetchCandidatesProgressive` only stops early on a word-synced result that is confirmed (another provider agrees or video-bound) and extends the 2 s grace up to 5 s while nothing is confirmed.
+- `MusicService`: REMOTE lyrics stored before `LYRICS_MATCH_CHECK_BEFORE_MS` (2026-12-23 UTC) are re-fetched once when the song plays and replaced when the new pick is a different song.
+- iOS: `shared/lyrics/LyricsTitleMatch` + `LyricsRepository.pickBest` title/artist filter on the LrcLib search fallback (exact `/get`, SimpMusic and YouTube are already id- or signature-bound).
+- Tests: `LyricsConsensusTest`, iOS `LyricsTest.rejectsAnotherSongOfTheSameArtist`. Nothing compiled locally. KuGou and the server-side matchers (BetterLyrics, Unison, YouLyPlus) are covered by the consensus only (submodule not changed).
+Stage Summary: version 14.9, notes in release-notes/14.9.md.

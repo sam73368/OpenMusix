@@ -238,6 +238,7 @@ internal object PaxSenixApi {
         val scored =
             documents.mapNotNull { element ->
                 val text = LyricsPayload.toLyrics(element.toString()) ?: return@mapNotNull null
+                if (element.asObject()?.hasOtherTitle(title) == true) return@mapNotNull null
                 val metadataScore = element.asObject()?.lyricCandidateScore(title, artist, wantedMs) ?: 0
                 ScoredDocument(text, metadataScore, durationDistanceMs(text, wantedMs))
             }
@@ -268,6 +269,7 @@ internal object PaxSenixApi {
         val candidates = buildList { root.collectCandidates(this) }
         val wantedMs = durationSec * 1000L
         return candidates
+            .filter { LyricsTitleMatch.titleMatches(title, it.title) }
             .map { it to it.score(title, artist, wantedMs) }
             .maxByOrNull { it.second }
             ?.takeIf { it.second >= MINIMUM_MATCH_SCORE }
@@ -328,6 +330,12 @@ internal object PaxSenixApi {
                 durationMs = details.firstLong(DURATION_KEYS).toDurationMs(),
             )
         return candidate.score(title, artist, wantedMs)
+    }
+
+    private fun JsonObject.hasOtherTitle(title: String): Boolean {
+        val details = this["attributes"].asObject() ?: this
+        val found = details.firstString(TITLE_KEYS) ?: return false
+        return !LyricsTitleMatch.titleMatches(title, found)
     }
 
     private fun Long?.toDurationMs(): Long =

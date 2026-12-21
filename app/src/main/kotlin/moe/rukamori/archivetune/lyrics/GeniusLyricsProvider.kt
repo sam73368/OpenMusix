@@ -142,13 +142,13 @@ object GeniusLyricsProvider : LyricsProvider {
                 val title = item.string("title")?.lowercase(Locale.ROOT) ?: ""
                 val artist = item.string("artist_names")?.lowercase(Locale.ROOT) ?: ""
 
-                val titleMatches =
-                    normTitle.isNotBlank() &&
-                        (title == normTitle || title.contains(normTitle) || normTitle.contains(title))
+                val titleMatches = LyricsTitleMatch.titleMatches(targetTitle, item.string("title"))
                 val artistMatches =
-                    normArtist.isNotBlank() &&
-                        (artist == normArtist || artist.contains(normArtist) || normArtist.contains(artist))
-                if (!titleMatches && !artistMatches) return@mapNotNull null
+                    normArtist.isNotBlank() && artist.isNotBlank() &&
+                        (artist == normArtist || artist.contains(normArtist) || normArtist.contains(artist) ||
+                            LyricsTitleMatch.artistMatches(targetArtist, item.string("artist_names")))
+                if (!titleMatches) return@mapNotNull null
+                if (normArtist.isNotBlank() && !artistMatches) return@mapNotNull null
 
                 var score = 0
                 if (title == normTitle) {

@@ -104,7 +104,18 @@ object AppleMusicAccountLyricsProvider : LyricsProvider {
         }
         val root = searchResp.body<JsonObject>()
         val songs = root["results"]?.jsonObject?.get("songs")?.jsonObject?.get("data")?.jsonArray ?: return null
-        val best = songs.firstOrNull()?.jsonObject ?: return null
+        val best =
+            songs
+                .mapNotNull { it as? JsonObject }
+                .firstOrNull { song ->
+                    val name =
+                        song["attributes"]
+                            ?.jsonObject
+                            ?.get("name")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    LyricsTitleMatch.titleMatches(title, name)
+                } ?: return null
         val songId = best["id"]?.jsonPrimitive?.contentOrNull ?: return null
 
         for (ep in listOf("syllable-lyrics", "lyrics")) {
