@@ -259,7 +259,8 @@ class PlayerConnection(
         }
 
         connectionScope.launch {
-            moe.rukamori.archivetune.cast.CastQueueItems.version.collect {
+            moe.rukamori.archivetune.cast.CastQueueItems.version.collectLatest {
+                delay(CAST_QUEUE_REFRESH_DEBOUNCE_MS)
                 if (!disposed) queueWindows.value = player.getQueueWindows()
             }
         }
@@ -724,5 +725,6 @@ class PlayerConnection(
         const val AB_LOOP_MIN_LENGTH_MS = 1_000L
         const val TELEGRAM_FORMAT_REFINE_ATTEMPTS = 10
         const val TELEGRAM_FORMAT_REFINE_INTERVAL_MS = 1_500L
+        const val CAST_QUEUE_REFRESH_DEBOUNCE_MS = 150L
     }
 }

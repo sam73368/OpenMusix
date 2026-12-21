@@ -7808,6 +7808,13 @@ class MusicService :
     ) {
         super.onTimelineChanged(timeline, reason)
         cacheQueuedMetadata()
+        refreshCastCurrentMetadata()
+    }
+
+    private fun refreshCastCurrentMetadata() {
+        if (!isCastSessionConnected()) return
+        val current = player.currentMetadata ?: return
+        if (currentMediaMetadata.value?.id != current.id) currentMediaMetadata.value = current
     }
 
     override fun onMediaItemTransition(
