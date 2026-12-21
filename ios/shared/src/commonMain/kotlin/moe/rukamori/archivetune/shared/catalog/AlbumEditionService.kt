@@ -138,7 +138,7 @@ class AlbumEditionService(
                 val displaySize = byId[decision.displayId]?.tracks?.size ?: 0
                 for (edition in cluster) {
                     val size = edition.tracks?.size ?: continue
-                    if (AlbumEditions.isBloated(size, displaySize)) others.putIfAbsent(edition.album.id, edition.album)
+                    if (AlbumEditions.isBloated(size, displaySize)) others.getOrPut(edition.album.id) { edition.album }
                 }
             }
         }
