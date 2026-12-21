@@ -395,6 +395,7 @@
     <string name="artist_group_live">Live albums and tours</string>
     <string name="artist_group_eps">EPs</string>
     <string name="artist_group_singles">Singles</string>
+    <string name="artist_group_other_versions">Other versions</string>
     <string name="artist_group_compilations">Compilations and other</string>
     <string name="auto_install_updates">Install updates automatically</string>
     <string name="auto_install_updates_desc">Downloads each new build in the background and starts its installation. Android or Play Protect may still show a confirmation. Off: you get a notification and install when you choose.</string>
