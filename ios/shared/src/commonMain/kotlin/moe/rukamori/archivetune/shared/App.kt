@@ -103,6 +103,10 @@ import moe.rukamori.archivetune.shared.ui.screens.BrowseScreen
 import moe.rukamori.archivetune.shared.ui.screens.CarModeScreen
 import moe.rukamori.archivetune.shared.ui.screens.LastFmDashboardScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlexSongsScreen
+import moe.rukamori.archivetune.shared.ui.screens.PlaybackSettingsScreen
+import moe.rukamori.archivetune.shared.ui.LocalSwipePlayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import moe.rukamori.archivetune.shared.ui.screens.SponsorBlockScreen
 import moe.rukamori.archivetune.shared.ui.screens.PodcastScreen
 import moe.rukamori.archivetune.shared.ui.screens.NewReleasesScreen
@@ -158,8 +162,12 @@ fun App(
             remember(appSettings.themeId, artworkSeed, dark, appSettings.pureBlack) {
                 ThemeCatalog.colorScheme(appSettings.themeId, artworkSeed, dark, appSettings.pureBlack)
             }
+        val density = LocalDensity.current
+        val scaledDensity = remember(density, appSettings.uiScale) { Density(density.density * appSettings.uiScale, density.fontScale) }
+        val swipePlayer = player.takeIf { appSettings.swipeToQueue }
+        CompositionLocalProvider(LocalDensity provides scaledDensity, LocalSwipePlayer provides swipePlayer) {
         MaterialTheme(colorScheme = animateScheme(colorScheme)) {
-            val navigator = remember { Navigator() }
+            val navigator = remember { Navigator(Tab.entries.firstOrNull { it.name == settings.current.startTab } ?: Tab.HOME) }
             var playerExpanded by remember { mutableStateOf(false) }
             val signingStatus = rememberSigningStatus(platform)
 
@@ -193,6 +201,7 @@ fun App(
                                 Screen.Moods -> MoodsScreen(navigator, padding)
                                 Screen.LyricsSettings -> LyricsSettingsScreen(navigator, padding)
                                 Screen.YearInMusic -> YearInMusicScreen(navigator, player, padding)
+                                Screen.PlaybackSettings -> PlaybackSettingsScreen(navigator, padding)
                                 Screen.PlexSongs -> PlexSongsScreen(navigator, player, padding)
                                 Screen.LastFmDashboard -> LastFmDashboardScreen(navigator, player, padding)
                                 Screen.SponsorBlock -> SponsorBlockScreen(navigator, padding)
@@ -243,6 +252,7 @@ fun App(
                     }
                 }
             }
+        }
         }
     }
 }

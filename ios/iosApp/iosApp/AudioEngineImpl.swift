@@ -15,7 +15,12 @@ import UIKit
 /// lock screen / Control Center metadata and remote commands. Queue logic lives in Kotlin
 /// (`PlayerController`); this class only plays what it is told and reports events back.
 final class AudioEngineImpl: NSObject, AudioEngine {
-    private let player = AVPlayer()
+    private var player = AVPlayer()
+    private var outgoing = AVPlayer()
+    private var pendingFade: Double = 0
+    private var fadeTimer: Timer?
+    private var preloadTask: Task<Void, Never>?
+    private var preloaded: (id: String, url: URL, date: Date)?
     private var listener: AudioEngineListener?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
@@ -29,7 +34,8 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     private var nowPlaying: [String: Any] = [:]
     private var artworkTask: URLSessionDataTask?
     private var playbackRate: Float = 1.0
-    private let equalizer = EqualizerProcessor()
+    private var equalizer = EqualizerProcessor()
+    private var outgoingEqualizer = EqualizerProcessor()
     private var equalizerParameters = EqualizerParameters()
     private var equalizerTask: Task<Void, Never>?
 
@@ -38,15 +44,8 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         configureAudioSession()
         configureRemoteCommands()
         player.automaticallyWaitsToMinimizeStalling = true
-        timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
-            queue: .main
-        ) { [weak self] _ in
-            self?.reportProgress()
-        }
-        timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.reportState() }
-        }
+        outgoing.automaticallyWaitsToMinimizeStalling = true
+        observePlayer()
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleInterruption(_:)),
@@ -56,6 +55,73 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         DispatchQueue.main.async {
             UIApplication.shared.beginReceivingRemoteControlEvents()
         }
+    }
+
+    private func observePlayer() {
+        timeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
+            queue: .main
+        ) { [weak self] _ in
+            self?.reportProgress()
+        }
+        timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.reportState() }
+        }
+    }
+
+    // MARK: - Crossfade
+
+    func fadeIntoNextLoad(seconds: Float) {
+        pendingFade = Double(seconds)
+    }
+
+    func preload(track: PlayerTrack) {
+        let videoId = track.id
+        guard track.streamUrl == nil, Downloads.localURL(for: videoId) == nil, preloadedURL(for: videoId) == nil else { return }
+        preloadTask?.cancel()
+        preloadTask = Task { [weak self] in
+            guard let url = try? await StreamResolver.audioURL(videoId: videoId), !Task.isCancelled else { return }
+            await MainActor.run { self?.preloaded = (videoId, url, Date()) }
+        }
+    }
+
+    private func preloadedURL(for videoId: String) -> URL? {
+        guard let preloaded, preloaded.id == videoId, Date().timeIntervalSince(preloaded.date) < 1800 else { return nil }
+        return preloaded.url
+    }
+
+    private func startFade(seconds: Double) {
+        if let timeObserver {
+            player.removeTimeObserver(timeObserver)
+        }
+        timeControlObservation = nil
+        itemStatusObservation = nil
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+        }
+        endObserver = nil
+        swap(&player, &outgoing)
+        swap(&equalizer, &outgoingEqualizer)
+        player.volume = 0
+        observePlayer()
+        let started = Date()
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let progress = min(1, Date().timeIntervalSince(started) / seconds)
+            self.outgoing.volume = Float(cos(progress * .pi / 2))
+            self.player.volume = Float(sin(progress * .pi / 2))
+            if progress >= 1 { self.endFade() }
+        }
+    }
+
+    private func endFade() {
+        guard fadeTimer != nil else { return }
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        outgoing.pause()
+        outgoing.replaceCurrentItem(with: nil)
+        outgoing.volume = 1
+        player.volume = 1
     }
 
     // MARK: - AudioEngine
@@ -71,8 +137,15 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         currentTrack = track
         pendingSeekMs = nil
         isResolving = true
-        player.pause()
-        player.replaceCurrentItem(with: nil)
+        let fade = pendingFade
+        pendingFade = 0
+        endFade()
+        if fade > 0.5, player.timeControlStatus == .playing {
+            startFade(seconds: fade)
+        } else {
+            player.pause()
+            player.replaceCurrentItem(with: nil)
+        }
         listener?.onPlaybackStateChanged(isPlaying: false, isBuffering: true)
         updateNowPlayingMetadata(track)
 
@@ -83,6 +156,11 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         }
         if let localURL = Downloads.localURL(for: videoId) {
             start(url: localURL, autoplay: autoplay)
+            return
+        }
+        if let ready = preloadedURL(for: videoId) {
+            preloaded = nil
+            start(url: ready, autoplay: autoplay)
             return
         }
         loadTask = Task { [weak self] in
@@ -108,6 +186,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     }
 
     func pause() {
+        endFade()
         player.pause()
     }
 
@@ -125,6 +204,8 @@ final class AudioEngineImpl: NSObject, AudioEngine {
 
     func stop() {
         loadTask?.cancel()
+        pendingFade = 0
+        endFade()
         player.pause()
         player.replaceCurrentItem(with: nil)
         currentTrack = nil
@@ -190,6 +271,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         guard next != equalizerParameters else { return }
         equalizerParameters = next
         equalizer.update(next)
+        outgoingEqualizer.update(next)
         if enabled, let item = player.currentItem, item.audioMix == nil {
             attachEqualizer(to: item)
         }
@@ -234,7 +316,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         else { return }
         switch type {
         case .began:
-            player.pause()
+            pause()
         case .ended:
             if let rawOptions = info[AVAudioSessionInterruptionOptionKey] as? UInt,
                AVAudioSession.InterruptionOptions(rawValue: rawOptions).contains(.shouldResume) {

@@ -7833,3 +7833,15 @@ Work Log:
 - `PlexSongsScreen`: filter without accents, play and shuffle (queue capped at 500), opened from the Plex library section.
 - Tests in `PlexTest`. Nothing compiled locally. Not ported: Plex songs merged into the liked songs, albums and smart playlists.
 Stage Summary: version 16.9, notes in release-notes/16.9.md.
+
+---
+Task ID: IOS-PLAYBACK-SETTINGS
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android's playback and navigation settings.
+Work Log:
+- `PlayerController`: repeat modes, shuffle of the upcoming songs, permanent shuffle, restored queue (`QueueStore`, file storage), next song preloaded 45 s before the end, crossfade trigger. YouTube m4a files can report twice their length, so the announced duration wins when they disagree.
+- `AudioEngineImpl.swift`: second AVPlayer for equal-power crossfades, one equaliser processor per player, resolved URLs kept 30 minutes.
+- `SwipeToQueue` around `SongRow`, swipe on the player artwork, `PlaybackSettingsScreen`, start tab, interface scale through `LocalDensity`.
+- Listen-together guests never fade or shuffle on their own. Skip on error stays on by default on iOS, as before.
+- `PlayerControllerTest`. Nothing compiled locally. Not ported: Automix, smart crossfade, skip silence, audio offload, smart shuffle, video playback, alternative player designs and Liquid Glass options.
+Stage Summary: version 17.4, notes in release-notes/17.4.md.

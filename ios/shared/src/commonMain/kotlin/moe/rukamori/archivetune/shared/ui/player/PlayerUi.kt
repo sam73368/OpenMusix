@@ -24,6 +24,14 @@ import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.shared.ui.resizedThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
+import moe.rukamori.archivetune.shared.ui.LocalSwipePlayer
+import androidx.compose.ui.platform.LocalDensity
+import moe.rukamori.archivetune.shared.player.RepeatMode
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -172,6 +180,21 @@ fun FullPlayer(
     val downloadedSongs by downloads.songs.collectAsState()
     val downloadStates by downloads.states.collectAsState()
 
+    val repeatMode by player.repeatMode.collectAsState()
+    val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
+    var swiped by remember { mutableFloatStateOf(0f) }
+    val swipeState = rememberDraggableState { swiped += it }
+    val swipe =
+        Modifier.draggable(
+            state = swipeState,
+            orientation = Orientation.Horizontal,
+            enabled = appSettings.swipePlayer,
+            onDragStarted = { swiped = 0f },
+            onDragStopped = {
+                if (swiped <= -swipeThreshold) player.next()
+                if (swiped >= swipeThreshold) player.previous()
+            },
+        )
     val immersive = appSettings.immersivePlayer
     var canvas by remember { mutableStateOf<Pair<String, String>?>(null) }
     LaunchedEffect(song?.id, immersive, appSettings.canvas) {
@@ -253,15 +276,17 @@ fun FullPlayer(
                         LaunchedEffect(Unit) { if (index > 0) listState.scrollToItem(index) }
                         LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                             itemsIndexed(queue, key = { i, item -> "$i-${item.id}" }) { i, item ->
-                                SongRow(song = item, isCurrent = i == index, onClick = { player.playIndex(i) })
+                                CompositionLocalProvider(LocalSwipePlayer provides null) {
+                                    SongRow(song = item, isCurrent = i == index, onClick = { player.playIndex(i) })
+                                }
                             }
                         }
                     } else {
                         if (immersive) {
-                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.weight(1f).fillMaxWidth().then(swipe))
                         } else {
                             Spacer(Modifier.weight(0.1f))
-                            Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(1f).then(swipe), contentAlignment = Alignment.Center) {
                                 Thumbnail(albumCover(song?.album?.id, song?.thumbnail), 320.dp, shape = RoundedCornerShape(20.dp))
                             }
                             Spacer(Modifier.weight(0.1f))
@@ -336,6 +361,9 @@ fun FullPlayer(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        IconButton(onClick = player::shuffleUpcoming, enabled = index < queue.size - 2) {
+                            Icon(AppIcons.Shuffle, contentDescription = "Mélanger la suite")
+                        }
                         IconButton(onClick = player::previous, modifier = Modifier.size(56.dp)) {
                             Icon(AppIcons.Previous, contentDescription = "Précédent", modifier = Modifier.size(36.dp))
                         }
@@ -348,6 +376,18 @@ fun FullPlayer(
                         }
                         IconButton(onClick = player::next, modifier = Modifier.size(56.dp)) {
                             Icon(AppIcons.Next, contentDescription = "Suivant", modifier = Modifier.size(36.dp))
+                        }
+                        IconButton(onClick = player::cycleRepeatMode) {
+                            Icon(
+                                if (repeatMode == RepeatMode.ONE) AppIcons.RepeatOne else AppIcons.Repeat,
+                                contentDescription =
+                                    when (repeatMode) {
+                                        RepeatMode.OFF -> "Répétition désactivée"
+                                        RepeatMode.ALL -> "Répéter la file"
+                                        RepeatMode.ONE -> "Répéter la chanson"
+                                    },
+                                tint = if (repeatMode == RepeatMode.OFF) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                     }
                     PlayerExtrasRow(player, onOpenEqualizer, onOpenCarMode)

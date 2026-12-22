@@ -43,6 +43,10 @@ interface AudioEngine {
 
     fun setPlaybackRate(rate: Float)
 
+    fun preload(track: PlayerTrack)
+
+    fun fadeIntoNextLoad(seconds: Float)
+
     fun setEqualizer(
         enabled: Boolean,
         gainsDb: FloatArray,

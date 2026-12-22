@@ -48,6 +48,9 @@ import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
 import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.player.PlayerOptions
+import moe.rukamori.archivetune.shared.player.QueueStore
+import moe.rukamori.archivetune.shared.listentogether.LtRole
 import moe.rukamori.archivetune.shared.ui.GifLoader
 import moe.rukamori.archivetune.shared.ui.LoopingVideo
 import moe.rukamori.archivetune.shared.ui.NativeLoopingVideo
@@ -82,7 +85,16 @@ fun MainViewController(
             onSongStarted = { song -> if (settings.current.recordHistory) library.recordPlay(song) },
             radioWhenQueueEnds = { settings.current.radioWhenQueueEnds },
             plexStreamUrl = plex::streamUrl,
+            options = {
+                val current = settings.current
+                val guest = ListenTogether.shared?.role?.value == LtRole.GUEST
+                PlayerOptions(if (guest) 0 else current.crossfadeSeconds, current.preloadNext, current.skipOnError, current.permanentShuffle && !guest)
+            },
         )
+    val queueStore = QueueStore(FileStorage())
+    if (settings.current.keepQueue) {
+        queueStore.load()?.let { saved -> player.restore(saved.songs.map { it.toSongItem() }, saved.index, saved.positionMs, saved.title) }
+    }
     SharedCatalog.editions = AlbumEditionService(UserDefaultsStorage())
     SharedCatalog.albumKinds = AlbumKindRepository(UserDefaultsStorage())
     SharedCatalog.newReleases = NewReleasesLoader(UserDefaultsStorage())
@@ -138,6 +150,7 @@ fun MainViewController(
             val key = song?.let { "${player.playGeneration}:${it.id}" }
             tracker.tick(song, key, player.isPlaying.value, Clock.System.now().toEpochMilliseconds())
             discord.onPlayback(player.currentSong, player.isPlaying.value, player.positionMs.value, player.durationMs.value)
+            if (settings.current.keepQueue) queueStore.save(player)
             delay(1000)
         }
     }

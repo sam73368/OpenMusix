@@ -70,6 +70,7 @@ fun SettingsScreen(
         item { ActionRow("Thème", "${ThemeCatalog.label(settings.themeId)} · ${ThemeCatalog.darkMode(settings.darkMode).label}") { navigator.push(Screen.Themes) } }
 
         item { SettingsSection("Lecture") }
+        item { ActionRow("Lecture et navigation", "Fondu, file d'attente, balayages, onglet de départ et taille de l'interface.") { navigator.push(Screen.PlaybackSettings) } }
         item { ActionRow("Égaliseur", if (EqualizerStore.shared.settings.value.enabled) "Activé" else "Désactivé") { navigator.push(Screen.Equalizer) } }
         item {
             SwitchRow(

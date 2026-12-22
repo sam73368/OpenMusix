@@ -24,6 +24,19 @@ import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.ui.resizedThumbnail
 import kotlin.time.Clock
 
+enum class RepeatMode {
+    OFF,
+    ALL,
+    ONE,
+}
+
+data class PlayerOptions(
+    val crossfadeSeconds: Int = 0,
+    val preloadNext: Boolean = true,
+    val skipOnError: Boolean = true,
+    val permanentShuffle: Boolean = false,
+)
+
 /**
  * Queue logic shared with every platform; the actual audio goes through [AudioEngine].
  *
@@ -37,6 +50,7 @@ class PlayerController(
     private val onSongStarted: (SongItem) -> Unit = {},
     private val radioWhenQueueEnds: () -> Boolean = { true },
     private val plexStreamUrl: suspend (String) -> String? = { null },
+    private val options: () -> PlayerOptions = { PlayerOptions() },
 ) : AudioEngineListener {
     private val _queue = MutableStateFlow<List<SongItem>>(emptyList())
     val queue: StateFlow<List<SongItem>> = _queue.asStateFlow()
@@ -71,6 +85,13 @@ class PlayerController(
     private val _speed = MutableStateFlow(1f)
     val speed: StateFlow<Float> = _speed.asStateFlow()
 
+    private val _repeatMode = MutableStateFlow(RepeatMode.OFF)
+    val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
+
+    private var restoredPositionMs: Long? = null
+    private var preloadedId: String? = null
+    private var fadedGeneration = -1
+
     private var sleepJob: Job? = null
 
     private var autoRadio = true
@@ -99,9 +120,15 @@ class PlayerController(
         if (songs.isEmpty()) return
         radioJob?.cancel()
         autoRadio = continueWithRadio && radioWhenQueueEnds()
-        _queue.value = songs
         _queueTitle.value = title
-        playIndex(startIndex.coerceIn(songs.indices), autoplay)
+        val start = startIndex.coerceIn(songs.indices)
+        if (options().permanentShuffle && autoplay && songs.size > 1) {
+            _queue.value = listOf(songs[start]) + (songs.take(start) + songs.drop(start + 1)).shuffled()
+            playIndex(0)
+        } else {
+            _queue.value = songs
+            playIndex(start, autoplay)
+        }
     }
 
     /** Plays one song followed by its YouTube Music radio. */
@@ -120,6 +147,8 @@ class PlayerController(
         _durationMs.value = (song.duration ?: 0) * 1000L
         _error.value = null
         loadGeneration++
+        restoredPositionMs = null
+        preloadedId = null
         if (song.id.isRadioMediaId()) {
             loadRadio(song, loadGeneration)
             updateNavigation()
@@ -212,20 +241,58 @@ class PlayerController(
         engine.setPlaybackRate(rate)
     }
 
+    fun restore(
+        songs: List<SongItem>,
+        index: Int,
+        positionMs: Long,
+        title: String?,
+    ) {
+        if (index !in songs.indices || _queue.value.isNotEmpty()) return
+        _queue.value = songs
+        _queueTitle.value = title
+        _currentIndex.value = index
+        _positionMs.value = positionMs
+        _durationMs.value = (songs[index].duration ?: 0) * 1000L
+        restoredPositionMs = positionMs
+        autoRadio = radioWhenQueueEnds() && !songs[index].id.isRadioMediaId() && !songs[index].id.isPlexId()
+    }
+
+    private fun resumeRestored(): Boolean {
+        val position = restoredPositionMs ?: return false
+        playIndex(_currentIndex.value)
+        if (position > 0 && currentSong?.id.isRadioMediaId().not()) seekTo(position)
+        return true
+    }
+
+    fun cycleRepeatMode() {
+        _repeatMode.value = RepeatMode.entries[(_repeatMode.value.ordinal + 1) % RepeatMode.entries.size]
+        updateNavigation()
+    }
+
+    fun shuffleUpcoming() {
+        val list = _queue.value
+        val played = _currentIndex.value + 1
+        if (list.size - played < 2) return
+        _queue.value = list.take(played) + list.drop(played).shuffled()
+        preloadedId = null
+    }
+
     fun play() {
-        if (currentSong != null) engine.play()
+        if (currentSong != null && !resumeRestored()) engine.play()
     }
 
     fun pause() = engine.pause()
 
     fun togglePlayPause() {
-        if (_isPlaying.value) engine.pause() else if (currentSong != null) engine.play()
+        if (_isPlaying.value) engine.pause() else play()
     }
 
     fun next() {
         val nextIndex = _currentIndex.value + 1
         if (nextIndex < _queue.value.size) {
             playIndex(nextIndex)
+        } else if (_repeatMode.value == RepeatMode.ALL && _queue.value.isNotEmpty()) {
+            playIndex(0)
         } else if (autoRadio) {
             currentSong?.let { extendWithRadio(it, playWhenLoaded = true) }
         }
@@ -241,6 +308,10 @@ class PlayerController(
 
     fun seekTo(positionMs: Long) {
         _positionMs.value = positionMs
+        if (restoredPositionMs != null) {
+            restoredPositionMs = positionMs
+            return
+        }
         engine.seekTo(positionMs)
     }
 
@@ -279,7 +350,7 @@ class PlayerController(
     }
 
     private fun maybeExtendQueue() {
-        if (!autoRadio) return
+        if (!autoRadio || _repeatMode.value == RepeatMode.ALL) return
         val remaining = _queue.value.size - 1 - _currentIndex.value
         if (remaining <= 2) _queue.value.lastOrNull()?.let { extendWithRadio(it) }
     }
@@ -306,7 +377,7 @@ class PlayerController(
 
     private fun updateNavigation() {
         engine.setQueueNavigation(
-            hasNext = _currentIndex.value < _queue.value.size - 1 || autoRadio,
+            hasNext = _currentIndex.value < _queue.value.size - 1 || autoRadio || _repeatMode.value == RepeatMode.ALL,
             hasPrevious = _currentIndex.value > 0,
         )
     }
@@ -328,6 +399,32 @@ class PlayerController(
     ) {
         _positionMs.value = positionMs
         if (durationMs > 0) _durationMs.value = durationMs
+        prepareNext(positionMs, durationMs)
+    }
+
+    private fun prepareNext(
+        positionMs: Long,
+        durationMs: Long,
+    ) {
+        val current = currentSong ?: return
+        val upcoming = _queue.value.getOrNull(_currentIndex.value + 1) ?: return
+        if (_repeatMode.value == RepeatMode.ONE || _sleepAtSongEnd.value) return
+        if (listOf(current.id, upcoming.id).any { it.isRadioMediaId() } || upcoming.id.isPlexId()) return
+        val announced = (current.duration ?: 0) * 1000L
+        val length = if (announced > 0 && durationMs > announced * 3 / 2) announced else durationMs
+        val remaining = length - positionMs
+        if (length <= 0 || remaining <= 0) return
+        val settings = options()
+        val fadeMs = settings.crossfadeSeconds * 1000L
+        if ((settings.preloadNext || fadeMs > 0) && remaining <= PRELOAD_BEFORE_MS && preloadedId != upcoming.id) {
+            preloadedId = upcoming.id
+            engine.preload(upcoming.toPlayerTrack())
+        }
+        if (fadeMs > 0 && _isPlaying.value && length > fadeMs * 4 && remaining <= fadeMs && fadedGeneration != loadGeneration) {
+            fadedGeneration = loadGeneration
+            engine.fadeIntoNextLoad(remaining / 1000f)
+            next()
+        }
     }
 
     override fun onTrackEnded() {
@@ -336,7 +433,7 @@ class PlayerController(
             engine.pause()
             return
         }
-        next()
+        if (_repeatMode.value == RepeatMode.ONE) playIndex(_currentIndex.value) else next()
     }
 
     override fun onError(message: String) {
@@ -351,12 +448,16 @@ class PlayerController(
         _isBuffering.value = false
         consecutiveErrors++
         // Skip unplayable tracks, but never loop forever on a dead queue.
-        if (consecutiveErrors < 3) next()
+        if (consecutiveErrors < 3 && options().skipOnError) next()
     }
 
     override fun onRemoteNext() = next()
 
     override fun onRemotePrevious() = previous()
+
+    private companion object {
+        const val PRELOAD_BEFORE_MS = 45_000L
+    }
 }
 
 fun SongItem.toPlayerTrack(): PlayerTrack =

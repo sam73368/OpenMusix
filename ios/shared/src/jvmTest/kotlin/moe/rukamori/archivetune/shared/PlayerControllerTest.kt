@@ -1,0 +1,167 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import moe.rukamori.archivetune.innertube.models.Artist
+import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.player.AudioEngine
+import moe.rukamori.archivetune.shared.player.AudioEngineListener
+import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.player.PlayerOptions
+import moe.rukamori.archivetune.shared.player.PlayerTrack
+import moe.rukamori.archivetune.shared.player.QueueStore
+import moe.rukamori.archivetune.shared.player.RepeatMode
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class PlayerControllerTest {
+    private class FakeEngine : AudioEngine {
+        val calls = mutableListOf<String>()
+
+        override fun setListener(listener: AudioEngineListener) = Unit
+
+        override fun load(
+            track: PlayerTrack,
+            autoplay: Boolean,
+        ) {
+            calls += "load ${track.id}"
+        }
+
+        override fun play() {
+            calls += "play"
+        }
+
+        override fun pause() {
+            calls += "pause"
+        }
+
+        override fun seekTo(positionMs: Long) {
+            calls += "seek $positionMs"
+        }
+
+        override fun stop() = Unit
+
+        override fun setPlaybackRate(rate: Float) = Unit
+
+        override fun preload(track: PlayerTrack) {
+            calls += "preload ${track.id}"
+        }
+
+        override fun fadeIntoNextLoad(seconds: Float) {
+            calls += "fade $seconds"
+        }
+
+        override fun setEqualizer(
+            enabled: Boolean,
+            gainsDb: FloatArray,
+            preampDb: Float,
+            bassBoostDb: Float,
+            balance: Float,
+        ) = Unit
+
+        override fun setQueueNavigation(
+            hasNext: Boolean,
+            hasPrevious: Boolean,
+        ) = Unit
+    }
+
+    private val engine = FakeEngine()
+    private var options = PlayerOptions()
+    private val player = PlayerController(engine, CoroutineScope(Dispatchers.Unconfined), radioWhenQueueEnds = { false }, options = { options })
+
+    private fun songs(vararg ids: String) = ids.map { SongItem(id = it, title = it, artists = listOf(Artist("A", null)), duration = 200, thumbnail = "") }
+
+    private fun progress(
+        positionMs: Long,
+        durationMs: Long = 200_000,
+    ) {
+        player.onPlaybackStateChanged(isPlaying = true, isBuffering = false)
+        player.onProgress(positionMs, durationMs)
+    }
+
+    @Test
+    fun nextSongIsPreparedOnceThenFaded() {
+        options = PlayerOptions(crossfadeSeconds = 6)
+        player.playQueue(songs("a", "b"))
+        progress(100_000)
+        assertEquals(listOf("load a"), engine.calls)
+        progress(160_000)
+        progress(160_500)
+        assertEquals(listOf("load a", "preload b"), engine.calls)
+        progress(194_000)
+        assertEquals(listOf("load a", "preload b", "fade 6.0", "load b"), engine.calls)
+        progress(195_000)
+        assertEquals("load b", engine.calls.last())
+    }
+
+    @Test
+    fun doubledDurationUsesTheAnnouncedOne() {
+        options = PlayerOptions(crossfadeSeconds = 5)
+        player.playQueue(songs("a", "b"))
+        progress(196_000, 400_000)
+        assertTrue("fade 4.0" in engine.calls)
+    }
+
+    @Test
+    fun repeatModes() {
+        player.playQueue(songs("a", "b"), 1)
+        player.onTrackEnded()
+        assertEquals(1, player.currentIndex.value)
+        assertEquals(listOf("load b"), engine.calls)
+        player.cycleRepeatMode()
+        assertEquals(RepeatMode.ALL, player.repeatMode.value)
+        player.onTrackEnded()
+        assertEquals("load a", engine.calls.last())
+        player.cycleRepeatMode()
+        player.onTrackEnded()
+        assertEquals(0, player.currentIndex.value)
+        assertEquals(listOf("load b", "load a", "load a"), engine.calls)
+    }
+
+    @Test
+    fun permanentShuffleStartsWithTheChosenSong() {
+        options = PlayerOptions(permanentShuffle = true)
+        val all = songs("a", "b", "c", "d", "e")
+        player.playQueue(all, 2)
+        assertEquals("c", player.currentSong?.id)
+        assertEquals(all.map { it.id }.toSet(), player.queue.value.map { it.id }.toSet())
+        assertEquals(5, player.queue.value.size)
+        player.playQueue(all, 2, autoplay = false)
+        assertEquals(all, player.queue.value)
+    }
+
+    @Test
+    fun queueComesBackWhereItWas() {
+        val storage = InMemoryStorage()
+        player.playQueue(songs("a", "b", "c"), 1, title = "Disque")
+        progress(47_000)
+        QueueStore(storage).save(player)
+        val saved = QueueStore(storage).load()!!
+        val otherEngine = FakeEngine()
+        val other = PlayerController(otherEngine, CoroutineScope(Dispatchers.Unconfined), radioWhenQueueEnds = { false })
+        other.restore(saved.songs.map { it.toSongItem() }, saved.index, saved.positionMs, saved.title)
+        assertEquals("b", other.currentSong?.id)
+        assertEquals("Disque", other.queueTitle.value)
+        assertTrue(otherEngine.calls.isEmpty())
+        other.togglePlayPause()
+        assertEquals(listOf("load b", "seek 40000"), otherEngine.calls)
+    }
+
+    @Test
+    fun errorsStopWhenSkippingIsOff() {
+        options = PlayerOptions(skipOnError = false)
+        player.playQueue(songs("a", "b"))
+        player.onError("illisible")
+        assertEquals(0, player.currentIndex.value)
+        assertEquals("illisible", player.error.value)
+    }
+}
