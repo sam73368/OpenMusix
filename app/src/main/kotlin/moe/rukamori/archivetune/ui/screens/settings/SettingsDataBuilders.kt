@@ -76,6 +76,7 @@ import moe.rukamori.archivetune.constants.LiquidGlassNavBarEnabledKey
 import moe.rukamori.archivetune.constants.SukisuLiquidGlassNavBarKey
 import moe.rukamori.archivetune.constants.NavigationBarFrostedBlurKey
 import moe.rukamori.archivetune.constants.PauseListenHistoryKey
+import moe.rukamori.archivetune.constants.PlexReportPlaysKey
 import moe.rukamori.archivetune.constants.PauseOnDeviceMuteKey
 import moe.rukamori.archivetune.constants.PauseSearchHistoryKey
 import moe.rukamori.archivetune.constants.PermanentShuffleKey
@@ -853,6 +854,8 @@ fun buildSettingsGroups(
             children = listOf(
                 SettingsChild(stringResource(R.string.plex_sign_in), "plex_sign_in", listOf("plex login", "plex sign in", "connect plex")),
                 SettingsChild(stringResource(R.string.google_drive_sync_run_now), "plex_sync", listOf("plex sync", "refresh plex library")),
+                SettingsChild(stringResource(R.string.plex_report_plays), "plex_report_plays", listOf("plex play count", "plex history", "scrobble plex")) { SearchResultSwitch(PlexReportPlaysKey, true) },
+                SettingsChild(stringResource(R.string.plex_reduced_quality), "plex_reduced_quality", listOf("plex quality", "plex data saver", "plex mobile data", "transcode")),
                 SettingsChild(stringResource(R.string.cast_disconnect), "plex_sign_out", listOf("plex logout", "disconnect plex")),
             ),
         )

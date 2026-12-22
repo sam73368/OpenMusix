@@ -1038,32 +1038,35 @@ public fun PlaylistMenu(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
 
-                    HorizontalDivider(
-                        modifier = dividerModifier,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        thickness = 0.5.dp,
-                    )
+                    // A Plex playlist mirrors the server: deleted here, it would come back at the next sync.
+                    if (!moe.rukamori.archivetune.plex.isPlexPlaylistId(playlist.playlist.id)) {
+                        HorizontalDivider(
+                            modifier = dividerModifier,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            thickness = 0.5.dp,
+                        )
 
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = stringResource(R.string.delete),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        leadingContent = {
-                            Icon(
-                                painter = painterResource(R.drawable.delete),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        modifier =
-                            Modifier.clickable {
-                                showDeletePlaylistDialog = true
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    text = stringResource(R.string.delete),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
                             },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
+                            leadingContent = {
+                                Icon(
+                                    painter = painterResource(R.drawable.delete),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                            modifier =
+                                Modifier.clickable {
+                                    showDeletePlaylistDialog = true
+                                },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
+                    }
                 }
             }
         }

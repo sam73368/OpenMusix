@@ -49,6 +49,12 @@ private const val PLEX_TRACK_PREFIX = "$PLEX_MEDIA_ID_SCHEME://track/"
 const val PLEX_ARTIST_ID_PREFIX = "LAplex"
 const val PLEX_ALBUM_ID_PREFIX = "PLEXALBUM"
 
+/** Followed by the playlist's number on the server, which no generated playlist id can contain. */
+const val PLEX_PLAYLIST_ID_PREFIX = "LPplex"
+
+fun isPlexPlaylistId(id: String): Boolean =
+    id.startsWith(PLEX_PLAYLIST_ID_PREFIX) && id.getOrNull(PLEX_PLAYLIST_ID_PREFIX.length)?.isDigit() == true
+
 fun plexTrackMediaId(
     machineId: String,
     ratingKey: String,
@@ -83,7 +89,7 @@ object PlexSession {
         val token: String,
     )
 
-    private val partKeys = ConcurrentHashMap<String, String>()
+    private val files = ConcurrentHashMap<String, PlexFile>()
     private val lock = ReentrantLock()
 
     @Volatile
@@ -112,15 +118,12 @@ object PlexSession {
         return created
     }
 
-    fun rememberPartKey(
-        ratingKey: String,
-        partKey: String,
-    ) {
-        partKeys[ratingKey] = partKey
+    fun rememberFile(track: PlexTrack) {
+        track.file()?.let { files[track.ratingKey] = it }
     }
 
     fun forget() {
-        partKeys.clear()
+        files.clear()
         active = null
         refreshed = null
     }
@@ -302,13 +305,72 @@ object PlexSession {
         val ratingKey = plexRatingKeyOf(mediaId) ?: throw IOException("Not a Plex track: $mediaId")
         val baseUri = baseUriBlocking(context, force)
         val token = serverToken(context) ?: throw IOException("Plex server not connected")
-        val partKey =
-            partKeys[ratingKey]
-                ?: PlexClient.partKeyBlocking(clientId(context), baseUri, token, ratingKey)?.also {
-                    partKeys[ratingKey] = it
-                }
-                ?: throw IOException("Plex track $ratingKey has no playable file")
-        return PlexClient.streamUrl(baseUri, token, partKey)
+        return PlexClient.streamUrl(baseUri, token, file(context, baseUri, token, ratingKey).partKey)
+    }
+
+    private fun file(
+        context: Context,
+        baseUri: String,
+        token: String,
+        ratingKey: String,
+    ): PlexFile =
+        files[ratingKey]
+            ?: PlexClient.fileBlocking(clientId(context), baseUri, token, ratingKey)?.also { files[ratingKey] = it }
+            ?: throw IOException("Plex track $ratingKey has no playable file")
+
+    fun fileBlocking(
+        context: Context,
+        mediaId: String,
+    ): PlexFile {
+        val ratingKey = plexRatingKeyOf(mediaId) ?: throw IOException("Not a Plex track: $mediaId")
+        files[ratingKey]?.let { return it }
+        val baseUri = baseUriBlocking(context)
+        val token = serverToken(context) ?: throw IOException("Plex server not connected")
+        return file(context, baseUri, token, ratingKey)
+    }
+
+    /** Asks the server to convert the track, and returns the address of the converted stream. */
+    fun reducedStreamUrlBlocking(
+        context: Context,
+        mediaId: String,
+        session: String,
+        offsetSeconds: String,
+    ): String {
+        val ratingKey = plexRatingKeyOf(mediaId) ?: throw IOException("Not a Plex track: $mediaId")
+        val baseUri = baseUriBlocking(context)
+        val token = serverToken(context) ?: throw IOException("Plex server not connected")
+        return PlexClient.reducedStreamUrlBlocking(
+            clientId = clientId(context),
+            baseUri = baseUri,
+            token = token,
+            ratingKey = ratingKey,
+            session = session,
+            offsetSeconds = offsetSeconds,
+            bitrateKbps = PlexLowData.BITRATE_KBPS,
+        )
+    }
+
+    /** Lets the server drop a conversion nobody reads any more. Never blocks. */
+    fun stopReducedStream(
+        context: Context,
+        session: String,
+    ) {
+        val baseUri = active?.uri ?: return
+        PlexClient.stopReducedStream(clientId(context), baseUri, serverToken(context) ?: return, session)
+    }
+
+    fun reportTimelineBlocking(
+        context: Context,
+        mediaId: String,
+        state: String,
+        positionMs: Long,
+        durationMs: Long,
+        session: String,
+    ) {
+        val ratingKey = plexRatingKeyOf(mediaId) ?: return
+        val baseUri = baseUriBlocking(context)
+        val token = serverToken(context) ?: return
+        PlexClient.reportTimelineBlocking(clientId(context), baseUri, token, ratingKey, state, positionMs, durationMs, session)
     }
 }
 

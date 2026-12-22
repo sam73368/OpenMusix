@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plex_report_plays">Report plays to Plex</string>
+    <string name="plex_report_plays_description">Songs played here count in your server\'s play counts and history</string>
+    <string name="plex_reduced_quality">Reduced quality on mobile data</string>
+    <string name="plex_reduced_quality_on">Active with low data mode: your server converts heavy files to MP3 128 kbps. Downloads keep the original.</string>
+    <string name="plex_reduced_quality_off">Off, because low data mode is off. Tap to change it.</string>
+    <string name="plex_reduced_quality_used">Active with low data mode. Last song on mobile data: MP3 128 kbps.</string>
+    <string name="plex_reduced_quality_refused">Your server refused to convert the last song on mobile data. The original was played.</string>
+    <string name="podcast_speed">Speed of this show</string>
+    <string name="podcast_episode_finished">Played</string>
+    <string name="podcast_episode_started">Started</string>
+    <plurals name="podcast_minutes_left">
+        <item quantity="one">%1$d min left</item>
+        <item quantity="other">%1$d min left</item>
+    </plurals>
+</resources>
