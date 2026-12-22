@@ -7943,3 +7943,17 @@ Work Log:
 - The macOS steps moved to `.github/workflows/ios_app.yml`, which takes the runner as an input. `build_ios.yml` calls it with `macos-26`, then with `macos-26-intel` only when no runner picked the first call up (its `started` output stays empty).
 - 17.9 was released without an IPA for that reason. Nothing compiled locally.
 Stage Summary: part of 19.4.
+
+---
+Task ID: IOS-PLEX-AND-PODCASTS
+Agent: Claude (Samy's fork)
+Task: iPhone port of 18.6: Plex reduced quality in low-data mode only, play reports, server playlists; podcast resume and speed per show.
+Work Log:
+- `plex/PlexLowData.kt`: AAC 128 kbps over HLS (`start.m3u8`), which AVPlayer reads and seeks natively; Android uses MP3 over HTTP. `PlexStore.streamUrl` picks it when `lowDataActive()` and the file is 170 kbps or more.
+- A refusal, or a stream AVPlayer cannot read, goes back to the original through `PlayerController.retryOutside`, at the same position.
+- `AppSettings.lowDataMode` (on by default, like Android) only affects Plex. `PlatformServices.isMeteredNetwork` comes from `NWPathMonitor`.
+- `player/PlaybackProgressTracker.kt` feeds `PlexTimeline` and `PodcastStore`; `PodcastMemory` gives the player the resume position and the show's speed. Both podcast stores are in the backup.
+- `SavedSong.isPodcast` keeps episodes recognizable in the saved queue.
+- The equalizer tap does not work on HLS, so it is bypassed for a converted song.
+- Tests: additions to `PlexTest`, `PodcastTest` and `PlayerControllerTest`. Nothing compiled locally, not tried on a real Plex server.
+Stage Summary: version 19.9, notes in release-notes/19.9.md.

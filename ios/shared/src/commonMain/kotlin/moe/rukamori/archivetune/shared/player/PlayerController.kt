@@ -57,6 +57,8 @@ class PlayerController(
     private val outsideStreamUrl: suspend (String) -> String? = { null },
     private val options: () -> PlayerOptions = { PlayerOptions() },
     private val mixPlan: (current: SongItem, upcoming: SongItem, durationMs: Long) -> AutoMixPlan? = { _, _, _ -> null },
+    private val podcasts: PodcastMemory? = null,
+    private val retryOutside: (songId: String, started: Boolean) -> Boolean = { _, _ -> false },
     private val similarSongs: suspend (String) -> List<SongItem> = { id -> YouTube.next(WatchEndpoint(videoId = id)).getOrNull()?.items.orEmpty() },
 ) : AudioEngineListener {
     private val _queue = MutableStateFlow<List<SongItem>>(emptyList())
@@ -95,6 +97,8 @@ class PlayerController(
     private val _repeatMode = MutableStateFlow(RepeatMode.OFF)
     val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
 
+    private var musicSpeed = 1f
+    private var activeUntilMs = 0L
     private var restoredPositionMs: Long? = null
     private var preloadedId: String? = null
     private var fadedGeneration = -1
@@ -165,7 +169,9 @@ class PlayerController(
         fromMs: Long,
     ) {
         val song = _queue.value.getOrNull(index) ?: return
+        val startMs = if (fromMs > 0) fromMs else podcasts?.resumeMs(song) ?: 0L
         _currentIndex.value = index
+        applySpeed(song)
         _positionMs.value = 0L
         _durationMs.value = (song.duration ?: 0) * 1000L
         _error.value = null
@@ -180,13 +186,13 @@ class PlayerController(
             return
         }
         if (song.id.isOutsideYouTube()) {
-            loadOutside(song, loadGeneration, autoplay, fromMs)
+            loadOutside(song, loadGeneration, autoplay, startMs)
             onSongStarted(song)
             updateNavigation()
             return
         }
         engine.load(song.toPlayerTrack(), autoplay = autoplay)
-        if (fromMs > 0) seekTo(fromMs)
+        if (startMs > 0) seekTo(startMs)
         onSongStarted(song)
         updateNavigation()
         maybeExtendQueue()
@@ -265,7 +271,24 @@ class PlayerController(
         _sleepAtSongEnd.value = false
     }
 
+    /** During a podcast, the speed is remembered for its show and leaves music alone. */
     fun setSpeed(rate: Float) {
+        val song = currentSong
+        if (podcasts != null && song?.isPodcast == true) podcasts.onSpeedChosen(song, rate) else musicSpeed = rate
+        changeRate(rate)
+    }
+
+    /** To call when a show's speed was changed outside the player. */
+    fun refreshSpeed() {
+        currentSong?.let(::applySpeed)
+    }
+
+    private fun applySpeed(song: SongItem) {
+        val rate = podcasts?.speed(song) ?: musicSpeed
+        if (rate != _speed.value) changeRate(rate)
+    }
+
+    private fun changeRate(rate: Float) {
         _speed.value = rate
         engine.setPlaybackRate(rate)
     }
@@ -280,6 +303,7 @@ class PlayerController(
         _queue.value = songs
         _queueTitle.value = title
         _currentIndex.value = index
+        applySpeed(songs[index])
         _positionMs.value = positionMs
         _durationMs.value = (songs[index].duration ?: 0) * 1000L
         restoredPositionMs = positionMs
@@ -418,6 +442,8 @@ class PlayerController(
         isPlaying: Boolean,
         isBuffering: Boolean,
     ) {
+        // The engine may report a stop just before the error that caused it.
+        if (_isPlaying.value || _isBuffering.value) activeUntilMs = Clock.System.now().toEpochMilliseconds() + ERROR_WINDOW_MS
         _isPlaying.value = isPlaying
         _isBuffering.value = isBuffering
         if (isPlaying) consecutiveErrors = 0
@@ -541,6 +567,11 @@ class PlayerController(
             _isBuffering.value = false
             return
         }
+        if (current != null && current.id.isOutsideYouTube() && retryOutside(current.id, _positionMs.value > 0L)) {
+            val wasActive = _isPlaying.value || _isBuffering.value || Clock.System.now().toEpochMilliseconds() < activeUntilMs
+            loadOutside(current, loadGeneration, autoplay = wasActive, fromMs = _positionMs.value)
+            return
+        }
         _error.value = message
         _isBuffering.value = false
         consecutiveErrors++
@@ -553,6 +584,7 @@ class PlayerController(
     override fun onRemotePrevious() = previous()
 
     private companion object {
+        const val ERROR_WINDOW_MS = 2_000L
         const val PRELOAD_BEFORE_MS = 45_000L
         const val MIX_PREPARE_MS = 30_000L
         const val MIX_MIN_SONG_MS = 40_000L

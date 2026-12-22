@@ -53,6 +53,7 @@ import moe.rukamori.archivetune.shared.radio.LocalRadioFavorites
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.ui.screens.PlexAlbumScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlexArtistScreen
+import moe.rukamori.archivetune.shared.ui.screens.PlexPlaylistScreen
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.scrobble.LocalScrobble
 import moe.rukamori.archivetune.shared.scrobble.ScrobbleStore
@@ -232,6 +233,7 @@ fun App(
                                 is Screen.SmartPlaylist -> SmartPlaylistScreen(screen, navigator, player, padding)
                                 is Screen.SmartPlaylistEditor -> SmartPlaylistEditorScreen(screen, navigator, padding)
                                 is Screen.PlexArtist -> PlexArtistScreen(screen, navigator, padding)
+                                is Screen.PlexPlaylist -> PlexPlaylistScreen(screen, navigator, player, padding)
                                 is Screen.PlexAlbum -> PlexAlbumScreen(screen, navigator, player, padding)
                                 null ->
                                     when (navigator.tab.value) {
