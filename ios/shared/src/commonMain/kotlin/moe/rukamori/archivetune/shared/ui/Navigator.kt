@@ -49,6 +49,8 @@ sealed interface Screen {
 
     data object ListenTogether : Screen
 
+    data object PlayerLook : Screen
+
     data object Discord : Screen
 
     data object MusicRecognition : Screen

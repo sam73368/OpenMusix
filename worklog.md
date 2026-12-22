@@ -7861,3 +7861,16 @@ Work Log:
 - SoundCloud (`shared/soundcloud`): search tab, artist and set screens, playback through the web player's public API as on Android. Only plain progressive or HLS streams are used; encrypted and snipped ones are skipped. Not ported: SoundCloud sign-in and using it as a replacement source for YouTube songs.
 - `PlayerController.loadOutside` serves Plex and SoundCloud ids, and a restored queue now resumes them at the saved position.
 Stage Summary: version 17.9, notes in release-notes/17.9.md.
+
+---
+Task ID: IOS-PLAYER-LOOKS
+Agent: Claude (Samy's fork)
+Task: Player designs, Automix, silence skipping, Smart Shuffle and listen-together notifications on iOS.
+Work Log:
+- `shared/automix` ports Android's planner and DSP; `SongAudioFiles.swift` downloads and decodes the audio the analysis needs, `AudioEngineImpl.swift` plays the blend on two players with filters in `Equalizer.swift`.
+- `shared/listentogether/LtNotifications.kt` with `RoomNotifications.swift`: messages with a reply field, join requests with approve and reject. iOS delivers them in the background only while music keeps the app alive.
+- `settings/PlayerLook.kt`: designs, V4 backgrounds and slider styles. An empty `playerDesign` falls back on the older `immersivePlayer` switch, so existing installs keep their player.
+- `PlayerDesigns.kt` redraws Apple Music, Contenu étendu, Éditorial, Looper and Petit from one `PlayerFace`; lyrics and queue reuse the standard layout. `PlaybackSlider.kt` and `PlayerBackdrops.kt` hold sliders and backgrounds.
+- Not ported: BitChord, TikTok, SimpMusic and SpatialFlow designs, Apple Music Classic, custom image background.
+- Tests: `AutoMixTest`, `PlayerLookTest`, additions to `ListenTogetherTest` and `PlayerControllerTest`. Nothing compiled locally. `LiveYouTubeTest` can fail when YouTube refuses the runner's address (403 "Sorry").
+Stage Summary: version 18.4, notes in release-notes/18.4.md.
