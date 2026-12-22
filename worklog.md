@@ -7861,3 +7861,13 @@ Work Log:
 - SoundCloud (`shared/soundcloud`): search tab, artist and set screens, playback through the web player's public API as on Android. Only plain progressive or HLS streams are used; encrypted and snipped ones are skipped. Not ported: SoundCloud sign-in and using it as a replacement source for YouTube songs.
 - `PlayerController.loadOutside` serves Plex and SoundCloud ids, and a restored queue now resumes them at the saved position.
 Stage Summary: version 17.9, notes in release-notes/17.9.md.
+
+---
+Task ID: SIDESTORE-SOURCE-CARRY-OVER
+Agent: Claude (Samy's fork)
+Task: Keep the SideStore source reachable when a release has no IPA.
+Work Log:
+- Release 17.9 shipped without an IPA (no macOS runner), so `releases/latest/download/openmusix-sidestore.json` answered 404.
+- `fork-update.yml` now republishes the previous source in that case, and pruning keeps the release whose IPA it points to.
+- Checked by running the lookup and tag extraction against the live releases; the full workflow only runs on the next release.
+Stage Summary: workflow only, no app change, no version bump.
