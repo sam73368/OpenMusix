@@ -83,6 +83,9 @@ interface PlatformServices : SongFiles {
 
     fun isInForeground(): Boolean = true
 
+    /** Mobile data, a personal hotspot, or iOS's own Low Data Mode. */
+    fun isMeteredNetwork(): Boolean = false
+
     fun alarmsSupported(): Boolean
 
     fun scheduleAlarm(

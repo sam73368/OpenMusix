@@ -158,12 +158,76 @@ fun PlexLibrary(navigator: Navigator) {
         PlexAccountCard()
         if (state is PlexState.Connected) {
             PlexSyncRow(navigator)
+            PlexPlaylists(navigator)
             val (artists, error, retry) = rememberPlexLoad("plex-artists") { plex.api.artists(it) }
             when {
                 error != null -> ErrorBox(error, onRetry = retry)
                 artists == null -> LoadingBox()
                 artists.isEmpty() -> PlexNote("Aucun artiste dans ta bibliothèque Plex.")
                 else -> artists.forEach { artist -> PlexArtistRow(artist, plex) { navigator.push(Screen.PlexArtist(artist.ratingKey, artist.title)) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlexPlaylists(navigator: Navigator) {
+    val plex = LocalPlex.current
+    val (playlists) = rememberPlexLoad("plex-playlists") { plex.api.playlists(it) }
+    if (playlists.isNullOrEmpty()) return
+    SectionTitle("Playlists du serveur")
+    playlists.forEach { playlist ->
+        PlexRow(
+            thumbnail = plex.server?.let { PlexApi.thumbUrl(it, playlist.thumb, 200) },
+            title = playlist.title,
+            subtitle = playlist.count?.let { if (it > 1) "$it chansons" else "$it chanson" } ?: "Playlist · Plex",
+            shape = RoundedCornerShape(8.dp),
+            onClick = { navigator.push(Screen.PlexPlaylist(playlist.ratingKey, playlist.title)) },
+        )
+    }
+    SectionTitle("Artistes")
+}
+
+@Composable
+fun PlexPlaylistScreen(
+    screen: Screen.PlexPlaylist,
+    navigator: Navigator,
+    player: PlayerController,
+    contentPadding: PaddingValues,
+) {
+    val plex = LocalPlex.current
+    val currentId = player.currentSongIdState()
+    val (tracks, error, retry) = rememberPlexLoad(screen.ratingKey) { plex.api.playlistTracks(it, screen.ratingKey) }
+    val songs = remember(tracks) { tracks?.map(plex::toSongItem) }
+    LazyColumn(contentPadding = contentPadding) {
+        item { ScreenHeader(title = screen.title, onBack = navigator::back) }
+        when {
+            error != null -> item { ErrorBox(error, onRetry = retry) }
+            songs == null -> item { LoadingBox() }
+            songs.isEmpty() -> item { PlexNote("Aucune chanson.") }
+            else -> {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = { player.playQueue(songs, 0, title = screen.title, continueWithRadio = false) }) {
+                            Icon(AppIcons.Play, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Lecture")
+                        }
+                        OutlinedButton(onClick = { player.playQueue(songs.shuffled(), 0, title = screen.title, continueWithRadio = false) }) {
+                            Icon(AppIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Aléatoire")
+                        }
+                    }
+                }
+                // A playlist may hold the same song twice, so its position is the key.
+                itemsIndexed(songs, key = { index, _ -> index }) { index, song ->
+                    SongRow(
+                        song = song,
+                        isCurrent = currentId == song.id,
+                        onClick = { player.playQueue(songs, index, title = screen.title, continueWithRadio = false) },
+                    )
+                }
             }
         }
     }

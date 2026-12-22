@@ -49,12 +49,17 @@ import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.plex.PlexStore
 import moe.rukamori.archivetune.shared.plex.PlexSync
+import moe.rukamori.archivetune.shared.plex.PlexTimeline
+import moe.rukamori.archivetune.shared.plex.isPlexId
+import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.radio.RadioLogos
 import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
 import moe.rukamori.archivetune.shared.player.AudioEngine
+import moe.rukamori.archivetune.shared.player.PlayState
+import moe.rukamori.archivetune.shared.player.PlaybackProgressTracker
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.player.PlayerOptions
 import moe.rukamori.archivetune.shared.player.QueueStore
@@ -89,6 +94,9 @@ fun MainViewController(
     RadioDirectory.storage = FileStorage()
     RadioLogos.shared = RadioLogos(FileStorage())
     val plex = PlexStore(platform, UserDefaultsStorage(), scope)
+    plex.lowDataActive = { settings.current.lowDataMode && platform.isMeteredNetwork() }
+    val plexTimeline = PlexTimeline(plex, scope)
+    val podcasts = PodcastStore(UserDefaultsStorage()).also { PodcastStore.shared = it }
     PlexSync.shared = PlexSync(plex, FileStorage(), scope).also { it.start() }
     val autoMix = AutoMix(SongAnalyzer(engine, scope, FileStorage()))
     val player =
@@ -111,6 +119,8 @@ fun MainViewController(
                 )
             },
             mixPlan = autoMix::plan,
+            podcasts = podcasts,
+            retryOutside = { id, started -> id.isPlexId() && plex.onStreamFailed(id, started) },
         )
     val queueStore = QueueStore(FileStorage())
     if (settings.current.keepQueue) {
@@ -171,6 +181,15 @@ fun MainViewController(
             },
             timing = { scrobble.settings.value.timing },
         )
+    val progressTracker =
+        PlaybackProgressTracker(follows = { it.isPodcast || it.id.isPlexId() }) { song, state, positionMs, durationMs ->
+            if (song.isPodcast) podcasts.record(song.id, positionMs, durationMs, flush = state != PlayState.PLAYING)
+            // Not when the same song starts over: its conversion is already a new one.
+            if (state == PlayState.STOPPED && player.currentSong?.id != song.id) plex.endReducedStream(song.id)
+            if (song.id.isPlexId() && settings.current.plexReportPlays && settings.current.recordHistory) {
+                plexTimeline.report(song.id, state, positionMs, durationMs)
+            }
+        }
     scope.launch {
         scrobble.flushPending()
         while (isActive) {
@@ -182,7 +201,9 @@ fun MainViewController(
             }
             val song = player.currentSong?.takeUnless { it.id.isRadioMediaId() }
             val key = song?.let { "${player.playGeneration}:${it.id}" }
-            tracker.tick(song, key, player.isPlaying.value, Clock.System.now().toEpochMilliseconds())
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            tracker.tick(song, key, player.isPlaying.value, nowMs)
+            progressTracker.tick(song, key, player.isPlaying.value, player.isBuffering.value, player.positionMs.value, player.durationMs.value, nowMs)
             discord.onPlayback(player.currentSong, player.isPlaying.value, player.positionMs.value, player.durationMs.value)
             if (settings.current.keepQueue) queueStore.save(player)
             delay(1000)

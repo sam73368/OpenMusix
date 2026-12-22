@@ -6,11 +6,24 @@
 //
 
 import Foundation
+import Network
 import Shared
 import UIKit
 
 /// iOS side of the shared `PlatformServices`.
 final class PlatformServicesImpl: NSObject, PlatformServices {
+    private let networkMonitor = NWPathMonitor()
+
+    override init() {
+        super.init()
+        networkMonitor.start(queue: DispatchQueue(label: "openmusix.network"))
+    }
+
+    func isMeteredNetwork() -> Bool {
+        let path = networkMonitor.currentPath
+        return path.isExpensive || path.isConstrained || path.usesInterfaceType(.cellular)
+    }
+
     func signingExpiryEpochMs() -> Int64 {
         guard let date = ProvisioningProfile.expirationDate() else { return 0 }
         return Int64(date.timeIntervalSince1970 * 1000)

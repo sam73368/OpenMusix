@@ -26,12 +26,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,8 +54,12 @@ import moe.rukamori.archivetune.innertube.pages.BrowseResult
 import moe.rukamori.archivetune.innertube.pages.MoodAndGenres
 import moe.rukamori.archivetune.innertube.pages.PodcastPage
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.podcast.EpisodeProgress
+import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.podcast.playEpisodes
 import moe.rukamori.archivetune.shared.podcast.playItem
+import moe.rukamori.archivetune.shared.podcast.podcastShowKey
+import moe.rukamori.archivetune.shared.podcast.toSongItem
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.ErrorBox
 import moe.rukamori.archivetune.shared.ui.ItemCard
@@ -65,6 +71,7 @@ import moe.rukamori.archivetune.shared.ui.SectionTitle
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 import moe.rukamori.archivetune.shared.ui.currentSongIdState
 import moe.rukamori.archivetune.shared.ui.formatDuration
+import moe.rukamori.archivetune.shared.ui.player.formatSpeed
 
 object MoodsCache {
     private val mutex = Mutex()
@@ -218,6 +225,9 @@ fun PodcastScreen(
     var loadingMore by remember(screen) { mutableStateOf(false) }
     var expanded by remember(screen) { mutableStateOf(false) }
     val currentId = player.currentSongIdState()
+    val progress by PodcastStore.shared.progress.collectAsState()
+    val speeds by PodcastStore.shared.speeds.collectAsState()
+    val appSpeed by player.speed.collectAsState()
 
     LaunchedEffect(screen, reload) {
         error = null
@@ -278,12 +288,26 @@ fun PodcastScreen(
                         }
                     }
                 }
+                episodes.firstOrNull()?.toSongItem()?.podcastShowKey()?.let { show ->
+                    item {
+                        val playingShow = player.currentSong?.podcastShowKey() == show
+                        ChoiceChips(
+                            title = "Vitesse de cette émission",
+                            choices = PodcastStore.speedOptions.map { it to formatSpeed(it) },
+                            selected = speeds[show] ?: if (playingShow) appSpeed else 1f,
+                        ) { speed ->
+                            PodcastStore.shared.setSpeed(show, speed)
+                            player.refreshSpeed()
+                        }
+                    }
+                }
                 item { SectionTitle("Épisodes") }
                 if (episodes.isEmpty()) item { EmptyText("Ce podcast n'a pas encore d'épisode.") }
                 items(episodes, key = { "ep-${it.id}" }) { episode ->
                     EpisodeRow(
                         episode = episode,
                         isCurrent = currentId == episode.id,
+                        progress = progress[episode.id],
                         onClick = { player.playEpisodes(episodes, episodes.indexOf(episode), current.podcast.title) },
                     )
                 }
@@ -298,10 +322,18 @@ fun PodcastScreen(
     }
 }
 
+private fun progressText(progress: EpisodeProgress): String {
+    if (progress.finished) return "Écouté"
+    if (progress.durationMs <= 0L) return "Commencé"
+    val minutes = ((progress.durationMs - progress.positionMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+    return if (minutes > 1L) "$minutes min restantes" else "1 min restante"
+}
+
 @Composable
 private fun EpisodeRow(
     episode: EpisodeItem,
     isCurrent: Boolean,
+    progress: EpisodeProgress?,
     onClick: () -> Unit,
 ) {
     Row(
@@ -322,6 +354,12 @@ private fun EpisodeRow(
             val meta = listOfNotNull(episode.dateText, episode.durationText ?: episode.duration?.let { formatDuration(it * 1000L) }).joinToString(" • ")
             if (meta.isNotBlank()) {
                 Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            progress?.let {
+                Text(progressText(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                if (!it.finished && it.durationMs > 0L) {
+                    LinearProgressIndicator(progress = { it.fraction }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                }
             }
             episode.description?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
