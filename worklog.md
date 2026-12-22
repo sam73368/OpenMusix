@@ -7861,3 +7861,25 @@ Work Log:
 - SoundCloud (`shared/soundcloud`): search tab, artist and set screens, playback through the web player's public API as on Android. Only plain progressive or HLS streams are used; encrypted and snipped ones are skipped. Not ported: SoundCloud sign-in and using it as a replacement source for YouTube songs.
 - `PlayerController.loadOutside` serves Plex and SoundCloud ids, and a restored queue now resumes them at the saved position.
 Stage Summary: version 17.9, notes in release-notes/17.9.md.
+
+---
+Task ID: SIDESTORE-SOURCE-CARRY-OVER
+Agent: Claude (Samy's fork)
+Task: Keep the SideStore source reachable when a release has no IPA.
+Work Log:
+- Release 17.9 shipped without an IPA (no macOS runner), so `releases/latest/download/openmusix-sidestore.json` answered 404.
+- `fork-update.yml` now republishes the previous source in that case, and pruning keeps the release whose IPA it points to.
+- Checked by running the lookup and tag extraction against the live releases; the full workflow only runs on the next release.
+Stage Summary: workflow only, no app change, no version bump.
+
+---
+Task ID: SMALL-DEFECTS-18.0
+Agent: Claude (Samy's fork)
+Task: Download failure notice, clear queue, untranslated texts, TV start-up.
+Work Log:
+- `DownloadFailureNotifier`: one notification for all downloads that failed after their automatic retries, a toast on TV. Replaces `TerminalStateNotificationHelper`, which nothing registered.
+- `Queue`: clearing no longer writes `AutoLoadMoreKey`, like the TV panel.
+- `strings_untranslated_ui.xml` (en, fr) for hard-coded English in the equalizer, listen together, Tidal, Qobuz, playlist import, SpatialFlow and BitChord. BitChord's rotating waiting phrases stay in English.
+- BotGuard: the WebView package loads on a background thread, and the pre-warm waits 20 s on TV and no longer blocks the auth-state collector.
+- iOS: no change. Its library already shows failed downloads, it has no "clear queue", and its UI is in French.
+Stage Summary: version 18.0. Not compiled locally; start-up gain not measured on a real TV.

@@ -35,6 +35,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.deezer.DeezerAudioProvider
 import moe.rukamori.archivetune.innertube.YouTube
@@ -239,9 +240,7 @@ class App :
         applicationScope.launch(Dispatchers.IO) {
             runCatching {
                 if (appleMusicDevTokenCache.isBlank()) AppleMusicProvider.refreshToken()
-                YouTube.currentPlaybackAuthState().sessionId?.takeIf { it.isNotBlank() }?.let {
-                    BotGuardTokenGenerator.preWarm(it)
-                }
+                preWarmBotGuard()
             }
         }
 
@@ -267,6 +266,13 @@ class App :
             apiKey = BuildConfig.LASTFM_API_KEY,
             secret = BuildConfig.LASTFM_SECRET,
         )
+    }
+
+    /** On TV the home screen settles first; a song started earlier builds the engine itself. */
+    private suspend fun preWarmBotGuard() {
+        if (isTelevision()) delay(TV_BOTGUARD_PRE_WARM_DELAY_MS)
+        val sessionId = YouTube.currentPlaybackAuthState().sessionId
+        if (!sessionId.isNullOrBlank()) BotGuardTokenGenerator.preWarm(sessionId)
     }
 
     private fun initializeDeferredAsync() {
@@ -421,12 +427,8 @@ class App :
                     YouTube.authState = authState
                     if (previousFingerprint != authState.fingerprint) {
                         YTPlayerUtils.clearPlaybackAuthCaches()
-                        val sessionId = authState.sessionId
-                        if (!sessionId.isNullOrBlank()) {
-                            if (YouTube.currentPlaybackAuthState().sessionId == sessionId) {
-                                BotGuardTokenGenerator.preWarm(sessionId)
-                            }
-                        }
+                        // Its own coroutine: the next auth change must not wait for the engine.
+                        applicationScope.launch(Dispatchers.IO) { runCatching { preWarmBotGuard() } }
                     }
                 }
         }
@@ -562,6 +564,8 @@ class App :
     }
 
     companion object {
+        private const val TV_BOTGUARD_PRE_WARM_DELAY_MS = 20_000L
+
         lateinit var instance: App
             private set
 

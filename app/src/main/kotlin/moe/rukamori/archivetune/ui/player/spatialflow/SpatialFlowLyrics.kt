@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.stringResource
 import moe.rukamori.archivetune.LocalStableSystemBarsTopPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -360,7 +361,7 @@ internal fun SpatialFlowLyricsOverlay(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
-                        contentDescription = "Lyrics menu",
+                        contentDescription = stringResource(R.string.more_options),
                         tint = contentColor.copy(alpha = 0.8f),
                         modifier = Modifier.size(24.dp),
                     )
@@ -395,7 +396,7 @@ internal fun SpatialFlowLyricsOverlay(
                             exit = fadeOut() + slideOutHorizontally(),
                         ) {
                             Text(
-                                text = " • Synced Lyrics",
+                                text = " • " + stringResource(R.string.synced_lyrics_suffix),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = contentColor.copy(alpha = 0.4f),
@@ -419,7 +420,7 @@ internal fun SpatialFlowLyricsOverlay(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close),
-                        contentDescription = "Close Lyrics",
+                        contentDescription = stringResource(R.string.close_lyrics),
                         tint = contentColor.copy(alpha = 0.8f),
                         modifier = Modifier.size(20.dp),
                     )
@@ -484,14 +485,14 @@ internal fun SpatialFlowLyricsOverlay(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
-                                text = "No lyrics found",
+                                text = stringResource(R.string.lyrics_unavailable_title),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = contentColor.copy(alpha = 0.7f),
                                 modifier = Modifier.padding(top = 64.dp, bottom = 12.dp),
                             )
                             Text(
-                                text = "Lyrics for this song are not available yet.",
+                                text = stringResource(R.string.lyrics_unavailable_desc),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = contentColor.copy(alpha = 0.5f),
                                 textAlign = TextAlign.Center,
@@ -883,7 +884,7 @@ private fun SpatialFlowInterludeItem(
     ) {
         Icon(
             painter = painterResource(id = R.drawable.spatialflow_ic_music_note),
-            contentDescription = "Interlude",
+            contentDescription = stringResource(R.string.lyrics_interlude),
             tint = accentColor.copy(alpha = iconAlpha),
             modifier =
                 Modifier

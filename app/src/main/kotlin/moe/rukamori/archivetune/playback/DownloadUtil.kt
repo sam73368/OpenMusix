@@ -15,6 +15,7 @@ import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import android.net.Uri
 import androidx.media3.common.C
+import androidx.media3.common.util.Util
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -599,12 +600,19 @@ class DownloadUtil
                                         delay(DOWNLOAD_AUTO_RETRY_DELAY_MS * retryCount)
                                         runCatching { downloadManager.addDownload(download.request) }
                                     }
+                                } else {
+                                    DownloadFailureNotifier.onFailed(
+                                        appContext,
+                                        download.request.id,
+                                        Util.fromUtf8Bytes(download.request.data),
+                                    )
                                 }
                             }
                             if (download.state == Download.STATE_COMPLETED ||
                                 download.state == Download.STATE_REMOVING
                             ) {
                                 autoRetryCounts.remove(download.request.id)
+                                DownloadFailureNotifier.onResolved(appContext, download.request.id)
                             }
                             downloadState.put(download.request.id, download)
                         }

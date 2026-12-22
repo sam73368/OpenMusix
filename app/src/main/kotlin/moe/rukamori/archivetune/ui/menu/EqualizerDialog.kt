@@ -1872,12 +1872,12 @@ private fun LastwaveEqHost(onBack: () -> Unit) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Equalizer",
+                        text = stringResource(R.string.equalizer),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "LastWave-native 15-band ISO graphic EQ (±8 dB), applied by the native engine on every track.",
+                        text = stringResource(R.string.eq_native_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1889,7 +1889,7 @@ private fun LastwaveEqHost(onBack: () -> Unit) {
         SectionContainer {
             Column {
                 Text(
-                    text = "Preset",
+                    text = stringResource(R.string.eq_preset),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1916,7 +1916,7 @@ private fun LastwaveEqHost(onBack: () -> Unit) {
         SectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Bands",
+                    text = stringResource(R.string.eq_bands),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1967,12 +1967,12 @@ private fun LastwaveEqHost(onBack: () -> Unit) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Studio Master Clarity",
+                            text = stringResource(R.string.eq_clarity),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "The ported engine's subsonic filter, bass/boxiness shaping, presence lift, air shelf, mono-bass and harmonic exciter chain.",
+                            text = stringResource(R.string.eq_clarity_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1980,7 +1980,7 @@ private fun LastwaveEqHost(onBack: () -> Unit) {
                     Switch(checked = clarityEnabled, onCheckedChange = onClarityEnabledChange)
                 }
                 Text(
-                    text = "Clarity preset",
+                    text = stringResource(R.string.eq_clarity_preset),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -2010,12 +2010,12 @@ private fun LastwaveEqHost(onBack: () -> Unit) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Dolby Atmos bypass",
+                            text = stringResource(R.string.eq_atmos_bypass),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Keep the clarity chain flat while Atmos content plays.",
+                            text = stringResource(R.string.eq_atmos_bypass_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

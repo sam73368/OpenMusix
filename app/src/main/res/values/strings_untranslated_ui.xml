@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_user_id">User ID</string>
+    <string name="source_country">Country</string>
+    <string name="source_access_token">Access token</string>
+    <string name="source_status">Status</string>
+    <string name="source_subscription">Subscription</string>
+    <string name="source_instance_url">Instance URL</string>
+    <string name="listen_together_toast_joined">Joined room: %1$s</string>
+    <string name="listen_together_toast_rejected">Join rejected: %1$s</string>
+    <string name="listen_together_toast_kicked">Removed from the room: %1$s</string>
+    <string name="listen_together_toast_connection_error">Connection error: %1$s</string>
+    <string name="listen_together_toast_error">Error: %1$s</string>
+    <string name="listen_together_choose_avatar">Choose avatar</string>
+    <string name="listen_together_reconnect">Reconnect</string>
+    <string name="new_releases_unavailable">New releases are temporarily unavailable</string>
+    <string name="new_releases_unavailable_desc">OpenMusix could not load this YouTube Music section. Try again later.</string>
+    <string name="telegram_bot_not_found">Bot not found. Tap to go back.</string>
+    <string name="eq_native_desc">15-band graphic equalizer (±8 dB), applied to every track.</string>
+    <string name="eq_clarity">Studio Master Clarity</string>
+    <string name="eq_clarity_desc">Cuts rumble and boxiness, lifts presence and air, keeps the bass centred and adds light harmonics.</string>
+    <string name="eq_clarity_preset">Clarity preset</string>
+    <string name="eq_atmos_bypass">Dolby Atmos bypass</string>
+    <string name="eq_atmos_bypass_desc">Keep the clarity chain flat while Atmos content plays.</string>
+    <string name="import_preparing">Preparing import…</string>
+    <string name="import_progress">Importing: %1$d/%2$d\nFailed: %3$d</string>
+    <string name="import_syncing">Syncing playlist to YouTube Music…</string>
+    <string name="import_creating_remote">Creating the playlist on YouTube Music…</string>
+    <string name="import_complete">Import complete</string>
+    <string name="import_total">Total processed: %1$d</string>
+    <string name="import_success">Imported: %1$d</string>
+    <string name="import_failed_count">Failed: %1$d</string>
+    <string name="import_failed_items">Failed items:</string>
+    <string name="player_dislike">Dislike</string>
+    <string name="lyrics_by_provider">Lyrics by %1$s</string>
+    <string name="player_playing_from">Playing from</string>
+    <string name="drag_to_reorder">Drag to reorder</string>
+    <string name="synced_lyrics_suffix">Synced lyrics</string>
+    <string name="close_lyrics">Close lyrics</string>
+    <string name="open_lyrics">Open lyrics</string>
+    <string name="lyrics_unavailable_title">No lyrics found</string>
+    <string name="lyrics_unavailable_desc">Lyrics for this song are not available yet.</string>
+    <string name="lyrics_interlude">Interlude</string>
+    <string name="downloading_percent">Downloading %1$d%%</string>
+    <string name="sleep_timer_active_end">Active: stops at the end of this song</string>
+    <string name="sleep_timer_hours">Set hours (%1$d h)</string>
+    <string name="sleep_timer_stop_end">Stop at the end of the song</string>
+    <string name="sleep_timer_select_duration">Select duration</string>
+    <string name="sleep_timer_set">Set</string>
+    <string name="download_failed_notification_title">Download failed</string>
+    <plurals name="downloads_failed_count">
+        <item quantity="one">%1$d song could not be downloaded</item>
+        <item quantity="other">%1$d songs could not be downloaded</item>
+    </plurals>
+</resources>
