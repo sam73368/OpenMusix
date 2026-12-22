@@ -727,6 +727,9 @@ class ListenTogether(
                 }
                 val chat = LtCodec.unwrapChat(raw)
                 _typing.value = _typing.value.filterNot { it.userId == raw.userId }
+                if (chat.userId != _userId.value && LtCodec.isMentioned(chat.message, _settings.value.username)) {
+                    _notice.value = "${chat.username} t'a mentionné dans la discussion."
+                }
                 addChat(
                     LtChatEntry(
                         ++chatCounter,

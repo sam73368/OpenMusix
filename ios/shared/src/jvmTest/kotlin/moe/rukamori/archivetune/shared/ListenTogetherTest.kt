@@ -157,6 +157,20 @@ class ListenTogetherTest {
     }
 
     @Test
+    fun mentionsTravelWithTheMessage() {
+        val wrapped = LtCodec.wrapChat("Salut @Zoé et @sam_1", null, null)
+        assertTrue(wrapped.startsWith("\u200B["))
+        val decoded = LtCodec.unwrapChat(ChatMessagePayload("u1", "Samy", wrapped))
+        assertEquals("Salut @Zoé et @sam_1", decoded.message)
+        assertEquals(null, decoded.gifUrl)
+        assertEquals("Salut", LtCodec.wrapChat("Salut", null, null))
+        assertTrue(LtCodec.isMentioned(decoded.message, "zoé"))
+        assertEquals("Zo", LtCodec.mentionBeingTyped("Salut @Zo"))
+        assertEquals(null, LtCodec.mentionBeingTyped("moi@exemple"))
+        assertEquals(null, LtCodec.mentionBeingTyped("@Zoé ça va"))
+    }
+
+    @Test
     fun hostBroadcastsTrackPlayAndSeek() {
         val player = FakePlayer()
         val connection = FakeConnection()

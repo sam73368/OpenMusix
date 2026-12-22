@@ -273,6 +273,12 @@ data class SharedGif(
     @SerialName("gif_url") val url: String,
     @SerialName("gif_width") val width: Int = 0,
     @SerialName("gif_height") val height: Int = 0,
+    val mentions: List<String> = emptyList(),
+)
+
+@Serializable
+data class MentionEnvelope(
+    val mentions: List<String>,
 )
 
 @Serializable
@@ -421,6 +427,31 @@ object LtCodec {
         return payload.copy(gifUrl = payload.gifUrl?.takeIf { it.startsWith("https://") })
     }
 
+    private const val MENTION_LONGEST = 32
+
+    private fun isMentionLetter(char: Char): Boolean = char.isLetterOrDigit() || char == '_' || char == '-'
+
+    fun mentionRanges(text: String): List<IntRange> =
+        text.indices
+            .filter { text[it] == '@' }
+            .mapNotNull { at ->
+                val length = text.substring(at + 1).takeWhile(::isMentionLetter).length.coerceAtMost(MENTION_LONGEST)
+                if (length >= 2) at..(at + length) else null
+            }
+
+    fun mentionsIn(text: String): List<String> = mentionRanges(text).map { text.substring(it.first + 1, it.last + 1) }.distinct()
+
+    fun isMentioned(
+        text: String,
+        username: String,
+    ): Boolean = username.isNotBlank() && mentionsIn(text).any { it.equals(username.trim(), ignoreCase = true) }
+
+    fun mentionBeingTyped(draft: String): String? {
+        val start = draft.lastIndexOf('@')
+        if (start < 0 || (start > 0 && !draft[start - 1].isWhitespace())) return null
+        return draft.substring(start + 1).takeIf { token -> token.all(::isMentionLetter) }
+    }
+
     fun wrapChat(
         text: String,
         replyTo: RepliedMessage?,
@@ -428,7 +459,12 @@ object LtCodec {
         gif: SharedGif? = null,
     ): String {
         var message = text
-        if (gif != null) message = wrap(GIF_PREFIX, envelopeJson.encodeToString(SharedGif.serializer(), gif)) + message
+        val mentions = mentionsIn(text)
+        if (gif != null) {
+            message = wrap(GIF_PREFIX, envelopeJson.encodeToString(SharedGif.serializer(), gif.copy(mentions = mentions))) + message
+        } else if (mentions.isNotEmpty()) {
+            message = wrap(GIF_PREFIX, envelopeJson.encodeToString(MentionEnvelope.serializer(), MentionEnvelope(mentions))) + message
+        }
         if (sharedTrack != null) message = wrap(TRACK_PREFIX, envelopeJson.encodeToString(TrackInfo.serializer(), sharedTrack)) + message
         if (replyTo != null) message = wrap(REPLY_PREFIX, "${replyTo.username}|${replyTo.message}") + message
         return message

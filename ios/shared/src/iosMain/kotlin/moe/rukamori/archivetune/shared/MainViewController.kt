@@ -143,6 +143,7 @@ fun MainViewController(
                     if (settings.current.recordHistory) stats.record(song, startedAtMs, listenedMs)
                 }
             },
+            timing = { scrobble.settings.value.timing },
         )
     scope.launch {
         scrobble.flushPending()

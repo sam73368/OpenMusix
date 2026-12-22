@@ -489,6 +489,9 @@ private fun RoomContent(
             }
         }
         item {
+            MentionSuggestions(draft, current.users.filter { it.userId != me }.map { it.username }.distinct()) { draft = it }
+        }
+        item {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

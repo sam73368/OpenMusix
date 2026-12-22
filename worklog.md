@@ -7857,6 +7857,7 @@ Work Log:
 - Synced lyrics stored one file per song through `FileStorage`; refresh chip, text size and alignment settings.
 - Tests in `LyricsProvidersTest`. Nothing compiled locally; the live services were not reached from the sandbox. Not ported: PaxSenix, Megalobiz, Genius, Musixmatch and account-based providers.
 - YouLyPlus and Unison lyrics sources (YouLyPlus syllables merged into words along the line text). Year in Music cards are drawn into a graphics layer and shared as PNG through the iOS share sheet.
+- Listen-together mentions (same envelope as Android, highlighted names, suggestions, in-app notice) and scrobble timing settings.
 - SoundCloud (`shared/soundcloud`): search tab, artist and set screens, playback through the web player's public API as on Android. Only plain progressive or HLS streams are used; encrypted and snipped ones are skipped. Not ported: SoundCloud sign-in and using it as a replacement source for YouTube songs.
 - `PlayerController.loadOutside` serves Plex and SoundCloud ids, and a restored queue now resumes them at the saved position.
 Stage Summary: version 17.9, notes in release-notes/17.9.md.

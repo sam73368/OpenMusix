@@ -7,6 +7,13 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.listentogether.LtCodec
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,6 +127,34 @@ internal fun TypingLine(users: List<LtTypingUser>) {
     )
 }
 
+private fun withMentions(
+    text: String,
+    myName: String,
+): AnnotatedString =
+    buildAnnotatedString {
+        append(text)
+        LtCodec.mentionRanges(text).forEach { range ->
+            val color = if (text.substring(range.first + 1, range.last + 1).equals(myName.trim(), ignoreCase = true)) OpenMusixPink else OpenMusixCyan
+            addStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold), range.first, range.last + 1)
+        }
+    }
+
+@Composable
+internal fun MentionSuggestions(
+    draft: String,
+    names: List<String>,
+    onPick: (String) -> Unit,
+) {
+    val query = LtCodec.mentionBeingTyped(draft) ?: return
+    val matches = names.filter { name -> LtCodec.mentionsIn("@$name").singleOrNull() == name && name.startsWith(query, ignoreCase = true) && !name.equals(query, ignoreCase = true) }
+    if (matches.isEmpty()) return
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(matches) { name ->
+            SuggestionChip(onClick = { onPick(draft.substring(0, draft.lastIndexOf('@')) + "@$name ") }, label = { Text("@$name") })
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatLine(
@@ -187,7 +222,7 @@ internal fun ChatLine(
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
             }
-            if (entry.text.isNotBlank()) Text(entry.text, style = MaterialTheme.typography.bodyMedium)
+            if (entry.text.isNotBlank()) Text(withMentions(entry.text, myName), style = MaterialTheme.typography.bodyMedium)
             entry.sharedTrack?.let { track ->
                 TrackLine(track, if (isHost) "Touche pour la jouer" else "Touche pour la proposer", onClick = { onPlay(track) })
             }
