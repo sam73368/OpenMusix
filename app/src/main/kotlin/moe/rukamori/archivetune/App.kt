@@ -49,6 +49,7 @@ import moe.rukamori.archivetune.morideobfuscator.ytdlp.YtDlpJavaScriptRuntime
 import moe.rukamori.archivetune.scrobbling.LastFmServiceConfig
 import moe.rukamori.archivetune.spotify.Spotify
 import moe.rukamori.archivetune.spotify.SpotifyLibraryRepository
+import moe.rukamori.archivetune.storage.CacheBudget
 import moe.rukamori.archivetune.storage.StorageFolderKind
 import moe.rukamori.archivetune.storage.StorageLocationRepository
 import moe.rukamori.archivetune.tidal.TidalAudioProvider
@@ -513,13 +514,28 @@ class App :
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
-        val imageCacheConfig = resolveImageDiskCacheConfig(dataStore[MaxImageCacheSizeKey])
+        val imageCacheDirectory = StorageLocationRepository.cacheDirectory(this, StorageFolderKind.IMAGE_CACHE)
+        val imageCacheConfig =
+            resolveImageDiskCacheConfig(dataStore[MaxImageCacheSizeKey] ?: CacheBudget.defaultImageCacheMb).let { config ->
+                if (!moe.rukamori.archivetune.utils.TvPerformance.isTelevision || config.policy == CachePolicy.DISABLED) {
+                    config
+                } else {
+                    config.copy(
+                        maxSizeBytes =
+                            CacheBudget.imageLimitBytes(
+                                configuredBytes = config.maxSizeBytes,
+                                freeBytes = imageCacheDirectory.usableSpace,
+                                totalBytes = imageCacheDirectory.totalSpace,
+                            ),
+                    )
+                }
+            }
         val lowRam = isLowRamDevice() || moe.rukamori.archivetune.utils.LiteMode.isLite
 
         val diskCache =
             DiskCache
                 .Builder()
-                .directory(StorageLocationRepository.cacheDirectory(this, StorageFolderKind.IMAGE_CACHE))
+                .directory(imageCacheDirectory)
                 .maxSizeBytes(imageCacheConfig.maxSizeBytes)
                 .build()
 

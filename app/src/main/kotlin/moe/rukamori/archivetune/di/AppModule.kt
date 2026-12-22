@@ -13,6 +13,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.Cache
+import androidx.media3.datasource.cache.CacheEvictor
 import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
@@ -28,8 +29,10 @@ import moe.rukamori.archivetune.db.InternalDatabase
 import moe.rukamori.archivetune.db.MusicDatabase
 import moe.rukamori.archivetune.listentogether.ListenTogetherClient
 import moe.rukamori.archivetune.playback.BlockingCallMonitor
+import moe.rukamori.archivetune.storage.CacheBudget
 import moe.rukamori.archivetune.storage.StorageFolderKind
 import moe.rukamori.archivetune.storage.StorageLocationRepository
+import moe.rukamori.archivetune.utils.TvPerformance
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.get
 import moe.rukamori.archivetune.constants.MaxVideoCacheSizeKey
@@ -218,15 +221,10 @@ object AppModule {
         databaseProvider: DatabaseProvider,
     ): Cache =
         LazyCache {
-            val cacheSize = context.dataStore.get(MaxSongCacheSizeKey, 1024)
-            val evictor =
-                when (cacheSize) {
-                    -1 -> NoOpCacheEvictor()
-                    else -> SafeLruCacheEvictor(cacheSizeMegabytesToBytes(cacheSize))
-                }
+            val directory = StorageLocationRepository.cacheDirectory(context, StorageFolderKind.SONG_CACHE)
             SimpleCache(
-                StorageLocationRepository.cacheDirectory(context, StorageFolderKind.SONG_CACHE),
-                evictor,
+                directory,
+                mediaCacheEvictor(directory, context.dataStore.get(MaxSongCacheSizeKey, CacheBudget.defaultSongCacheMb)),
                 databaseProvider,
             )
         }
@@ -253,15 +251,10 @@ object AppModule {
         @ApplicationContext context: Context,
     ): Cache =
         LazyCache {
-            val cacheSize = context.dataStore.get(MaxVideoCacheSizeKey, 512)
-            val evictor =
-                when (cacheSize) {
-                    -1 -> NoOpCacheEvictor()
-                    else -> SafeLruCacheEvictor(cacheSizeMegabytesToBytes(cacheSize))
-                }
+            val directory = StorageLocationRepository.cacheDirectory(context, StorageFolderKind.VIDEO_CACHE)
             SimpleCache(
-                StorageLocationRepository.cacheDirectory(context, StorageFolderKind.VIDEO_CACHE),
-                evictor,
+                directory,
+                mediaCacheEvictor(directory, context.dataStore.get(MaxVideoCacheSizeKey, CacheBudget.defaultVideoCacheMb)),
                 MediaCacheDatabaseProvider(context, VIDEO_CACHE_DATABASE_NAME),
             )
         }
@@ -273,6 +266,15 @@ object AppModule {
     ): ListenTogetherClient = ListenTogetherClient(context)
 }
 
-private const val CacheSizeBytesPerMegabyte = 1024L * 1024L
-
-private fun cacheSizeMegabytesToBytes(sizeMegabytes: Int): Long = sizeMegabytes.toLong().coerceAtLeast(0L) * CacheSizeBytesPerMegabyte
+private fun mediaCacheEvictor(
+    directory: File,
+    sizeMb: Int,
+): CacheEvictor {
+    val configuredBytes = CacheBudget.configuredBytes(sizeMb)
+    if (TvPerformance.isTelevision) {
+        return SafeLruCacheEvictor(configuredBytes) { cacheBytes ->
+            CacheBudget.mediaLimitBytes(directory, configuredBytes, cacheBytes)
+        }
+    }
+    return if (sizeMb < 0) NoOpCacheEvictor() else SafeLruCacheEvictor(configuredBytes)
+}
