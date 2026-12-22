@@ -80,6 +80,7 @@ import moe.rukamori.archivetune.shared.scrobble.LocalScrobble
 import moe.rukamori.archivetune.shared.scrobble.ScrobbleStore
 import moe.rukamori.archivetune.shared.stats.LocalStats
 import moe.rukamori.archivetune.shared.stats.StatsStore
+import moe.rukamori.archivetune.shared.platform.imageDiskCache
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.screens.RadioScreen
 import moe.rukamori.archivetune.shared.settings.SettingsStore
@@ -128,7 +129,6 @@ import moe.rukamori.archivetune.shared.ui.screens.CarModeScreen
 import moe.rukamori.archivetune.shared.ui.screens.LastFmDashboardScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlexSongsScreen
 import moe.rukamori.archivetune.shared.ui.screens.SoundCloudListScreen
-import moe.rukamori.archivetune.shared.ui.screens.PlaybackSettingsScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlayerLookScreen
 import moe.rukamori.archivetune.shared.ui.LocalSwipePlayer
 import androidx.compose.ui.platform.LocalDensity
@@ -157,6 +157,7 @@ fun App(
         ImageLoader
             .Builder(context)
             // Wikimedia, where many radio logos are, refuses pictures to a client without a name.
+            .diskCache { imageDiskCache(settings.current.imageCacheMb) }
             .components { add(KtorNetworkFetcherFactory(httpClient = { HttpClient { install(UserAgent) { agent = RadioDirectory.USER_AGENT } } })) }
             .build()
     }
@@ -277,7 +278,6 @@ fun App(
                                     Screen.LyricsSettings -> LyricsSettingsScreen(navigator, padding)
                                     Screen.YearInMusic -> YearInMusicScreen(navigator, player, padding)
                                     Screen.PlayerLook -> PlayerLookScreen(navigator, padding)
-                                    Screen.PlaybackSettings -> PlaybackSettingsScreen(navigator, padding)
                                     is Screen.SoundCloudList -> SoundCloudListScreen(screen, navigator, player, padding)
                                     Screen.PlexSongs -> PlexSongsScreen(navigator, player, padding)
                                     Screen.LastFmDashboard -> LastFmDashboardScreen(navigator, player, padding)

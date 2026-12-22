@@ -29,6 +29,8 @@ data class AppSettings(
     val queueLocked: Boolean = true,
     val playlistLocked: Boolean = true,
     val showViewCounts: Boolean = true,
+    val minimalHome: Boolean = false,
+    val imageCacheMb: Int = 512,
     val immersivePlayer: Boolean = true,
     val playerDesign: String = "",
     val playerBackdrop: String = "THEME",

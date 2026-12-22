@@ -10,8 +10,6 @@ package moe.rukamori.archivetune.shared.ui.screens
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +24,6 @@ import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
 import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlockCategory
 import moe.rukamori.archivetune.shared.ui.Navigator
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 
 @Composable
 fun SponsorBlockScreen(
@@ -36,8 +33,7 @@ fun SponsorBlockScreen(
     val store = LocalSettings.current
     val settings by store.settings.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
-    LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "SponsorBlock", onBack = navigator::back) }
+    SettingsLayout("SponsorBlock", navigator::back, contentPadding) {
         item {
             Text(
                 "Saute les passages sans musique signalés par la communauté SponsorBlock. L'app n'envoie que le début d'une empreinte de l'identifiant de la chanson.",
@@ -46,19 +42,24 @@ fun SponsorBlockScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        item {
-            SwitchRow("Utiliser SponsorBlock", "Pour les chansons YouTube Music", settings.sponsorBlock) { value ->
-                store.update { it.copy(sponsorBlock = value) }
+        settingsGroup {
+            row {
+                SwitchRow("Utiliser SponsorBlock", "Pour les chansons YouTube Music", settings.sponsorBlock) { value ->
+                    store.update { it.copy(sponsorBlock = value) }
+                }
             }
         }
         if (settings.sponsorBlock) {
-            item { SettingsSection("Passages à sauter") }
-            items(SponsorBlockCategory.entries) { category ->
-                val checked = category.apiValue in settings.sponsorCategories
-                SwitchRow(category.label, if (checked) "Sauté" else "Gardé", checked) { value ->
-                    store.update {
-                        val others = it.sponsorCategories - category.apiValue
-                        it.copy(sponsorCategories = if (value) others + category.apiValue else others)
+            settingsGroup("Passages à sauter") {
+                SponsorBlockCategory.entries.forEach { category ->
+                    row {
+                        val checked = category.apiValue in settings.sponsorCategories
+                        SwitchRow(category.label, if (checked) "Sauté" else "Gardé", checked) { value ->
+                            store.update {
+                                val others = it.sponsorCategories - category.apiValue
+                                it.copy(sponsorCategories = if (value) others + category.apiValue else others)
+                            }
+                        }
                     }
                 }
             }

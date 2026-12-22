@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +32,6 @@ import moe.rukamori.archivetune.shared.ai.TranslationLanguages
 import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.Navigator
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -49,8 +47,7 @@ fun LyricsSettingsScreen(
     var model by remember(settings.aiProvider) { mutableStateOf(settings.aiModel) }
     var endpoint by remember { mutableStateOf(settings.aiEndpoint) }
 
-    LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Paroles", onBack = navigator::back) }
+    SettingsLayout("Paroles", navigator::back, contentPadding) {
         item {
             Text(
                 "Les paroles viennent de LrcLib, lrc.red, BiniLyrics, BetterLyrics, YouLyPlus, Unison, SimpMusic, KuGou et YouTube Music.",
@@ -59,37 +56,38 @@ fun LyricsSettingsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        item { SettingsSection("Affichage") }
-        item {
-            SwitchRow("Mot à mot", "Allume chaque mot quand il est chanté, si la chanson le permet.", settings.lyricsWordByWord) { value ->
-                store.update { it.copy(lyricsWordByWord = value) }
+        settingsGroup("Affichage") {
+            row {
+                SwitchRow("Mot à mot", "Allume chaque mot quand il est chanté, si la chanson le permet.", settings.lyricsWordByWord) { value ->
+                    store.update { it.copy(lyricsWordByWord = value) }
+                }
             }
-        }
-        item {
-            SwitchRow("Centrer les paroles", "Sinon, elles sont alignées à gauche.", settings.lyricsCentered) { value ->
-                store.update { it.copy(lyricsCentered = value) }
+            row {
+                SwitchRow("Centrer les paroles", "Sinon, elles sont alignées à gauche.", settings.lyricsCentered) { value ->
+                    store.update { it.copy(lyricsCentered = value) }
+                }
             }
-        }
-        item {
-            ChoiceChips("Taille du texte", listOf(0.8f to "Petite", 1f to "Normale", 1.25f to "Grande", 1.5f to "Très grande"), settings.lyricsTextScale) { value ->
-                store.update { it.copy(lyricsTextScale = value) }
+            row {
+                ChoiceChips("Taille du texte", listOf(0.8f to "Petite", 1f to "Normale", 1.25f to "Grande", 1.5f to "Très grande"), settings.lyricsTextScale) { value ->
+                    store.update { it.copy(lyricsTextScale = value) }
+                }
             }
-        }
-        item {
-            SwitchRow(
-                title = "Romanisation",
-                subtitle = "Sous les paroles en japonais, coréen, chinois, russe, hindi... afficher leur prononciation en lettres latines.",
-                checked = settings.lyricsRomanize,
-                onChange = { value -> store.update { it.copy(lyricsRomanize = value) } },
-            )
-        }
-        item {
-            SwitchRow(
-                title = "Traduction",
-                subtitle = "Afficher la traduction sous chaque ligne. Demande un service d'IA ou DeepL ci-dessous.",
-                checked = settings.lyricsTranslate,
-                onChange = { value -> store.update { it.copy(lyricsTranslate = value) } },
-            )
+            row {
+                SwitchRow(
+                    title = "Romanisation",
+                    subtitle = "Sous les paroles en japonais, coréen, chinois, russe, hindi... afficher leur prononciation en lettres latines.",
+                    checked = settings.lyricsRomanize,
+                    onChange = { value -> store.update { it.copy(lyricsRomanize = value) } },
+                )
+            }
+            row {
+                SwitchRow(
+                    title = "Traduction",
+                    subtitle = "Afficher la traduction sous chaque ligne. Demande un service d'IA ou DeepL ci-dessous.",
+                    checked = settings.lyricsTranslate,
+                    onChange = { value -> store.update { it.copy(lyricsTranslate = value) } },
+                )
+            }
         }
         item { SettingsSection("Langue de traduction") }
         item {
@@ -163,10 +161,12 @@ fun LyricsSettingsScreen(
                 ) { Text("Enregistrer") }
             }
             if (hasKey) {
-                item {
-                    ActionRow("Oublier la clé", "Retire la clé d'API gardée dans le trousseau de l'iPhone.") {
-                        LyricsExtras.shared.saveKey("")
-                        hasKey = false
+                settingsGroup {
+                    row {
+                        ActionRow("Oublier la clé", "Retire la clé d'API gardée dans le trousseau de l'iPhone.") {
+                            LyricsExtras.shared.saveKey("")
+                            hasKey = false
+                        }
                     }
                 }
             }

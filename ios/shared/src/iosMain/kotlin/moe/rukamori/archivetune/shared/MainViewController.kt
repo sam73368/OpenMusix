@@ -43,6 +43,10 @@ import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.FileStorage
+import moe.rukamori.archivetune.shared.library.deleteStoredFiles
+import moe.rukamori.archivetune.shared.library.folderBytes
+import moe.rukamori.archivetune.shared.library.freeDiskBytes
+import moe.rukamori.archivetune.shared.platform.DeviceStorage
 import moe.rukamori.archivetune.shared.theme.AppFont
 import moe.rukamori.archivetune.shared.views.ViewCounts
 import moe.rukamori.archivetune.shared.ui.ImageSharing
@@ -149,6 +153,12 @@ fun MainViewController(
     MusicRecognitionStore.shared = MusicRecognitionStore(UserDefaultsStorage())
     LyricsExtras.shared = LyricsExtras(platform)
     SharedLyrics.storage = FileStorage()
+    DeviceStorage.freeBytes = ::freeDiskBytes
+    DeviceStorage.downloadsBytes = { folderBytes("OpenMusixDownloads") }
+    DeviceStorage.clearLyrics = {
+        SharedLyrics.repository.forgetAll()
+        deleteStoredFiles("lyrics.")
+    }
     ImageSharing.share = ::shareImageWithSystem
     ListenTogether.shared =
         ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also {

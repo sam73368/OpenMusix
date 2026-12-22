@@ -34,6 +34,7 @@ import moe.rukamori.archivetune.shared.stats.StatsPeriod
 import moe.rukamori.archivetune.shared.stats.StatsStore
 import moe.rukamori.archivetune.shared.ui.ErrorBox
 import moe.rukamori.archivetune.shared.ui.LoadingBox
+import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.currentSongIdState
 import kotlin.time.Clock
@@ -65,6 +66,7 @@ fun HomeScreen(
             }.onFailure { error = it.message ?: it.toString() }
     }
 
+    val minimal = LocalSettings.current.settings.collectAsState().value.minimalHome
     val account by LocalAccount.current.state.collectAsState()
     val name = (account as? AccountState.SignedIn)?.info?.name?.substringBefore(' ')
     val libraryData by LocalLibrary.current.data.collectAsState()
@@ -84,7 +86,7 @@ fun HomeScreen(
                 error != null -> item { ErrorBox(error!!, onRetry = { reloadKey++ }) }
                 page == null -> item { LoadingBox() }
                 else ->
-                    itemsIndexed(page!!.sections, key = { index, _ -> "shelf-$index" }) { _, section ->
+                    itemsIndexed(if (minimal) page!!.sections.filter { it.title.contains("en direct", ignoreCase = true) } else page!!.sections, key = { index, _ -> "shelf-$index" }) { _, section ->
                         HomeShelf(section.title, section.items.distinctBy { it.id }, currentId) { item ->
                             if (!navigator.open(item)) player.playItem(item, section.items)
                         }

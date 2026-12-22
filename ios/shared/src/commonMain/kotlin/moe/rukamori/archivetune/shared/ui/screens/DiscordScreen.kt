@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -45,7 +44,6 @@ import moe.rukamori.archivetune.shared.discord.DiscordSource
 import moe.rukamori.archivetune.shared.discord.DiscordStore
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 
 @Composable
@@ -55,8 +53,7 @@ fun DiscordScreen(
 ) {
     val store = DiscordStore.shared
     if (store == null) {
-        LazyColumn(contentPadding = contentPadding) {
-            item { ScreenHeader(title = "Discord", onBack = navigator::back) }
+        SettingsLayout("Discord", navigator::back, contentPadding) {
             item { EmptyText("Discord n'est pas disponible.") }
         }
         return
@@ -66,8 +63,7 @@ fun DiscordScreen(
     val message by store.message.collectAsState()
     val live by store.live.collectAsState()
     val account = settings.account
-    LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Discord", onBack = navigator::back) }
+    SettingsLayout("Discord", navigator::back, contentPadding) {
         item {
             Text(
                 "Affiche ce que tu écoutes sur ton profil Discord (« Écoute OpenMusix »), avec la pochette, l'artiste et le temps restant, comme sur l'APK. La mise à jour se fait tant qu'OpenMusix joue de la musique.",
@@ -121,37 +117,45 @@ fun DiscordScreen(
                     }
                 }
             }
-            item {
-                SwitchRow("Afficher ce que j'écoute", "Met à jour ton statut Discord à chaque chanson", settings.enabled) { value ->
-                    store.update { it.copy(enabled = value) }
+            settingsGroup {
+                row {
+                    SwitchRow("Afficher ce que j'écoute", "Met à jour ton statut Discord à chaque chanson", settings.enabled) { value ->
+                        store.update { it.copy(enabled = value) }
+                    }
+                }
+                row {
+                    SwitchRow("Garder le statut en pause", "Laisse la chanson affichée avec l'icône pause quand tu arrêtes", settings.showWhenPaused) { value ->
+                        store.update { it.copy(showWhenPaused = value) }
+                    }
+                }
+                row {
+                    SwitchRow("Boutons sur le profil", "Deux boutons sous la chanson, à personnaliser plus bas", settings.showButtons) { value ->
+                        store.update { it.copy(showButtons = value) }
+                    }
                 }
             }
-            item {
-                SwitchRow("Garder le statut en pause", "Laisse la chanson affichée avec l'icône pause quand tu arrêtes", settings.showWhenPaused) { value ->
-                    store.update { it.copy(showWhenPaused = value) }
-                }
+            settingsGroup("Présentation") {
+                row { ChoiceChips("Type d'activité", DiscordChoices.types, settings.activityType) { value -> store.update { it.copy(activityType = value) } } }
+                row { ChoiceChips("Statut en ligne", DiscordChoices.statuses, settings.status) { value -> store.update { it.copy(status = value) } } }
+                row { ChoiceChips("Nom de l'activité", DiscordChoices.sources, settings.nameSource) { value -> store.update { it.copy(nameSource = value) } } }
+                row { ChoiceChips("Première ligne", DiscordChoices.sources, settings.detailsSource) { value -> store.update { it.copy(detailsSource = value) } } }
+                row { ChoiceChips("Deuxième ligne", DiscordChoices.sources, settings.stateSource) { value -> store.update { it.copy(stateSource = value) } } }
             }
-            item {
-                SwitchRow("Boutons sur le profil", "Deux boutons sous la chanson, à personnaliser plus bas", settings.showButtons) { value ->
-                    store.update { it.copy(showButtons = value) }
-                }
+            settingsGroup("Images") {
+                row { ChoiceChips("Grande image", DiscordChoices.images, settings.largeImage) { value -> store.update { it.copy(largeImage = value) } } }
             }
-            item { SettingsSection("Présentation") }
-            item { ChoiceChips("Type d'activité", DiscordChoices.types, settings.activityType) { value -> store.update { it.copy(activityType = value) } } }
-            item { ChoiceChips("Statut en ligne", DiscordChoices.statuses, settings.status) { value -> store.update { it.copy(status = value) } } }
-            item { ChoiceChips("Nom de l'activité", DiscordChoices.sources, settings.nameSource) { value -> store.update { it.copy(nameSource = value) } } }
-            item { ChoiceChips("Première ligne", DiscordChoices.sources, settings.detailsSource) { value -> store.update { it.copy(detailsSource = value) } } }
-            item { ChoiceChips("Deuxième ligne", DiscordChoices.sources, settings.stateSource) { value -> store.update { it.copy(stateSource = value) } } }
-            item { SettingsSection("Images") }
-            item { ChoiceChips("Grande image", DiscordChoices.images, settings.largeImage) { value -> store.update { it.copy(largeImage = value) } } }
             if (settings.largeImage == DiscordImage.CUSTOM) {
                 item { SavedField("Lien de la grande image", settings.largeImageUrl) { value -> store.update { it.copy(largeImageUrl = value) } } }
             }
-            item { ChoiceChips("Texte de la grande image", DiscordChoices.largeTexts, settings.largeText) { value -> store.update { it.copy(largeText = value) } } }
+            settingsGroup {
+                row { ChoiceChips("Texte de la grande image", DiscordChoices.largeTexts, settings.largeText) { value -> store.update { it.copy(largeText = value) } } }
+            }
             if (settings.largeText == DiscordSource.CUSTOM) {
                 item { SavedField("Texte libre", settings.largeTextCustom) { value -> store.update { it.copy(largeTextCustom = value) } } }
             }
-            item { ChoiceChips("Petite image", DiscordChoices.images, settings.smallImage) { value -> store.update { it.copy(smallImage = value) } } }
+            settingsGroup {
+                row { ChoiceChips("Petite image", DiscordChoices.images, settings.smallImage) { value -> store.update { it.copy(smallImage = value) } } }
+            }
             if (settings.smallImage == DiscordImage.CUSTOM) {
                 item { SavedField("Lien de la petite image", settings.smallImageUrl) { value -> store.update { it.copy(smallImageUrl = value) } } }
             }

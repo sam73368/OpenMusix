@@ -24,6 +24,11 @@ enum class SettingsPage(
     ACCOUNT("Compte"),
     APPEARANCE("Apparence"),
     PLAYBACK("Lecteur et audio"),
+    TRANSITIONS("Lecture et transitions"),
+    ARTWORK("Pochettes"),
+    QUEUE("File d'attente"),
+    PLAYBACK_MISC("Divers"),
+    STORAGE("Stockage"),
     CONTENT("Contenu"),
     BEHAVIOR("Comportement"),
     INTEGRATION("Intégration"),
@@ -106,8 +111,6 @@ sealed interface Screen {
     data object LastFmDashboard : Screen
 
     data object PlexSongs : Screen
-
-    data object PlaybackSettings : Screen
 
     data class SoundCloudList(
         val id: Long,

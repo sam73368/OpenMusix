@@ -73,6 +73,8 @@ class LyricsRepository(
         storage?.set(storageKey(song), "")
     }
 
+    fun forgetAll() = cache.clear()
+
     private fun storageKey(song: SongItem): String = "lyrics." + song.id.map { if (it.isLetterOrDigit() || it == '-') it else '_' }.joinToString("")
 
     private fun saved(song: SongItem): Lyrics.Synced? {
