@@ -90,7 +90,6 @@ class PlayerController(
     val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
 
     private var restoredPositionMs: Long? = null
-    private var startPositionMs: Long? = null
     private var preloadedId: String? = null
     private var fadedGeneration = -1
 
@@ -142,6 +141,12 @@ class PlayerController(
     fun playIndex(
         index: Int,
         autoplay: Boolean = true,
+    ) = startIndex(index, autoplay, 0L)
+
+    private fun startIndex(
+        index: Int,
+        autoplay: Boolean,
+        fromMs: Long,
     ) {
         val song = _queue.value.getOrNull(index) ?: return
         _currentIndex.value = index
@@ -150,7 +155,6 @@ class PlayerController(
         _error.value = null
         loadGeneration++
         restoredPositionMs = null
-        startPositionMs = null
         preloadedId = null
         if (song.id.isRadioMediaId()) {
             loadRadio(song, loadGeneration)
@@ -158,12 +162,13 @@ class PlayerController(
             return
         }
         if (song.id.isOutsideYouTube()) {
-            loadOutside(song, loadGeneration, autoplay)
+            loadOutside(song, loadGeneration, autoplay, fromMs)
             onSongStarted(song)
             updateNavigation()
             return
         }
         engine.load(song.toPlayerTrack(), autoplay = autoplay)
+        if (fromMs > 0) seekTo(fromMs)
         onSongStarted(song)
         updateNavigation()
         maybeExtendQueue()
@@ -184,6 +189,7 @@ class PlayerController(
         song: SongItem,
         generation: Int,
         autoplay: Boolean,
+        fromMs: Long,
     ) {
         _isBuffering.value = true
         engine.stop()
@@ -195,8 +201,7 @@ class PlayerController(
                 return@launch
             }
             engine.load(song.toPlayerTrack().copy(streamUrl = url), autoplay = autoplay)
-            startPositionMs?.let(engine::seekTo)
-            startPositionMs = null
+            if (fromMs > 0) seekTo(fromMs)
         }
     }
 
@@ -265,10 +270,7 @@ class PlayerController(
 
     private fun resumeRestored(): Boolean {
         val position = restoredPositionMs ?: return false
-        playIndex(_currentIndex.value)
-        if (position > 0 && !currentSong?.id.isRadioMediaId()) {
-            if (currentSong?.id.isOutsideYouTube()) startPositionMs = position else seekTo(position)
-        }
+        startIndex(_currentIndex.value, autoplay = true, fromMs = position)
         return true
     }
 
