@@ -7,9 +7,9 @@ where the app is already installed and open. Play the persona honestly (patience
 text size, language), but stay a tester: find bugs, crashes and confusing moments.
 
 About the app: OpenMusix (formerly ArchiveTune) plays music from YouTube Music without an
-account. No login is needed: skip or dismiss any sign-in offer. The iOS app is an early port
-(search, album, artist, playlist, mini player, full-screen player with queue; no lyrics,
-no settings yet): on iOS skip flow B and test the full player and queue instead.
+account. No login is needed: skip or dismiss any sign-in offer. The iOS app has
+the same main features (search, album, player, queue, lyrics, settings) but its interface is
+mostly in French, whatever the phone's language: report that once at most, as minor.
 The phone has no speakers you can hear: judge playback from the screen (the time or the
 progress bar moving, the play/pause icon, the mini player showing the right title).
 
@@ -34,19 +34,6 @@ Web (the site in the phone's browser)
 - A link to a blocked host is not loaded: the screen says where it would have gone. A link that
   opens a new tab brings it to the front; `back` closes it.
 
-## Rules
-- Take a screenshot after EVERY action and look at it before the next one. Number them in order.
-- Never clear app data or reinstall. Never use a real e-mail: use the test address pattern
-  given in your persona (`email`), or `success+<persona>@simulator.amazonses.com`.
-- A blocked step is a finding, not the end of the test. Write it down, then try what a
-  real user would: change ONE thing at a time (another e-mail such as `<persona>@example.com`,
-  all lower case, a longer password, scroll, go back, another button) until you get through.
-- Before you report that a setting does nothing, leave the screen it changes (back to the
-  main screen), open that screen again and look. Many apps read settings only when a screen opens.
-- Budget: about 30 actions, then write the report. Use it: stop earlier only if the app
-  crashes twice, or after 4 different attempts on the same blocked step.
-- Write everything under `results/<persona>/`. Nothing else.
-
 ## Flows to test, in this order
 A. Search and play an album (both platforms)
    1. From the first screen after launch (accept or skip any onboarding), open Search.
@@ -59,8 +46,8 @@ A. Search and play an album (both platforms)
    6. Tap track 5 on the album page: playback must jump to track 5 and the queue must
       still hold the whole album.
    7. Search a second album, "Daft Punk Discovery", and play it: the queue must switch to it.
-B. Immersive player and lyrics (Android only)
-   1. Open Settings, then the appearance / player section, and set the player design
+B. Immersive player and lyrics (both platforms)
+   1. iOS: the immersive player is already on by default, go to step 2. Android: open Settings, then the appearance / player section, and set the player design
       (player style) to "Immersive" ("Immersion" in French). Go back.
    2. Play a well-known song, e.g. search "Stromae Alors on danse" and play the song.
    3. Open the full-screen player (tap the mini player). Check the layout: cover, title,
@@ -73,7 +60,9 @@ C. If you still have budget: rotate nothing, but try the back button everywhere,
 
 ## Rules
 - Take a screenshot after EVERY action and look at it before the next one. Number them in order.
-- Never clear app data or reinstall.
+- Never clear app data or reinstall. Never sign in to any account.
+- Before you report that a setting does nothing, leave the screen it changes (back to the
+  main screen), open that screen again and look. Many apps read settings only when a screen opens.
 - A blocked step is a finding, not the end of the test. Write it down, then try what a
   real user would (scroll, go back, another button, another search wording) until you get through.
 - If YouTube Music refuses to answer (errors such as "sign in to confirm you are not a bot",

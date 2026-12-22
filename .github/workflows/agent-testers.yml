@@ -40,7 +40,7 @@ on:
         default: "bash scripts/openmusix/ios.sh"
       ios_app_path:
         description: Path of the Simulator .app produced by ios_build
-        default: build-ios/ArchiveTune.app
+        default: build-ios/OpenMusix.app
       build_args:
         description: "Extra arguments for the automatic build, both platforms: --dart-define=API_URL=https://... for Flutter, Gradle and xcodebuild arguments for the others. Public on a public repo: put keys in the BUILD_ARGS secret"
         default: ""
