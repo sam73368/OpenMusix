@@ -85,7 +85,7 @@ import moe.rukamori.archivetune.innertube.likeVideo
 import moe.rukamori.archivetune.shared.download.DownloadState
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
-import moe.rukamori.archivetune.shared.plex.isPlexId
+import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.player.PlayerController
@@ -175,7 +175,7 @@ fun FullPlayer(
     val downloads = LocalDownloads.current
     val appSettings by LocalSettings.current.settings.collectAsState()
     val isRadio = song?.id.isRadioMediaId()
-    val isPlex = song?.id.isPlexId()
+    val isPlex = song?.id.isOutsideYouTube()
     val showLyricsButton = appSettings.showLyricsButton && !isRadio
     val downloadedSongs by downloads.songs.collectAsState()
     val downloadStates by downloads.states.collectAsState()
@@ -268,6 +268,7 @@ fun FullPlayer(
                         LyricsView(
                             song = song,
                             positionMs = position,
+                            isPlaying = isPlaying,
                             onSeek = player::seekTo,
                             modifier = Modifier.weight(1f),
                         )

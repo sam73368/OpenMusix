@@ -18,7 +18,13 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import moe.rukamori.archivetune.shared.library.KeyValueStorage
 import kotlinx.coroutines.CancellationException
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -52,25 +58,71 @@ data class LrcLibTrack(
 
 class LyricsRepository(
     private val client: HttpClient = defaultClient(),
+    private val storage: KeyValueStorage? = null,
 ) {
     private val cache = mutableMapOf<String, Lyrics?>()
     private val betterLyrics = BetterLyricsSource(client)
     private val kuGou = KuGouSource(client)
+    private val lrcRed = LrcRedSource(client)
+    private val bini = BiniLyricsSource(client)
+    private val youLyPlus = YouLyPlusSource(client)
+    private val unison = UnisonSource(client)
 
-    suspend fun lyricsFor(song: SongItem): Lyrics? {
+    fun forget(song: SongItem) {
+        cache.remove(song.id)
+        storage?.set(storageKey(song), "")
+    }
+
+    private fun storageKey(song: SongItem): String = "lyrics." + song.id.map { if (it.isLetterOrDigit() || it == '-') it else '_' }.joinToString("")
+
+    private fun saved(song: SongItem): Lyrics.Synced? {
+        val raw = storage?.get(storageKey(song))?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching { Lyrics.Synced(storedJson.decodeFromString(storedLines, raw)) }.getOrNull()
+    }
+
+    suspend fun lyricsFor(
+        song: SongItem,
+        wordByWord: Boolean = true,
+    ): Lyrics? {
         if (cache.containsKey(song.id)) return cache[song.id]
+        saved(song)?.let {
+            cache[song.id] = it
+            return it
+        }
         val title = cleanTitle(song.title)
         val artist = song.artists.firstOrNull()?.name.orEmpty()
         val duration = song.duration
         val isYouTube = VIDEO_ID.matches(song.id)
         val result =
-            attempt { exact(title, artist, song.album?.name, duration)?.toLyrics() }
-                ?: (if (isYouTube) attempt { simpMusic(song.id, duration) } else null)
-                ?: attempt { search(title, artist, duration)?.toLyrics() }
-                ?: lastResort(song, title, artist, duration, isYouTube)
+            coroutineScope {
+                val timed = if (wordByWord) timedSources(title, artist, song.album?.name, duration).map { async { withTimeoutOrNull(TIMED_SOURCE_MS) { attempt(it) } } } else emptyList()
+                val usual =
+                    attempt { exact(title, artist, song.album?.name, duration)?.toLyrics() }
+                        ?: (if (isYouTube) attempt { simpMusic(song.id, duration) } else null)
+                        ?: attempt { search(title, artist, duration)?.toLyrics() }
+                val candidates = timed.awaitAll().filterIsInstance<Lyrics.Synced>()
+                val reference = if (candidates.isEmpty()) null else usual ?: if (isYouTube) attempt { youTubeMusic(song.id) } else null
+                choose(usual, reference, candidates) ?: lastResort(song, title, artist, duration, isYouTube)
+            }
         cache[song.id] = result
+        if (result is Lyrics.Synced) storage?.set(storageKey(song), storedJson.encodeToString(storedLines, result.lines))
         return result
     }
+
+    private fun timedSources(
+        title: String,
+        artist: String,
+        album: String?,
+        duration: Int?,
+    ): List<suspend () -> Lyrics?> =
+        listOf(
+            { lrcRed.fetch(title, artist, duration) },
+            { bini.fetch(title, artist, album, duration) },
+            { betterLyrics.fetch(title, artist, album, duration) },
+            { betterLyrics.fetch(title, artist, album, duration, BetterLyricsSource.PORTATO_PATH) },
+            { youLyPlus.fetch(title, artist, album, duration) },
+            { unison.fetch(title, artist, album, duration) },
+        )
 
     private suspend fun lastResort(
         song: SongItem,
@@ -172,6 +224,26 @@ class LyricsRepository(
     }
 
     companion object {
+        private const val TIMED_SOURCE_MS = 7_000L
+        private val storedJson = Json { ignoreUnknownKeys = true }
+        private val storedLines = ListSerializer(LyricLine.serializer())
+
+        fun choose(
+            usual: Lyrics?,
+            reference: Lyrics?,
+            candidates: List<Lyrics.Synced>,
+        ): Lyrics? {
+            if (usual is Lyrics.Instrumental) return usual
+            val text =
+                when (reference) {
+                    is Lyrics.Synced -> reference.lines.joinToString("\n") { it.text }
+                    is Lyrics.Plain -> reference.text
+                    else -> null
+                }
+            val accepted = candidates.filter { text == null || LyricsTitleMatch.sameLyrics(text, it.lines.joinToString("\n") { line -> line.text }) }
+            return accepted.firstOrNull { it.hasWords } ?: usual as? Lyrics.Synced ?: accepted.firstOrNull() ?: usual
+        }
+
         private const val BASE = "https://lrclib.net/api"
         private const val SIMPMUSIC = "https://api-lyrics.simpmusic.org/v1/"
         private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")

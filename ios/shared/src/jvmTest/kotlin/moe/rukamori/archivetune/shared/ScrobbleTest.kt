@@ -20,6 +20,7 @@ import moe.rukamori.archivetune.shared.scrobble.LastFmApi
 import moe.rukamori.archivetune.shared.scrobble.ListenBrainzApi
 import moe.rukamori.archivetune.shared.scrobble.ListenListener
 import moe.rukamori.archivetune.shared.scrobble.ListenTracker
+import moe.rukamori.archivetune.shared.scrobble.ScrobbleTiming
 import moe.rukamori.archivetune.shared.scrobble.md5Hex
 import moe.rukamori.archivetune.shared.scrobble.toScrobbleTrack
 import moe.rukamori.archivetune.shared.stats.StatsPeriod
@@ -88,6 +89,10 @@ class ScrobbleTest {
         assertEquals(100_000L, ListenTracker.scrobbleThresholdMs(200))
         assertEquals(180_000L, ListenTracker.scrobbleThresholdMs(600))
         assertEquals(180_000L, ListenTracker.scrobbleThresholdMs(null))
+        val timing = ScrobbleTiming(percent = 25, maxSeconds = 60, minSongSeconds = 45)
+        assertNull(ListenTracker.scrobbleThresholdMs(40, timing))
+        assertEquals(50_000L, ListenTracker.scrobbleThresholdMs(200, timing))
+        assertEquals(60_000L, ListenTracker.scrobbleThresholdMs(600, timing))
     }
 
     @Test

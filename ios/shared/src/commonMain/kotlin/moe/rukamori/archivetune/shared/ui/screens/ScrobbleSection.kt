@@ -43,6 +43,17 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.shared.scrobble.LocalScrobble
 import moe.rukamori.archivetune.shared.scrobble.ScrobbleService
+import moe.rukamori.archivetune.shared.scrobble.ScrobbleTiming
+
+@Composable
+private fun TimingOptions(
+    timing: ScrobbleTiming,
+    onChange: (ScrobbleTiming) -> Unit,
+) {
+    ChoiceChips("Une écoute compte après", listOf(25, 50, 75, 90).map { it to "$it % de la chanson" }, timing.percent) { onChange(timing.copy(percent = it)) }
+    ChoiceChips("Ou au plus tard après", listOf(60 to "1 min", 120 to "2 min", 180 to "3 min", 240 to "4 min"), timing.maxSeconds) { onChange(timing.copy(maxSeconds = it)) }
+    ChoiceChips("Ignorer les chansons de moins de", listOf(10, 30, 45, 60).map { it to "$it s" }, timing.minSongSeconds) { onChange(timing.copy(minSongSeconds = it)) }
+}
 
 @Composable
 fun ScrobbleCards() {
@@ -82,6 +93,7 @@ fun ScrobbleCards() {
             onConnect = { passwordService = ScrobbleService.LIBREFM },
             onDisconnect = store::signOutLibreFm,
         )
+        if (listOf(settings.lastFmUser, settings.listenBrainzUser, settings.libreFmUser).any { it != null }) TimingOptions(settings.timing, store::setTiming)
         val details =
             listOfNotNull(
                 "${settings.scrobbledCount} écoutes envoyées".takeIf { settings.scrobbledCount > 0 },

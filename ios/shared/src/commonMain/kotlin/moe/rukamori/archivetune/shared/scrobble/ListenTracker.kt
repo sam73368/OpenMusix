@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.scrobble
 
+import kotlinx.serialization.Serializable
 import moe.rukamori.archivetune.innertube.models.SongItem
 
 interface ListenListener {
@@ -24,8 +25,16 @@ interface ListenListener {
     )
 }
 
+@Serializable
+data class ScrobbleTiming(
+    val percent: Int = 50,
+    val maxSeconds: Int = 180,
+    val minSongSeconds: Int = 30,
+)
+
 class ListenTracker(
     private val listener: ListenListener,
+    private val timing: () -> ScrobbleTiming = { ScrobbleTiming() },
 ) {
     private var song: SongItem? = null
     private var key: String? = null
@@ -62,7 +71,7 @@ class ListenTracker(
             nowPlayingSent = true
             listener.onNowPlaying(active)
         }
-        val threshold = scrobbleThresholdMs(active.duration)
+        val threshold = scrobbleThresholdMs(active.duration, timing())
         if (!scrobbled && threshold != null && listenedMs >= threshold) {
             scrobbled = true
             listener.onScrobble(active, startedAtMs / 1000)
@@ -79,13 +88,15 @@ class ListenTracker(
 
     companion object {
         const val MAX_TICK_GAP_MS = 5_000L
-        const val MIN_SONG_SECONDS = 30
-        const val MAX_DELAY_MS = 180_000L
 
-        fun scrobbleThresholdMs(durationSec: Int?): Long? {
-            if (durationSec == null || durationSec <= 0) return MAX_DELAY_MS
-            if (durationSec < MIN_SONG_SECONDS) return null
-            return minOf(durationSec * 500L, MAX_DELAY_MS)
+        fun scrobbleThresholdMs(
+            durationSec: Int?,
+            timing: ScrobbleTiming = ScrobbleTiming(),
+        ): Long? {
+            val longest = timing.maxSeconds * 1000L
+            if (durationSec == null || durationSec <= 0) return longest
+            if (durationSec < timing.minSongSeconds) return null
+            return minOf(durationSec * 10L * timing.percent, longest)
         }
     }
 }

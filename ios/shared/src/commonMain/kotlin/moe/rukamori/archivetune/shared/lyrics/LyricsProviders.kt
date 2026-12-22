@@ -35,10 +35,13 @@ private val lenientJson =
 object TtmlLyrics {
     private val paragraph = Regex("""<p\b([^>]*)>([\s\S]*?)</p>""", RegexOption.IGNORE_CASE)
     private val beginAttr = Regex("""\bbegin\s*=\s*"([^"]+)"""")
-    private val backgroundStart = Regex("""<span\b[^>]*ttm:role\s*=\s*"x-bg"[^>]*>""", RegexOption.IGNORE_CASE)
+    private val backgroundStart = Regex("""<span\b[^>]*ttm:role\s*=\s*"x-(?:bg|translation|roman)"[^>]*>""", RegexOption.IGNORE_CASE)
     private val spanTag = Regex("""<(/?)span\b[^>]*?(/?)>""", RegexOption.IGNORE_CASE)
+    private val timedSpan = Regex("""<span\b([^>]*)>([^<]*)</span>([^<]*)""", RegexOption.IGNORE_CASE)
+    private val endAttr = Regex("""\bend\s*=\s*"([^"]+)"""")
     private val tag = Regex("<[^>]+>")
     private val spaces = Regex("""\s+""")
+    private const val CJK_START = 0x2E80
 
     fun parse(ttml: String): List<LyricLine> =
         paragraph
@@ -46,13 +49,42 @@ object TtmlLyrics {
             .mapNotNull { match ->
                 val begin = beginAttr.find(match.groupValues[1])?.groupValues?.get(1) ?: return@mapNotNull null
                 val timeMs = parseTime(begin) ?: return@mapNotNull null
-                val text =
-                    decodeEntities(removeBackground(match.groupValues[2]).replace(tag, ""))
-                        .replace(spaces, " ")
-                        .trim()
-                LyricLine(timeMs, text)
+                val lead = removeBackground(match.groupValues[2])
+                val text = decodeEntities(lead.replace(tag, "")).replace(spaces, " ").trim()
+                val words = words(lead, text)
+                LyricLine(timeMs, words?.joinToString("") { it.text }?.trim() ?: text, words)
             }.sortedBy { it.timeMs }
             .toList()
+
+    private fun words(
+        lead: String,
+        text: String,
+    ): List<LyricWord>? {
+        val words = mutableListOf<LyricWord>()
+        for (match in timedSpan.findAll(lead)) {
+            val attributes = match.groupValues[1]
+            val raw = decodeEntities(match.groupValues[2])
+            val gap = decodeEntities(match.groupValues[3])
+            val word = raw.replace(spaces, " ").trim()
+            if (words.isNotEmpty() && raw.firstOrNull()?.isWhitespace() == true) words.closeWithSpace()
+            if (word.isEmpty()) {
+                if (words.isNotEmpty()) words.closeWithSpace()
+                continue
+            }
+            val start = beginAttr.find(attributes)?.groupValues?.get(1)?.let(::parseTime) ?: return null
+            val end = endAttr.find(attributes)?.groupValues?.get(1)?.let(::parseTime) ?: start
+            val isLayout = '\n' in gap && word.last().code >= CJK_START
+            words += LyricWord(start, maxOf(start, end), word)
+            if (raw.last().isWhitespace() || (gap.firstOrNull()?.isWhitespace() == true && !isLayout)) words.closeWithSpace()
+        }
+        val complete = words.joinToString("") { it.text }.filterNot { it.isWhitespace() } == text.filterNot { it.isWhitespace() }
+        return words.takeIf { it.size > 1 && complete }
+    }
+
+    private fun MutableList<LyricWord>.closeWithSpace() {
+        val last = last()
+        if (!last.text.endsWith(' ')) this[lastIndex] = last.copy(text = last.text + " ")
+    }
 
     fun removeBackground(html: String): String {
         var text = html
@@ -96,6 +128,19 @@ object TtmlLyrics {
             .replace("&amp;", "&")
 }
 
+internal fun parseLyricsDocument(raw: String): Lyrics.Synced? {
+    val body = raw.replace("\uFEFF", "").trim()
+    val document =
+        if (body.startsWith("{")) {
+            val obj = lenientJson.decodeFromString(JsonObject.serializer(), body)
+            (obj["ttml"] ?: obj["lyrics"])?.jsonPrimitive?.contentOrNull.orEmpty()
+        } else {
+            body
+        }
+    val lines = if (document.trimStart().startsWith("<")) TtmlLyrics.parse(document) else LrcParser.parse(document)
+    return if (lines.none { it.text.isNotBlank() }) null else Lyrics.Synced(lines)
+}
+
 class BetterLyricsSource(
     private val client: HttpClient,
 ) {
@@ -104,32 +149,24 @@ class BetterLyricsSource(
         artist: String,
         album: String?,
         durationSeconds: Int?,
+        path: String = PATH,
     ): Lyrics? {
         if (title.isBlank() || artist.isBlank()) return null
         val response =
-            client.get("$BASE$PATH") {
+            client.get("$BASE$path") {
                 parameter("s", title.trim())
                 parameter("a", artist.trim())
                 if (!album.isNullOrBlank()) parameter("al", album.trim())
                 if (durationSeconds != null && durationSeconds > 0) parameter("d", durationSeconds)
             }
         if (!response.status.isSuccess()) return null
-        val body = response.bodyAsText().trim()
-        val ttml =
-            if (body.startsWith("<")) {
-                body
-            } else {
-                val obj = lenientJson.decodeFromString(JsonObject.serializer(), body)
-                (obj["ttml"] ?: obj["lyrics"])?.jsonPrimitive?.contentOrNull.orEmpty()
-            }
-        val lines = TtmlLyrics.parse(ttml)
-        if (lines.none { it.text.isNotBlank() }) return null
-        return Lyrics.Synced(lines)
+        return parseLyricsDocument(response.bodyAsText())
     }
 
-    private companion object {
-        const val BASE = "https://lyrics-api.boidu.dev/"
-        const val PATH = "getLyrics"
+    companion object {
+        const val PORTATO_PATH = "qq/getLyrics"
+        private const val BASE = "https://lyrics-api.boidu.dev/"
+        private const val PATH = "getLyrics"
     }
 }
 

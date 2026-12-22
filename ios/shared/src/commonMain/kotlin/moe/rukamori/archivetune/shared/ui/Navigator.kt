@@ -69,6 +69,12 @@ sealed interface Screen {
 
     data object PlaybackSettings : Screen
 
+    data class SoundCloudList(
+        val id: Long,
+        val title: String,
+        val isUser: Boolean,
+    ) : Screen
+
     data class Browse(
         val browseId: String,
         val params: String?,

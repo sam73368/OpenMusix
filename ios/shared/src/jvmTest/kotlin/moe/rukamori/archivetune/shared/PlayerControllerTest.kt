@@ -157,6 +157,14 @@ class PlayerControllerTest {
     }
 
     @Test
+    fun soundCloudSongsResumeOnceTheirAddressIsKnown() {
+        val other = PlayerController(engine, CoroutineScope(Dispatchers.Unconfined), radioWhenQueueEnds = { false }, outsideStreamUrl = { "https://example.org/a.mp3" })
+        other.restore(songs("soundcloud:1"), 0, 30_000, null)
+        other.play()
+        assertEquals(listOf("load soundcloud:1", "seek 30000"), engine.calls)
+    }
+
+    @Test
     fun errorsStopWhenSkippingIsOff() {
         options = PlayerOptions(skipOnError = false)
         player.playQueue(songs("a", "b"))

@@ -38,6 +38,9 @@ import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.FileStorage
+import moe.rukamori.archivetune.shared.ui.ImageSharing
+import moe.rukamori.archivetune.shared.ui.player.SharedLyrics
+import moe.rukamori.archivetune.shared.ui.shareImageWithSystem
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.platform.PlatformServices
@@ -50,6 +53,8 @@ import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.player.PlayerOptions
 import moe.rukamori.archivetune.shared.player.QueueStore
+import moe.rukamori.archivetune.shared.soundcloud.SoundCloud
+import moe.rukamori.archivetune.shared.soundcloud.isSoundCloudId
 import moe.rukamori.archivetune.shared.listentogether.LtRole
 import moe.rukamori.archivetune.shared.ui.GifLoader
 import moe.rukamori.archivetune.shared.ui.LoopingVideo
@@ -84,7 +89,7 @@ fun MainViewController(
             scope,
             onSongStarted = { song -> if (settings.current.recordHistory) library.recordPlay(song) },
             radioWhenQueueEnds = { settings.current.radioWhenQueueEnds },
-            plexStreamUrl = plex::streamUrl,
+            outsideStreamUrl = { id -> if (id.isSoundCloudId()) SoundCloud.shared.streamUrl(id) else plex.streamUrl(id) },
             options = {
                 val current = settings.current
                 val guest = ListenTogether.shared?.role?.value == LtRole.GUEST
@@ -107,6 +112,8 @@ fun MainViewController(
     AlarmStore.shared = AlarmStore(UserDefaultsStorage())
     MusicRecognitionStore.shared = MusicRecognitionStore(UserDefaultsStorage())
     LyricsExtras.shared = LyricsExtras(platform)
+    SharedLyrics.storage = FileStorage()
+    ImageSharing.share = ::shareImageWithSystem
     ListenTogether.shared = ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also { it.start() }
     SponsorBlock.start(scope, player, settings)
     val discord = DiscordStore(platform, UserDefaultsStorage(), scope).also { DiscordStore.shared = it }
@@ -136,6 +143,7 @@ fun MainViewController(
                     if (settings.current.recordHistory) stats.record(song, startedAtMs, listenedMs)
                 }
             },
+            timing = { scrobble.settings.value.timing },
         )
     scope.launch {
         scrobble.flushPending()

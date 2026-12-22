@@ -75,7 +75,10 @@ import moe.rukamori.archivetune.shared.catalog.AllResults
 import moe.rukamori.archivetune.shared.catalog.SearchRanking
 import moe.rukamori.archivetune.shared.catalog.SearchSection
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import kotlinx.coroutines.CancellationException
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.soundcloud.SoundCloud
+import moe.rukamori.archivetune.shared.soundcloud.SoundCloudResults
 import moe.rukamori.archivetune.shared.plex.LocalPlex
 import moe.rukamori.archivetune.shared.plex.PlexSearchResult
 import moe.rukamori.archivetune.shared.plex.PlexState
@@ -101,6 +104,7 @@ private enum class SearchTab(
     PLAYLISTS("Playlists", SearchFilter.FILTER_FEATURED_PLAYLIST),
     COMMUNITY("Playlists de la communauté", SearchFilter.FILTER_COMMUNITY_PLAYLIST),
     VIDEOS("Vidéos", SearchFilter.FILTER_VIDEO),
+    SOUNDCLOUD("SoundCloud", null),
 }
 
 private sealed interface SearchState {
@@ -114,6 +118,10 @@ private sealed interface SearchState {
 
     data class Items(
         val items: List<YTItem>,
+    ) : SearchState
+
+    data class OnSoundCloud(
+        val results: SoundCloudResults,
     ) : SearchState
 
     data class Error(
@@ -172,6 +180,15 @@ private suspend fun loadTab(
     tab: SearchTab,
     showVideos: Boolean,
 ): SearchState {
+    if (tab == SearchTab.SOUNDCLOUD) {
+        return try {
+            SearchState.OnSoundCloud(SoundCloud.shared.search(query))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            SearchState.Error("SoundCloud ne répond pas.")
+        }
+    }
     val filter = tab.filter ?: return loadAll(query, showVideos)
     val result = YouTube.search(query, filter)
     val items = result.getOrNull()?.items ?: return SearchState.Error(result.exceptionOrNull()?.message ?: "Erreur de recherche")
@@ -381,6 +398,7 @@ fun SearchScreen(
                         ResultItem(item, currentId, onClick = { onItemClick(item, current.items) })
                     }
                 }
+                is SearchState.OnSoundCloud -> soundCloudResults(current.results, submitted, navigator, player, currentId)
                 is SearchState.All -> allResults(current.results, currentId, navigator, player, scope, ::onItemClick)
             }
         }

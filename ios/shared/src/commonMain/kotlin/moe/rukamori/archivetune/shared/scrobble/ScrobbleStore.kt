@@ -44,6 +44,7 @@ data class ScrobbleSettings(
     val listenBrainzEnabled: Boolean = true,
     val libreFmUser: String? = null,
     val libreFmEnabled: Boolean = true,
+    val timing: ScrobbleTiming = ScrobbleTiming(),
     val pending: List<PendingScrobble> = emptyList(),
     val scrobbledCount: Int = 0,
 )
@@ -128,6 +129,8 @@ class ScrobbleStore(
         platform.writeSecret(LIBREFM_SESSION_KEY, null)
         update { settings -> settings.copy(libreFmUser = null, pending = settings.pending.filterNot { it.service == ScrobbleService.LIBREFM }) }
     }
+
+    fun setTiming(timing: ScrobbleTiming) = update { it.copy(timing = timing) }
 
     fun setLibreFmEnabled(enabled: Boolean) = update { it.copy(libreFmEnabled = enabled) }
 
