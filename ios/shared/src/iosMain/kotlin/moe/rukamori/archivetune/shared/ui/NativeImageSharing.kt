@@ -33,11 +33,17 @@ fun shareImageWithSystem(
     val data = bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong()) }
     val file = NSURL.fileURLWithPath(NSTemporaryDirectory() + fileName)
     if (!data.writeToURL(file, atomically = true)) return
+    presentShareSheet(file)
+}
+
+fun shareTextWithSystem(text: String) = presentShareSheet(text)
+
+private fun presentShareSheet(item: Any) {
     var top = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
     while (true) {
         top = top.presentedViewController ?: break
     }
-    val sheet = UIActivityViewController(activityItems = listOf(file), applicationActivities = null)
+    val sheet = UIActivityViewController(activityItems = listOf(item), applicationActivities = null)
     sheet.popoverPresentationController?.sourceView = top.view
     top.presentViewController(sheet, animated = true, completion = null)
 }

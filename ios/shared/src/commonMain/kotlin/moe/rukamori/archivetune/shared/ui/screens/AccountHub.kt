@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.shared.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +69,7 @@ import moe.rukamori.archivetune.shared.ui.OpenMusixPink
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.SectionTitle
+import moe.rukamori.archivetune.shared.ui.SettingsPage
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -81,32 +83,59 @@ fun HomeTopBar(navigator: Navigator) {
     val account = LocalAccount.current
     val state by account.state.collectAsState()
     val info = (state as? AccountState.SignedIn)?.info
+    val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = 18.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier =
                 Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(scheme.primaryContainer)
                     .clickable { navigator.push(Screen.Account) },
             contentAlignment = Alignment.Center,
         ) {
             val photo = info?.thumbnailUrl
             if (photo != null) {
-                Thumbnail(photo, 40.dp, shape = CircleShape)
+                Thumbnail(photo, 36.dp, shape = CircleShape)
             } else {
-                Icon(AppIcons.Person, contentDescription = "Mon compte", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(AppIcons.Account, contentDescription = "Mon compte", tint = scheme.onPrimaryContainer, modifier = Modifier.size(24.dp))
             }
         }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { navigator.push(Screen.NewReleases) }) { Icon(AppIcons.NewReleases, contentDescription = "Nouveautés") }
-        IconButton(onClick = { navigator.push(Screen.ListenTogether) }) { Icon(AppIcons.Group, contentDescription = "Écoute partagée") }
-        IconButton(onClick = { navigator.push(Screen.MusicRecognition) }) { Icon(AppIcons.Mic, contentDescription = "Reconnaissance musicale") }
-        IconButton(onClick = { navigator.push(Screen.Alarms) }) { Icon(AppIcons.Alarm, contentDescription = "Réveils musicaux") }
-        IconButton(onClick = { navigator.push(Screen.Settings) }) { Icon(AppIcons.Settings, contentDescription = "Réglages") }
+        Row(
+            Modifier
+                .height(56.dp)
+                .clip(CircleShape)
+                .background(scheme.surfaceContainer.copy(alpha = 0.92f))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShortcutIcon(AppIcons.NewReleases, "Nouveautés", ShortcutPink) { navigator.push(Screen.NewReleases) }
+            ShortcutIcon(AppIcons.Group, "Écoute partagée", ShortcutCyan) { navigator.push(Screen.ListenTogether) }
+            ShortcutIcon(AppIcons.Mic, "Reconnaissance musicale", ShortcutViolet) { navigator.push(Screen.MusicRecognition) }
+            ShortcutIcon(AppIcons.Alarm, "Réveils musicaux", AccentAmber) { navigator.push(Screen.Alarms) }
+            ShortcutIcon(AppIcons.Settings, "Paramètres", scheme.onSurface) { navigator.push(Screen.Settings) }
+        }
+    }
+}
+
+private val ShortcutPink = Color(0xFFFF4FA3)
+private val ShortcutCyan = Color(0xFF2FD8FF)
+private val ShortcutViolet = Color(0xFF8B6CFF)
+
+@Composable
+private fun ShortcutIcon(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -142,7 +171,7 @@ fun AccountScreen(
                 AppIcons.Play,
                 OpenMusixPink,
                 youTubeConnected,
-            ) { navigator.push(Screen.Settings) },
+            ) { navigator.push(Screen.SettingsSection(SettingsPage.ACCOUNT)) },
             HubItem(
                 "Comptes connectés",
                 "Plex",
@@ -150,7 +179,7 @@ fun AccountScreen(
                 AppIcons.Library,
                 AccentAmber,
                 plexServer != null,
-            ) { navigator.push(Screen.Settings) },
+            ) { navigator.push(Screen.SettingsSection(SettingsPage.INTEGRATION)) },
             HubItem(
                 "Comptes connectés",
                 "Last.fm",
@@ -158,7 +187,7 @@ fun AccountScreen(
                 AppIcons.History,
                 AccentViolet,
                 scrobble.lastFmUser != null,
-            ) { navigator.push(if (scrobble.lastFmUser != null) Screen.LastFmDashboard else Screen.Settings) },
+            ) { navigator.push(if (scrobble.lastFmUser != null) Screen.LastFmDashboard else Screen.SettingsSection(SettingsPage.INTEGRATION)) },
             HubItem(
                 "Comptes connectés",
                 "ListenBrainz",
@@ -166,7 +195,7 @@ fun AccountScreen(
                 AppIcons.History,
                 OpenMusixCyan,
                 scrobble.listenBrainzUser != null,
-            ) { navigator.push(Screen.Settings) },
+            ) { navigator.push(Screen.SettingsSection(SettingsPage.INTEGRATION)) },
             HubItem(
                 "Comptes connectés",
                 "Discord",
@@ -200,7 +229,7 @@ fun AccountScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .clickable { navigator.push(Screen.Settings) }
+                        .clickable { navigator.push(Screen.SettingsSection(SettingsPage.ACCOUNT)) }
                         .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -315,7 +344,8 @@ fun NewReleasesScreen(
         val top = StatsStore.summarize(stats.data.value, StatsPeriod.ALL, Clock.System.now().epochSeconds, 30).topArtists
         val followed =
             (
-                top.mapNotNull { artist -> artist.id?.let { it to artist.name } } +
+                data.artists.map { it.id to it.name } +
+                    top.mapNotNull { artist -> artist.id?.let { it to artist.name } } +
                     data.albums.flatMap { album -> album.artists.mapNotNull { artist -> artist.id?.let { it to artist.name } } } +
                     data.likedSongs.flatMap { song -> song.artists.mapNotNull { artist -> artist.id?.let { it to artist.name } } }
             ).filter { it.first.startsWith("UC") }.distinctBy { it.first }

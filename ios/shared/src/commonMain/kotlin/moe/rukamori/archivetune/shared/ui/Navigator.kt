@@ -18,6 +18,36 @@ import moe.rukamori.archivetune.innertube.models.YTItem
 
 enum class Tab { HOME, SEARCH, LIBRARY, RADIO }
 
+enum class SettingsPage(
+    val title: String,
+) {
+    ACCOUNT("Compte"),
+    APPEARANCE("Apparence"),
+    PLAYBACK("Lecteur et audio"),
+    CONTENT("Contenu"),
+    BEHAVIOR("Comportement"),
+    INTEGRATION("Intégration"),
+    DOWNLOADS("Téléchargements"),
+    UPDATES("Mises à jour"),
+    ABOUT("À propos"),
+}
+
+enum class LibrarySection(
+    val label: String,
+) {
+    PLAYLISTS("Playlists"),
+    ARTISTS("Artistes"),
+    ALBUMS("Albums"),
+    LIKED("Favoris"),
+    DOWNLOADS("Hors Ligne"),
+    PLEX("Plex"),
+    YOUTUBE("YouTube Music"),
+    TOP("Mon top 50"),
+    HISTORY("Historique"),
+    STATS("Statistiques"),
+    SMART("Playlists intelligentes"),
+}
+
 sealed interface Screen {
     data class Album(
         val browseId: String,
@@ -32,6 +62,14 @@ sealed interface Screen {
     ) : Screen
 
     data object Settings : Screen
+
+    data class SettingsSection(
+        val page: SettingsPage,
+    ) : Screen
+
+    data class LibraryList(
+        val section: LibrarySection,
+    ) : Screen
 
     data object Account : Screen
 
@@ -142,6 +180,11 @@ class Navigator(
 
     fun selectTab(newTab: Tab) {
         if (tab.value == newTab) stacks.getValue(newTab).clear() else tab.value = newTab
+    }
+
+    fun goHome() {
+        stacks.getValue(Tab.HOME).clear()
+        tab.value = Tab.HOME
     }
 
     fun search(query: String) {

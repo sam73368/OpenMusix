@@ -45,6 +45,8 @@ interface AudioEngine {
 
     fun setPlaybackRate(rate: Float)
 
+    fun setVolume(volume: Float) = Unit
+
     fun preload(track: PlayerTrack)
 
     fun fadeIntoNextLoad(seconds: Float)

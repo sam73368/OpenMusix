@@ -18,6 +18,9 @@ import moe.rukamori.archivetune.shared.library.KeyValueStorage
 import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
 import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlockCategory
 
+private const val LOOK_VERSION = 1
+private const val ANDROID_LOOK_THEME = "ocean_blue"
+
 @Serializable
 data class AppSettings(
     val radioWhenQueueEnds: Boolean = true,
@@ -28,9 +31,9 @@ data class AppSettings(
     val playerBackdrop: String = "THEME",
     val sliderLook: String = "STANDARD",
     val showVideosInSearch: Boolean = false,
-    val themeId: String = "openmusix",
+    val themeId: String = ANDROID_LOOK_THEME,
     val darkMode: String = "ON",
-    val pureBlack: Boolean = false,
+    val pureBlack: Boolean = true,
     val randomThemeOnStartup: Boolean = false,
     val lyricsRomanize: Boolean = false,
     val lyricsTranslate: Boolean = false,
@@ -58,7 +61,15 @@ data class AppSettings(
     val sponsorBlock: Boolean = true,
     val sponsorCategories: List<String> = SponsorBlockCategory.entries.map { it.apiValue },
     val sponsorApiUrl: String = SponsorBlock.DEFAULT_API_URL,
+    val lookVersion: Int = 0,
 )
+
+internal fun AppSettings.withAndroidLook(): AppSettings =
+    when {
+        lookVersion >= LOOK_VERSION -> this
+        themeId == "openmusix" -> copy(themeId = ANDROID_LOOK_THEME, pureBlack = true, lookVersion = LOOK_VERSION)
+        else -> copy(lookVersion = LOOK_VERSION)
+    }
 
 class SettingsStore(
     private val storage: KeyValueStorage,
@@ -72,7 +83,8 @@ class SettingsStore(
     private val _settings =
         MutableStateFlow(
             storage.get(KEY)?.let { runCatching { json.decodeFromString(AppSettings.serializer(), it) }.getOrNull() }
-                ?: AppSettings(),
+                ?.withAndroidLook()
+                ?: AppSettings(lookVersion = LOOK_VERSION),
         )
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 

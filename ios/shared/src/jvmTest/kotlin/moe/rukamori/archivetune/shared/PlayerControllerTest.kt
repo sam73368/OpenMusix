@@ -230,4 +230,31 @@ class PlayerControllerTest {
         assertEquals(setOf("z"), other.smartPicks.value)
         assertEquals("z", other.queue.value[3].id)
     }
+
+    @Test
+    fun doubledFileLengthIsIgnored() {
+        player.playQueue(songs("a", "b"))
+        progress(100_000, 400_000)
+        assertEquals(200_000, player.durationMs.value)
+        progress(200_100, 400_000)
+        assertEquals("load b", engine.calls.last())
+        assertEquals(1, player.currentIndex.value)
+    }
+
+    @Test
+    fun doubledFileStopsWhenNothingFollows() {
+        val quiet = PlayerController(engine, CoroutineScope(Dispatchers.Unconfined), radioWhenQueueEnds = { false }, options = { options })
+        quiet.playQueue(songs("a"))
+        quiet.onPlaybackStateChanged(isPlaying = true, isBuffering = false)
+        quiet.onProgress(200_100, 400_000)
+        assertEquals(200_000, quiet.positionMs.value)
+        assertEquals("load a", engine.calls.first())
+    }
+
+    @Test
+    fun clearUpcomingKeepsTheCurrentSong() {
+        player.playQueue(songs("a", "b", "c"), 1)
+        player.clearUpcoming()
+        assertEquals(listOf("a", "b"), player.queue.value.map { it.id })
+    }
 }

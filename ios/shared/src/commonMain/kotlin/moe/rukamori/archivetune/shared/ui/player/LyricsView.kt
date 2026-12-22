@@ -45,10 +45,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.ai.AiException
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
@@ -58,6 +60,7 @@ import moe.rukamori.archivetune.shared.lyrics.Lyrics
 import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
 import moe.rukamori.archivetune.shared.lyrics.LyricsRepository
 import moe.rukamori.archivetune.shared.settings.LocalSettings
+import kotlin.math.abs
 
 object SharedLyrics {
     var storage: KeyValueStorage? = null
@@ -86,6 +89,7 @@ fun LyricsView(
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    showTools: Boolean = true,
 ) {
     val settingsStore = LocalSettings.current
     val settings by settingsStore.settings.collectAsState()
@@ -123,7 +127,7 @@ fun LyricsView(
     }
 
     Column(modifier.fillMaxSize()) {
-        if (state is LyricsUiState.Loaded) {
+        if (showTools && state is LyricsUiState.Loaded) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -226,8 +230,10 @@ private fun SyncedLyrics(
     val base = MaterialTheme.typography.headlineSmall
     val style =
         base.copy(
-            fontSize = base.fontSize * settings.lyricsTextScale,
-            lineHeight = base.lineHeight * settings.lyricsTextScale,
+            fontFamily = FontFamily.Default,
+            fontSize = 28.sp * settings.lyricsTextScale,
+            lineHeight = 36.sp * settings.lyricsTextScale,
+            letterSpacing = (-0.3).sp,
             textAlign = if (settings.lyricsCentered) TextAlign.Center else TextAlign.Start,
         )
     val wordByWord = settings.lyricsWordByWord && lyrics.hasWords
@@ -255,14 +261,19 @@ private fun SyncedLyrics(
     ) {
         itemsIndexed(lyrics.lines, key = { i, line -> "$i-${line.timeMs}" }) { i, line ->
             val active = i == currentIndex
-            val color by animateColorAsState(
-                if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-            )
+            val distance = abs(i - currentIndex.coerceAtLeast(0))
+            val alpha =
+                when {
+                    active -> 1f
+                    currentIndex < 0 && i == 0 -> 0.7f
+                    else -> (0.42f - 0.05f * distance).coerceAtLeast(0.14f)
+                }
+            val color by animateColorAsState(MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
             Column(
                 Modifier
                     .fillMaxWidth()
                     .clickable { onSeek(line.timeMs) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 10.dp),
             ) {
                 val words = line.words
                 if (active && wordByWord && words != null) {
@@ -271,7 +282,7 @@ private fun SyncedLyrics(
                     Text(
                         text = line.text.ifBlank { "♪" },
                         style = style,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = color,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -291,8 +302,8 @@ private fun WordLine(
     clock: LongState,
     style: TextStyle,
 ) {
-    val sung = MaterialTheme.colorScheme.primary
-    val waiting = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val sung = MaterialTheme.colorScheme.onSurface
+    val waiting = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f)
     val now = clock.longValue
     Text(
         text =

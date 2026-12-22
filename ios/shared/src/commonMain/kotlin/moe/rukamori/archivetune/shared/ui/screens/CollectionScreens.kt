@@ -8,27 +8,21 @@
 package moe.rukamori.archivetune.shared.ui.screens
 
 import moe.rukamori.archivetune.shared.covers.albumCover
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,12 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -53,7 +47,9 @@ import moe.rukamori.archivetune.innertube.pages.ArtistPage
 import moe.rukamori.archivetune.innertube.pages.PlaylistPage
 import moe.rukamori.archivetune.shared.catalog.AlbumEditions
 import moe.rukamori.archivetune.shared.catalog.SharedCatalog
+import moe.rukamori.archivetune.shared.catalog.TextFold
 import moe.rukamori.archivetune.shared.download.LocalDownloads
+import moe.rukamori.archivetune.shared.library.FollowedArtist
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.player.PlayerController
@@ -66,9 +62,8 @@ import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.SectionTitle
 import moe.rukamori.archivetune.shared.ui.SongRow
-import moe.rukamori.archivetune.shared.ui.Thumbnail
+import moe.rukamori.archivetune.shared.ui.TextSharing
 import moe.rukamori.archivetune.shared.ui.currentSongIdState
-import moe.rukamori.archivetune.shared.ui.formatDuration
 
 /** Loads something once per key, with retry. */
 @Composable
@@ -84,89 +79,6 @@ private fun <T> rememberLoad(
         loader().onSuccess { data = it }.onFailure { error = it.message ?: it.toString() }
     }
     return Triple(data, error, { reload++ })
-}
-
-@Composable
-private fun CollectionHeader(
-    thumbnail: String?,
-    title: String,
-    subtitle: String,
-    details: String?,
-    circle: Boolean = false,
-    onPlay: (() -> Unit)?,
-    onShuffle: (() -> Unit)?,
-    onRadio: (() -> Unit)? = null,
-    saved: Boolean? = null,
-    onToggleSaved: () -> Unit = {},
-    downloadedCount: Int = 0,
-    totalCount: Int = 0,
-    onDownloadAll: (() -> Unit)? = null,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Thumbnail(thumbnail, 220.dp, shape = if (circle) CircleShape else RoundedCornerShape(16.dp))
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        if (subtitle.isNotBlank()) {
-            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
-        }
-        if (!details.isNullOrBlank()) {
-            Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (onPlay != null) {
-                Button(onClick = onPlay) {
-                    Icon(AppIcons.Play, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text("Lecture")
-                }
-            }
-            if (onShuffle != null) {
-                OutlinedButton(onClick = onShuffle) {
-                    Icon(AppIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text("Aléatoire")
-                }
-            }
-            if (onRadio != null) {
-                OutlinedButton(onClick = onRadio) {
-                    Icon(AppIcons.Radio, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text("Radio")
-                }
-            }
-            if (saved != null) {
-                IconButton(onClick = onToggleSaved) {
-                    Icon(
-                        if (saved) AppIcons.LibraryAddCheck else AppIcons.LibraryAdd,
-                        contentDescription = if (saved) "Retirer de la bibliothèque" else "Ajouter à la bibliothèque",
-                        tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-            if (onDownloadAll != null && totalCount > 0) {
-                val complete = downloadedCount >= totalCount
-                IconButton(onClick = onDownloadAll, enabled = !complete) {
-                    Icon(
-                        if (complete) AppIcons.DownloadDone else AppIcons.Download,
-                        contentDescription = if (complete) "Tout est téléchargé" else "Tout télécharger",
-                        tint = if (complete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        }
-        if (onDownloadAll != null && downloadedCount in 1 until totalCount) {
-            Text(
-                "$downloadedCount sur $totalCount téléchargés",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-    }
 }
 
 @Composable
@@ -195,66 +107,103 @@ fun AlbumScreen(
             (SharedCatalog.editions.siblingsOf(album.id) + related)
                 .filter { it.id != album.id }
                 .distinctBy { it.id }
+                .let { withoutRepeats(it, album) }
                 .sortedBy { it.year ?: Int.MAX_VALUE }
         }
-    LazyColumn(contentPadding = contentPadding) {
-        item {
-            ScreenHeader(title = page?.album?.title ?: "Album", onBack = navigator::back) {
-                val loaded = page?.album
-                if (loaded != null) {
-                    IconButton(onClick = {
-                        navigator.push(
-                            Screen.CoverPicker(
-                                albumId = loaded.id,
-                                title = loaded.title,
-                                query = (loaded.artists.orEmpty().map { it.name } + loaded.title).joinToString(" "),
-                                currentThumbnail = loaded.thumbnail,
-                            ),
+    val artwork = page?.album?.let { albumCover(it.id, it.thumbnail) }
+    val tone = rememberPageTone(artwork)
+    val topInset = contentPadding.calculateTopPadding()
+    ToneBackground(tone) {
+        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
+            if (page == null) item { Spacer(Modifier.height(topInset + 56.dp)) }
+            when {
+                error != null -> item { ErrorBox(error, onRetry = retry) }
+                page == null -> item { LoadingBox() }
+                else -> {
+                    val album = page.album
+                    val songs = page.songs
+                    val seconds = songs.sumOf { (it.duration ?: 0).toLong() }
+                    item {
+                        CollectionHero(
+                            artwork = artwork,
+                            tone = tone,
+                            title = album.title,
+                            subtitle = album.artists.orEmpty().joinToString { it.name },
+                            details = listOfNotNull(album.year?.toString(), "${songs.size} titres", longDuration(seconds).takeIf { seconds > 0 }).joinToString(" • "),
+                            onSubtitle = album.artists?.firstNotNullOfOrNull { it.id }?.let { id -> { navigator.push(Screen.Artist(id)) } },
+                            onPlay = { player.playQueue(songs, 0, title = album.title) },
+                            onShuffle = { player.playQueue(songs.shuffled(), 0, title = album.title) },
+                            downloadedCount = songs.count { song -> downloadedSongs.any { it.id == song.id } },
+                            totalCount = songs.size,
+                            onDownloadAll = { downloads.downloadAll(songs) },
                         )
-                    }) { Icon(AppIcons.Image, contentDescription = "Changer la pochette") }
+                    }
+                    item { SectionTitle("Titres") }
+                    itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
+                        SongRow(
+                            song = song,
+                            isCurrent = currentId == song.id,
+                            index = index + 1,
+                            showThumbnail = false,
+                            // Album semantics fixed on Android too: the queue is the whole album,
+                            // starting from the tapped track.
+                            onClick = { player.playQueue(songs, index, title = album.title) },
+                        )
+                    }
+                    if (versions.isNotEmpty()) {
+                        item { SectionTitle("Autres versions") }
+                        item { ItemRow(versions, navigator, player) }
+                    }
                 }
             }
         }
-        when {
-            error != null -> item { ErrorBox(error, onRetry = retry) }
-            page == null -> item { LoadingBox() }
-            else -> {
-                val album = page.album
-                val songs = page.songs
-                val totalMs = songs.sumOf { (it.duration ?: 0).toLong() } * 1000L
-                item {
-                    CollectionHeader(
-                        thumbnail = albumCover(album.id, album.thumbnail),
-                        title = album.title,
-                        subtitle = album.artists.orEmpty().joinToString { it.name },
-                        details = listOfNotNull(album.year?.toString(), "${songs.size} titres", formatDuration(totalMs).takeIf { totalMs > 0 }).joinToString(" • "),
-                        onPlay = { player.playQueue(songs, 0, title = album.title) },
-                        onShuffle = { player.playQueue(songs.shuffled(), 0, title = album.title) },
-                        saved = libraryData.albums.any { it.browseId == album.browseId },
-                        onToggleSaved = { library.toggleAlbum(album) },
-                        downloadedCount = songs.count { song -> downloadedSongs.any { it.id == song.id } },
-                        totalCount = songs.size,
-                        onDownloadAll = { downloads.downloadAll(songs) },
+        val album = page?.album
+        HeroHeader(
+            navigator = navigator,
+            topInset = topInset,
+            liked = album?.let { loaded -> libraryData.albums.any { it.browseId == loaded.browseId } },
+            onLike = { album?.let(library::toggleAlbum) },
+            menu =
+                if (album == null) {
+                    emptyList()
+                } else {
+                    listOfNotNull(
+                        HeroMenuItem(AppIcons.Queue, "Ajouter à la file d'attente") { player.addToQueue(page?.songs.orEmpty()) },
+                        HeroMenuItem(AppIcons.Image, "Changer la pochette") {
+                            navigator.push(
+                                Screen.CoverPicker(
+                                    albumId = album.id,
+                                    title = album.title,
+                                    query = (album.artists.orEmpty().map { it.name } + album.title).joinToString(" "),
+                                    currentThumbnail = album.thumbnail,
+                                ),
+                            )
+                        },
+                        TextSharing.share?.let { share -> HeroMenuItem(AppIcons.Share, "Partager") { share(album.shareLink) } },
                     )
-                }
-                itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
-                    SongRow(
-                        song = song,
-                        isCurrent = currentId == song.id,
-                        index = index + 1,
-                        showThumbnail = false,
-                        // Album semantics fixed on Android too: the queue is the whole album,
-                        // starting from the tapped track.
-                        onClick = { player.playQueue(songs, index, title = album.title) },
-                    )
-                }
-                if (versions.isNotEmpty()) {
-                    item { SectionTitle("Autres versions") }
-                    item { ItemRow(versions, navigator, player) }
-                }
-            }
-        }
+                },
+        )
     }
+}
+
+internal fun withoutRepeats(
+    versions: List<AlbumItem>,
+    album: AlbumItem,
+): List<AlbumItem> {
+    fun key(item: AlbumItem) = TextFold.spaceNonWord(TextFold.fold(item.title)).trim()
+
+    return versions
+        .filterNot { key(it) == key(album) && it.explicit == album.explicit && it.year == album.year }
+        .groupBy { key(it) }
+        .values
+        .flatMap { same ->
+            val years = same.mapNotNull { it.year }.distinct()
+            if (years.size <= 1) {
+                listOf(same.firstOrNull { it.explicit && it.year != null } ?: same.firstOrNull { it.year != null } ?: same.first())
+            } else {
+                same.filter { it.year != null }.groupBy { it.year }.values.map { twins -> twins.firstOrNull { it.explicit } ?: twins.first() }
+            }
+        }
 }
 
 @Composable
@@ -272,39 +221,61 @@ fun PlaylistScreen(
     val libraryData by library.data.collectAsState()
     val downloads = LocalDownloads.current
     val downloadedSongs by downloads.songs.collectAsState()
-    LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = data?.first?.playlist?.title ?: "Playlist", onBack = navigator::back) }
-        when {
-            error != null -> item { ErrorBox(error, onRetry = retry) }
-            data == null -> item { LoadingBox() }
-            else -> {
-                val (page, songs) = data
-                val playlist = page.playlist
-                item {
-                    CollectionHeader(
-                        thumbnail = playlist.thumbnail,
-                        title = playlist.title,
-                        subtitle = playlist.author?.name.orEmpty(),
-                        details = listOfNotNull(playlist.songCountText ?: "${songs.size} titres").joinToString(),
-                        onPlay = { player.playQueue(songs, 0, title = playlist.title) },
-                        onShuffle = { player.playQueue(songs.shuffled(), 0, title = playlist.title) },
-                        saved = libraryData.playlists.any { it.id == playlist.id },
-                        onToggleSaved = { library.togglePlaylist(playlist) },
-                        downloadedCount = songs.count { song -> downloadedSongs.any { it.id == song.id } },
-                        totalCount = songs.size,
-                        onDownloadAll = { downloads.downloadAll(songs) },
-                    )
-                }
-                item { PlaylistTools(playlist, songs, platform) }
-                itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
-                    SongRow(
-                        song = song,
-                        isCurrent = currentId == song.id,
-                        onClick = { player.playQueue(songs, index, title = playlist.title) },
-                    )
+    val artwork = data?.first?.playlist?.thumbnail
+    val tone = rememberPageTone(artwork)
+    val topInset = contentPadding.calculateTopPadding()
+    ToneBackground(tone) {
+        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
+            if (data == null) item { Spacer(Modifier.height(topInset + 56.dp)) }
+            when {
+                error != null -> item { ErrorBox(error, onRetry = retry) }
+                data == null -> item { LoadingBox() }
+                else -> {
+                    val (page, songs) = data
+                    val playlist = page.playlist
+                    val seconds = songs.sumOf { (it.duration ?: 0).toLong() }
+                    item {
+                        CollectionHero(
+                            artwork = artwork,
+                            tone = tone,
+                            title = playlist.title,
+                            subtitle = playlist.author?.name.orEmpty(),
+                            details = listOfNotNull(playlist.songCountText ?: "${songs.size} titres", longDuration(seconds).takeIf { seconds > 0 }).joinToString(" • "),
+                            onSubtitle = null,
+                            onPlay = { player.playQueue(songs, 0, title = playlist.title) },
+                            onShuffle = { player.playQueue(songs.shuffled(), 0, title = playlist.title) },
+                            downloadedCount = songs.count { song -> downloadedSongs.any { it.id == song.id } },
+                            totalCount = songs.size,
+                            onDownloadAll = { downloads.downloadAll(songs) },
+                        )
+                    }
+                    item { PlaylistTools(playlist, songs, platform) }
+                    itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
+                        SongRow(
+                            song = song,
+                            isCurrent = currentId == song.id,
+                            onClick = { player.playQueue(songs, index, title = playlist.title) },
+                        )
+                    }
                 }
             }
         }
+        val playlist = data?.first?.playlist
+        HeroHeader(
+            navigator = navigator,
+            topInset = topInset,
+            liked = playlist?.let { loaded -> libraryData.playlists.any { it.id == loaded.id } },
+            onLike = { playlist?.let(library::togglePlaylist) },
+            menu =
+                if (playlist == null) {
+                    emptyList()
+                } else {
+                    listOfNotNull(
+                        HeroMenuItem(AppIcons.Queue, "Ajouter à la file d'attente") { player.addToQueue(data?.second.orEmpty()) },
+                        TextSharing.share?.let { share -> HeroMenuItem(AppIcons.Share, "Partager") { share(playlist.shareLink) } },
+                    )
+                },
+        )
     }
 }
 
@@ -334,67 +305,74 @@ fun ArtistScreen(
                 }
             }
         }
-    LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = page?.artist?.title ?: "Artiste", onBack = navigator::back) }
-        when {
-            error != null -> item { ErrorBox(error, onRetry = retry) }
-            page == null -> item { LoadingBox() }
-            else -> {
-                val artist = page.artist
-                item {
-                    CollectionHeader(
-                        thumbnail = artist.thumbnail,
-                        title = artist.title,
-                        subtitle = "",
-                        details = artist.monthlyListenerCountText ?: artist.subscriberCountText,
-                        circle = true,
-                        onPlay = null,
-                        onShuffle = null,
-                        onRadio = artist.radioEndpoint?.videoId?.let { videoId -> { playEndpointRadio(player, videoId) } },
-                    )
-                }
-                sections.forEachIndexed { sectionIndex, section ->
-                    item(key = "t$sectionIndex") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SectionTitle(section.title, modifier = Modifier.weight(1f))
-                            section.moreEndpoint?.let { endpoint ->
-                                Text(
-                                    "Tout voir",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier =
-                                        Modifier
-                                            .padding(end = 16.dp, top = 12.dp)
-                                            .clickable { navigator.push(Screen.ArtistItems(section.title, endpoint, artist.title)) },
-                                )
-                            }
-                        }
+    val library = LocalLibrary.current
+    val libraryData by library.data.collectAsState()
+    val latest = remember(albumView, albums) { albumView.newestFirst(albums).firstOrNull { it.year != null } }
+    val tone = rememberPageTone(page?.artist?.thumbnail)
+    val topInset = contentPadding.calculateTopPadding()
+    ToneBackground(tone) {
+        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
+            if (page == null) item { Spacer(Modifier.height(topInset + 56.dp)) }
+            when {
+                error != null -> item { ErrorBox(error, onRetry = retry) }
+                page == null -> item { LoadingBox() }
+                else -> {
+                    val artist = page.artist
+                    val topSongs = sections.firstOrNull { section -> section.items.isNotEmpty() && section.items.all { it is SongItem } }?.items.orEmpty().filterIsInstance<SongItem>()
+                    item {
+                        ArtistHero(
+                            artist = artist,
+                            tone = tone,
+                            counts = listOfNotNull("${topSongs.size}+ Titres".takeIf { topSongs.isNotEmpty() }, "${albums.size}+ Albums".takeIf { albums.isNotEmpty() }).joinToString(" • "),
+                            followed = libraryData.artists.any { it.id == artist.id },
+                            onFollow = { library.toggleArtist(FollowedArtist(artist.id, artist.title, artist.thumbnail)) },
+                            onShare = TextSharing.share?.let { share -> { share(artist.shareLink) } },
+                            onPlay = { player.playQueue(topSongs, 0, title = artist.title) }.takeIf { topSongs.isNotEmpty() },
+                        )
                     }
-                    val songs = section.items.filterIsInstance<SongItem>()
-                    if (songs.size == section.items.size && songs.isNotEmpty()) {
-                        itemsIndexed(songs.take(10), key = { i, song -> "s$sectionIndex-$i-${song.id}" }) { index, song ->
-                            SongRow(
-                                song = song,
-                                isCurrent = currentId == song.id,
-                                onClick = { player.playQueue(songs, index, title = artist.title) },
+                    if (latest != null) item { LatestReleaseCard(latest) { navigator.open(latest) } }
+                    sections.forEachIndexed { sectionIndex, section ->
+                        item(key = "t$sectionIndex") {
+                            SectionTitle(
+                                section.title,
+                                onClick = section.moreEndpoint?.let { endpoint -> { navigator.push(Screen.ArtistItems(section.title, endpoint, artist.title)) } },
                             )
                         }
-                    } else {
-                        item(key = "r$sectionIndex") { ItemRow(section.items, navigator, player) }
+                        val songs = section.items.filterIsInstance<SongItem>()
+                        if (songs.size == section.items.size && songs.isNotEmpty()) {
+                            itemsIndexed(songs.take(10), key = { i, song -> "s$sectionIndex-$i-${song.id}" }) { index, song ->
+                                SongRow(
+                                    song = song,
+                                    isCurrent = currentId == song.id,
+                                    onClick = { player.playQueue(songs, index, title = artist.title) },
+                                )
+                            }
+                        } else {
+                            item(key = "r$sectionIndex") { ItemRow(section.items, navigator, player) }
+                        }
                     }
-                }
-                page.description?.let { description ->
-                    item { SectionTitle("À propos") }
-                    item {
-                        Text(
-                            description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
+                    page.description?.let { description ->
+                        item { SectionTitle("À propos") }
+                        item {
+                            Text(
+                                description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
                     }
                 }
             }
         }
+        HeroHeader(
+            navigator = navigator,
+            topInset = topInset,
+            menu =
+                listOfNotNull(
+                    page?.artist?.radioEndpoint?.videoId?.let { videoId -> HeroMenuItem(AppIcons.Radio, "Lancer la radio") { playEndpointRadio(player, videoId) } },
+                ),
+        )
     }
 }
 
@@ -428,7 +406,11 @@ fun ArtistItemsScreen(
     val albumView = rememberAlbumView(albums, screen.artistName)
     val groups = remember(albums, albumView) { albumView.groups(albums) }
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = page?.title?.takeIf { it.isNotBlank() } ?: screen.title, onBack = navigator::back) }
+        item {
+            ScreenHeader(title = page?.title?.takeIf { it.isNotBlank() } ?: screen.title, onBack = navigator::back) {
+                IconButton(onClick = navigator::goHome) { Icon(AppIcons.Home, contentDescription = "Accueil") }
+            }
+        }
         when {
             error != null -> item { ErrorBox(error, onRetry = retry) }
             page == null -> item { LoadingBox() }
@@ -437,10 +419,7 @@ fun ArtistItemsScreen(
                 groups.forEach { group ->
                     if (groups.size > 1) item(key = "g-${group.kind}") { SectionTitle("${group.kind.label} (${group.albums.size})") }
                     items(group.albums.chunked(2), key = { pair -> "${group.kind}-${pair.first().id}" }) { pair ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            pair.forEach { item -> ItemCard(item, onClick = { openOrPlay(item, navigator, player) }) }
-                            if (pair.size == 1) Spacer(Modifier.size(150.dp))
-                        }
+                        GridPair(pair, navigator, player)
                     }
                 }
             }
@@ -452,10 +431,7 @@ fun ArtistItemsScreen(
                     }
                 } else {
                     items(allItems.chunked(2)) { pair ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            pair.forEach { item -> ItemCard(item, onClick = { openOrPlay(item, navigator, player) }) }
-                            if (pair.size == 1) Spacer(Modifier.size(150.dp))
-                        }
+                        GridPair(pair, navigator, player)
                     }
                 }
             }
@@ -466,14 +442,45 @@ fun ArtistItemsScreen(
 private const val MAX_ALBUM_PAGES = 12
 
 @Composable
+private fun GridPair(
+    pair: List<YTItem>,
+    navigator: Navigator,
+    player: PlayerController,
+) {
+    val scope = rememberCoroutineScope()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        val size = maxWidth / 2 - 24.dp
+        Row {
+            pair.forEach { item ->
+                ItemCard(item, onClick = { openOrPlay(item, navigator, player) }, size = size, onPlay = playAlbum(item, player, scope))
+            }
+        }
+    }
+}
+
+private fun playAlbum(
+    item: YTItem,
+    player: PlayerController,
+    scope: CoroutineScope,
+): (() -> Unit)? {
+    val album = item as? AlbumItem ?: return null
+    return {
+        scope.launch {
+            YouTube.album(album.browseId).getOrNull()?.songs?.takeIf { it.isNotEmpty() }?.let { player.playQueue(it, 0, title = album.title) }
+        }
+    }
+}
+
+@Composable
 private fun ItemRow(
     items: List<YTItem>,
     navigator: Navigator,
     player: PlayerController,
 ) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 10.dp)) {
+    val scope = rememberCoroutineScope()
+    LazyRow(contentPadding = PaddingValues(horizontal = 4.dp)) {
         items(items.distinctBy { it.id }, key = { it.id }) { item ->
-            ItemCard(item, onClick = { openOrPlay(item, navigator, player) })
+            ItemCard(item, onClick = { openOrPlay(item, navigator, player) }, onPlay = playAlbum(item, player, scope))
         }
     }
 }

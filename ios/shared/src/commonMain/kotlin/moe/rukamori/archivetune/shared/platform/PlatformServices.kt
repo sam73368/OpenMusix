@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.platform
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import moe.rukamori.archivetune.shared.download.DownloadCallback
 import moe.rukamori.archivetune.shared.download.SongFiles
 
@@ -270,3 +271,5 @@ object NoPlatformServices : PlatformServices {
 
     override fun downloadedSongIds(): List<String> = emptyList()
 }
+
+val LocalPlatform = staticCompositionLocalOf<PlatformServices> { NoPlatformServices }
