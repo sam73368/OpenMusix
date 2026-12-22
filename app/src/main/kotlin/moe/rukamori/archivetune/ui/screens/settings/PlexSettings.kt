@@ -56,7 +56,9 @@ import moe.rukamori.archivetune.LocalDatabase
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalStableSystemBarsTopPadding
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.constants.LowDataModeKey
 import moe.rukamori.archivetune.constants.PlexAccountTokenKey
+import moe.rukamori.archivetune.constants.PlexReportPlaysKey
 import moe.rukamori.archivetune.constants.PlexLastSyncKey
 import moe.rukamori.archivetune.constants.PlexServerMachineIdKey
 import moe.rukamori.archivetune.constants.PlexServerNameKey
@@ -66,9 +68,12 @@ import moe.rukamori.archivetune.constants.PlexSyncedSongCountKey
 import moe.rukamori.archivetune.plex.PlexClient
 import moe.rukamori.archivetune.plex.PlexLibrarySync
 import moe.rukamori.archivetune.plex.PlexServer
+import moe.rukamori.archivetune.plex.PlexLowData
+import moe.rukamori.archivetune.plex.PlexReducedOutcome
 import moe.rukamori.archivetune.plex.PlexSession
 import moe.rukamori.archivetune.plex.PlexSyncState
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
+import moe.rukamori.archivetune.ui.component.SwitchPreference
 import moe.rukamori.archivetune.ui.component.SettingsPageTopBar
 import moe.rukamori.archivetune.ui.component.PreferenceGroup
 import moe.rukamori.archivetune.ui.screens.ScreenHeaderHaze
@@ -98,6 +103,9 @@ fun PlexSettings(
     val (serverUri, _) = rememberPreference(PlexServerUriKey, "")
     val (lastSync, _) = rememberPreference(PlexLastSyncKey, 0L)
     val (songCount, _) = rememberPreference(PlexSyncedSongCountKey, 0)
+    val (reportPlays, setReportPlays) = rememberPreference(PlexReportPlaysKey, true)
+    val (lowDataMode, _) = rememberPreference(LowDataModeKey, true)
+    val reducedOutcome by PlexLowData.outcome.collectAsState()
     val syncState by PlexLibrarySync.state.collectAsState()
     val plexProblem by PlexSession.problem.collectAsState()
 
@@ -311,6 +319,33 @@ fun PlexSettings(
                                     PlexSession.invalidate()
                                     PlexLibrarySync.start(context, database)
                                 },
+                            )
+                        }
+                        item {
+                            SwitchPreference(
+                                modifier = positions.modifierFor("plex_report_plays"),
+                                title = { Text(stringResource(R.string.plex_report_plays)) },
+                                description = stringResource(R.string.plex_report_plays_description),
+                                icon = { Icon(painterResource(R.drawable.history), null) },
+                                checked = reportPlays,
+                                onCheckedChange = setReportPlays,
+                            )
+                        }
+                        item {
+                            PreferenceEntry(
+                                modifier = positions.modifierFor("plex_reduced_quality"),
+                                title = { Text(stringResource(R.string.plex_reduced_quality)) },
+                                description =
+                                    stringResource(
+                                        when {
+                                            !lowDataMode -> R.string.plex_reduced_quality_off
+                                            reducedOutcome == PlexReducedOutcome.USED -> R.string.plex_reduced_quality_used
+                                            reducedOutcome == PlexReducedOutcome.REFUSED -> R.string.plex_reduced_quality_refused
+                                            else -> R.string.plex_reduced_quality_on
+                                        },
+                                    ),
+                                icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
+                                onClick = { navController.navigate("settings/privacy?scrollTo=low_data_mode") },
                             )
                         }
                         item {

@@ -7898,6 +7898,19 @@ Work Log:
 Stage Summary: version 18.1, notes in release-notes/18.1.md.
 
 ---
+Task ID: PLEX-AND-PODCASTS-18.6
+Agent: Claude (Samy's fork)
+Task: Plex reduced quality in low-data mode only, play reports, server playlists; podcast resume and speed per show.
+Work Log:
+- `PlexQualityDataSource`: in low-data mode, files of 170 kbps or more are converted by the server to CBR MP3 (`decision`, then `start.mp3` over HTTP). Seeking reopens the stream at a time offset. Not cached, not used for downloads or Cast. The original plays when the server refuses or sends anything but MP3; the Plex settings show the last outcome.
+- `PlexTimeline`: playing every 10 s, paused, stopped. No scrobble call. Respects "pause listen history" and a switch in the Plex settings.
+- `PlexLibrarySync.syncPlaylists`: `LPplex<ratingKey>` playlists, read-only. `SYNC_VERSION` 3 so they appear right after the update.
+- `PlaybackProgressTracker`, `PodcastProgress`, `PodcastSpeeds`; progress and speed chips on the show page (D-pad focus ring on TV), a speed card in the player menu.
+- Endpoints checked against Plex's API description and two client libraries, not against a real server.
+- Tests: `PlexLowDataTest`, `PodcastProgressTest`. Nothing compiled locally. iOS port to follow.
+Stage Summary: version 18.6, notes in release-notes/18.6.md.
+
+---
 Task ID: RADIO-LOGOS-SEARCH
 Agent: Claude (Samy's fork)
 Task: Radio tab: missing logos, poor search, better page (Android, TV, iOS).

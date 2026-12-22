@@ -1150,7 +1150,8 @@ fun LocalPlaylistScreen(
             }
 
             val isTelegramPlaylist = playlist?.playlist?.id?.startsWith("LPtg") == true
-            if (!selection && !isSearching && !isTelegramPlaylist) {
+            val isPlexPlaylist = playlist?.playlist?.id?.let { moe.rukamori.archivetune.plex.isPlexPlaylistId(it) } == true
+            if (!selection && !isSearching && !isTelegramPlaylist && !isPlexPlaylist) {
                 item {
                     PlaylistSuggestionsSection(
                         modifier = Modifier.padding(vertical = 16.dp),

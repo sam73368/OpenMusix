@@ -29,6 +29,8 @@ import moe.rukamori.archivetune.db.entities.AlbumArtistMap
 import moe.rukamori.archivetune.db.entities.AlbumEntity
 import moe.rukamori.archivetune.db.entities.ArtistEntity
 import moe.rukamori.archivetune.db.entities.FormatEntity
+import moe.rukamori.archivetune.db.entities.PlaylistEntity
+import moe.rukamori.archivetune.db.entities.PlaylistSongMap
 import moe.rukamori.archivetune.db.entities.SongAlbumMap
 import moe.rukamori.archivetune.db.entities.SongArtistMap
 import moe.rukamori.archivetune.db.entities.SongEntity
@@ -57,7 +59,7 @@ sealed interface PlexSyncState {
 object PlexLibrarySync {
     private const val TAG = "PlexLibrarySync"
     private const val SQL_BATCH = 500
-    private const val SYNC_VERSION = 2
+    private const val SYNC_VERSION = 3
     private const val AUTO_SYNC_INTERVAL_MS = 12 * 60 * 60 * 1000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -105,6 +107,7 @@ object PlexLibrarySync {
         job?.cancel()
         val ids = database.plexSongIds()
         database.withTransaction {
+            deletePlexPlaylists()
             ids.chunked(SQL_BATCH).forEach(::deleteSongsByIds)
             pruneLocalAlbums()
             pruneLocalArtists()
@@ -143,7 +146,7 @@ object PlexLibrarySync {
                 writePage(database, baseUri, token, machineId, page.tracks, albumTrackCounts, albumDurations)
                 page.tracks.forEach { track ->
                     seen += plexTrackMediaId(machineId, track.ratingKey)
-                    track.partKey?.let { PlexSession.rememberPartKey(track.ratingKey, it) }
+                    PlexSession.rememberFile(track)
                 }
                 start += page.tracks.size
                 _state.value = PlexSyncState.Running(seen.size, total)
@@ -160,6 +163,12 @@ object PlexLibrarySync {
             pruneLocalAlbums()
             pruneLocalArtists()
         }
+        // The songs are what matters: a server that refuses its playlists must not fail the sync.
+        try {
+            syncPlaylists(database, clientId, baseUri, token, machineId, seen)
+        } catch (error: java.io.IOException) {
+            Timber.tag(TAG).w("Plex playlists not synced: %s", error.message)
+        }
         context.dataStore.edit {
             it[PlexLastSyncKey] = System.currentTimeMillis()
             it[PlexSyncedSongCountKey] = seen.size
@@ -167,6 +176,58 @@ object PlexLibrarySync {
         }
         Timber.tag(TAG).i("Plex sync: %d tracks in %d sections, %d removed", seen.size, sections.size, stale.size)
         return seen.size
+    }
+
+    /**
+     * Mirrors the server's music playlists as read-only playlists of the library. What the person
+     * changed about them here (hidden, removed from the library, order, tags) is kept.
+     */
+    private suspend fun syncPlaylists(
+        database: MusicDatabase,
+        clientId: String,
+        baseUri: String,
+        token: String,
+        machineId: String,
+        knownSongs: Set<String>,
+    ) {
+        val kept = HashSet<String>()
+        for (playlist in PlexClient.audioPlaylists(clientId, baseUri, token)) {
+            val songIds =
+                PlexClient
+                    .playlistTrackKeys(clientId, baseUri, token, playlist.ratingKey)
+                    .map { plexTrackMediaId(machineId, it) }
+                    .filter(knownSongs::contains)
+            if (songIds.isEmpty()) continue
+            val id = PLEX_PLAYLIST_ID_PREFIX + playlist.ratingKey
+            kept += id
+            val existing = database.getPlaylistById(id)?.playlist
+            val currentIds = if (existing == null) emptyList() else database.getPlaylistSongs(id).map { it.map.songId }
+            val now = LocalDateTime.now()
+            val songsChanged = currentIds != songIds
+            val entity =
+                (existing ?: PlaylistEntity(id = id, name = playlist.title, bookmarkedAt = now)).copy(
+                    name = playlist.title,
+                    isEditable = false,
+                    isLocal = true,
+                    remoteSongCount = songIds.size,
+                    thumbnailUrl =
+                        existing?.takeIf { it.hasLocalCustomCover }?.thumbnailUrl
+                            ?: PlexClient.thumbUrl(baseUri, token, playlist.thumb),
+                    lastUpdateTime = if (existing == null || songsChanged) now else existing.lastUpdateTime,
+                )
+            database.withTransaction {
+                if (existing == null) insert(entity) else if (existing != entity) update(entity)
+                if (songsChanged) {
+                    clearPlaylist(id)
+                    songIds.forEachIndexed { position, songId ->
+                        insert(PlaylistSongMap(playlistId = id, songId = songId, position = position))
+                    }
+                }
+            }
+        }
+        val gone = database.plexPlaylistIds().filterNot(kept::contains)
+        if (gone.isNotEmpty()) database.withTransaction { gone.forEach(::deletePlexPlaylist) }
+        Timber.tag(TAG).i("Plex playlists: %d kept, %d removed", kept.size, gone.size)
     }
 
     private suspend fun writePage(

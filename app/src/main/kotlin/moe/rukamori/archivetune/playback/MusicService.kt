@@ -113,6 +113,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -924,6 +925,7 @@ class MusicService :
 
     private var autoMixEnabled = false
     private var autoMixAnalyzer: AutoMixAnalyzer? = null
+    private val playbackProgress by lazy { PlaybackProgressTracker(this) { player } }
 
     @Volatile
     private var usbExclusiveAudioEnabled = false
@@ -1939,7 +1941,10 @@ class MusicService :
             dataStore.data.map { it[AudioPlaybackSpeedPitchMatchKey] ?: false },
             dataStore.data.map { it[AudioPlaybackPitchKey] ?: 1.0f },
             dataStore.data.map { it[EqualizerAudioEffectsEnabledKey] ?: false },
-        ) { speed, pitchMatched, pitch, audioEffectsEnabled ->
+            podcastSpeedFlow(),
+        ) { speed, pitchMatched, pitch, audioEffectsEnabled, podcastSpeed ->
+            // A speed chosen for the show being played wins, and keeps the voices at their pitch.
+            if (podcastSpeed != null) return@combine PlaybackParameters(podcastSpeed, 1.0f)
 
             val effectiveSpeed = if (audioEffectsEnabled) speed.coerceIn(0.5f, 2.0f) else 1.0f
             val effectivePitch =
@@ -3741,6 +3746,8 @@ class MusicService :
         val created =
             AutoMixAnalyzer(this) { mediaId ->
                 if (mediaId.isPlexMediaId()) {
+                    // The analysis would download the original file next to the reduced stream.
+                    if (isLowDataModeActive()) return@AutoMixAnalyzer null
                     return@AutoMixAnalyzer withContext(Dispatchers.IO) {
                         runCatching {
                             moe.rukamori.archivetune.plex.PlexSession
@@ -6010,6 +6017,14 @@ class MusicService :
         }
     }
 
+    private fun podcastSpeedFlow(): Flow<Float?> {
+        moe.rukamori.archivetune.podcast.PodcastSpeeds.load(this)
+        return combine(
+            playbackProgress.podcastShow,
+            moe.rukamori.archivetune.podcast.PodcastSpeeds.speeds,
+        ) { show, speeds -> show?.let(speeds::get) }
+    }
+
     fun playQueue(
         queue: Queue,
         playWhenReady: Boolean = true,
@@ -7846,6 +7861,7 @@ class MusicService :
     ) {
         super.onMediaItemTransition(mediaItem, reason)
         mediaItem?.metadata?.let { queuedMetadataByMediaId[mediaItem.mediaId] = it }
+        playbackProgress.onTransition(mediaItem, reason, scope)
         releaseStudioPins(mediaItem?.mediaId)
         if (hideMusicVideos) refreshClipArtwork()
 
@@ -8253,6 +8269,7 @@ class MusicService :
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         super.onIsPlayingChanged(isPlaying)
+        playbackProgress.onIsPlayingChanged(isPlaying, scope)
         playbackErrResetJob?.cancel()
         playbackErrResetJob = null
         if (isPlaying && consecutivePlaybackErr != 0) {
@@ -8510,6 +8527,7 @@ class MusicService :
         reason: Int,
     ) {
         super.onPositionDiscontinuity(oldPosition, newPosition, reason)
+        playbackProgress.onDiscontinuity(oldPosition, reason)
         val isSeekDiscontinuity =
             reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
         if (reason == Player.DISCONTINUITY_REASON_SEEK && player.isCurrentMediaItemLive) {
@@ -9168,7 +9186,8 @@ class MusicService :
             ).setCacheWriteDataSinkFactory(null)
             .setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
 
-    private fun createDataSourceFactory(): DataSource.Factory {
+    /** [allowPlexReduced] is off for Cast, which needs exact lengths and byte ranges. */
+    private fun createDataSourceFactory(allowPlexReduced: Boolean = true): DataSource.Factory {
         val cachedFactory =
             ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
                 PlaybackLoadActivity.resolving {
@@ -9180,7 +9199,7 @@ class MusicService :
             }
         val directFactory = createResolvedUpstreamDataSourceFactory()
         val telegramFactory = TelegramDataSource.Factory()
-        val plexFactory =
+        val plexOriginalFactory =
             CacheDataSource
                 .Factory()
                 .setCache(downloadCache)
@@ -9194,6 +9213,14 @@ class MusicService :
                         ).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
                 ).setCacheWriteDataSinkFactory(null)
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val plexFactory =
+            if (allowPlexReduced) {
+                moe.rukamori.archivetune.plex.PlexQualityDataSource.Factory(this, plexOriginalFactory) { key ->
+                    isFullyCached(downloadCache, key) || isFullyCached(playerCache, key)
+                }
+            } else {
+                plexOriginalFactory
+            }
         val tidalProgressiveDashFactory = TidalProgressiveDashDataSource.Factory(mediaOkHttpClient)
         val soundCloudHlsFactory = SoundCloudHlsDataSource.Factory(mediaOkHttpClient)
         val radioFactory = RadioDataSource.Factory()
@@ -9219,7 +9246,13 @@ class MusicService :
                 ).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
         val uncachedFactory = directFactory
-        val plexUncachedFactory = moe.rukamori.archivetune.plex.PlexDataSource.Factory(this)
+        val plexUncachedOriginalFactory = moe.rukamori.archivetune.plex.PlexDataSource.Factory(this)
+        val plexUncachedFactory =
+            if (allowPlexReduced) {
+                moe.rukamori.archivetune.plex.PlexQualityDataSource.Factory(this, plexUncachedOriginalFactory) { false }
+            } else {
+                plexUncachedOriginalFactory
+            }
         val deezerUncachedFactory = DeezerDecryptingDataSource.Factory(OkHttpDataSource.Factory(mediaOkHttpClient))
         val echoUncachedFactory = EchoDecryptingDataSource.Factory(OkHttpDataSource.Factory(mediaOkHttpClient))
 
@@ -9433,7 +9466,7 @@ class MusicService :
             }
         }
 
-    private val castDataSourceFactory: DataSource.Factory by lazy { createDataSourceFactory() }
+    private val castDataSourceFactory: DataSource.Factory by lazy { createDataSourceFactory(allowPlexReduced = false) }
 
     private val castMediaItemResolver =
         object : CastMediaItemResolver {
@@ -11626,6 +11659,15 @@ class MusicService :
             !UserChosenClips.contains(mediaId) &&
             isMusicVideoPlayback(mediaId)
 
+    private fun isFullyCached(
+        cache: Cache,
+        key: String,
+    ): Boolean =
+        runCatching {
+            val length = cache.getContentMetadata(key).get(ContentMetadata.KEY_CONTENT_LENGTH, -1L)
+            length > 0L && cache.isCached(key, 0L, length)
+        }.getOrDefault(false)
+
     private fun isFullyDownloaded(mediaId: String): Boolean =
         runCatching {
             DownloadSourceConfig.songIdToDownloadIds(mediaId).any { key ->
@@ -12741,13 +12783,26 @@ class MusicService :
         private val transferListeners = mutableListOf<TransferListener>()
         private var delegate: DataSource? = null
 
+        // Kept for the whole load: it remembers which quality the song started with.
+        private var plexSource: DataSource? = null
+
         override fun addTransferListener(transferListener: TransferListener) {
             transferListeners += transferListener
-            delegate?.addTransferListener(transferListener)
+            plexSource?.addTransferListener(transferListener)
+            delegate?.takeIf { it !== plexSource }?.addTransferListener(transferListener)
         }
 
         override fun open(dataSpec: DataSpec): Long {
             val normalizedScheme = dataSpec.uri.scheme?.lowercase(Locale.US)
+            if (normalizedScheme == moe.rukamori.archivetune.plex.PLEX_MEDIA_ID_SCHEME) {
+                val source =
+                    plexSource ?: plexFactory.createDataSource().also { created ->
+                        transferListeners.forEach(created::addTransferListener)
+                        plexSource = created
+                    }
+                delegate = source
+                return source.open(dataSpec)
+            }
             val selectedFactory =
                 if (normalizedScheme == RADIO_MEDIA_ID_SCHEME ||
                     ((normalizedScheme == "https" || normalizedScheme == "http") &&
@@ -12757,8 +12812,6 @@ class MusicService :
                     radioFactory
                 } else if (normalizedScheme == "telegram") {
                     telegramFactory
-                } else if (normalizedScheme == moe.rukamori.archivetune.plex.PLEX_MEDIA_ID_SCHEME) {
-                    plexFactory
                 } else if (normalizedScheme == DeezerCrypto.SCHEME) {
                     deezerFactory
                 } else if (normalizedScheme == TidalAudioProvider.PROGRESSIVE_DASH_SCHEME) {
@@ -14064,6 +14117,7 @@ class MusicService :
 
     override fun onDestroy() {
         moe.rukamori.archivetune.utils.GlobalLog.append(android.util.Log.INFO, "SessionLife", "MusicService onDestroy")
+        if (::player.isInitialized) playbackProgress.release()
         equalizerPlaybackController.detach(this)
         musicHapticsEngine?.release()
         musicHapticsEngine = null

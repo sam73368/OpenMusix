@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plex_report_plays">Signaler les écoutes à Plex</string>
+    <string name="plex_report_plays_description">Les chansons écoutées ici comptent dans les écoutes et l\'historique de ton serveur</string>
+    <string name="plex_reduced_quality">Qualité réduite sur données mobiles</string>
+    <string name="plex_reduced_quality_on">Active avec le mode faible consommation de données : ton serveur convertit les fichiers lourds en MP3 128 kbit/s. Les téléchargements gardent l\'original.</string>
+    <string name="plex_reduced_quality_off">Inactive, car le mode faible consommation de données est désactivé. Touche pour le changer.</string>
+    <string name="plex_reduced_quality_used">Active avec le mode faible consommation de données. Dernière chanson sur données mobiles : MP3 128 kbit/s.</string>
+    <string name="plex_reduced_quality_refused">Ton serveur a refusé de convertir la dernière chanson sur données mobiles. L\'original a été joué.</string>
+    <string name="podcast_speed">Vitesse de cette émission</string>
+    <string name="podcast_episode_finished">Écouté</string>
+    <string name="podcast_episode_started">Commencé</string>
+    <plurals name="podcast_minutes_left">
+        <item quantity="one">%1$d min restante</item>
+        <item quantity="many">%1$d min restantes</item>
+        <item quantity="other">%1$d min restantes</item>
+    </plurals>
+</resources>
