@@ -7984,5 +7984,5 @@ Work Log:
 - `PlayerController`: a file longer than 1.5 times the announced duration (AVPlayer doubles some of them) ends at the announced length. `AudioEngine.setVolume` is the volume inside the app, the crossfade multiplies by it.
 - `withoutRepeats` drops the second copy of an edition in "Autres versions".
 - Not copied from Android: queue reordering and lock, the output device name in the player.
-- Tests: `AndroidLookTest`, additions to `PlayerControllerTest`. Nothing compiled locally.
+- Tests: `AndroidLookTest`, additions to `PlayerControllerTest`, and `ScreenPicturesTest`, which draws 13 screens with live content into `ios/shared/build/screens` (print or upload that folder from a branch to look at them; the fonts of the home shelves and lyrics differ from a real iPhone). Nothing compiled locally.
 Stage Summary: version 20.6, notes in release-notes/20.6.md.

@@ -78,7 +78,7 @@ internal class HeroMenuItem(
 internal fun rememberPageTone(artwork: String?): Color {
     val background = MaterialTheme.colorScheme.background
     val tone = rememberArtworkTone(artwork)
-    val target = if (tone == null || background.luminance() > 0.5f) background else tone.backdropTone(0.24f, 0.52f, saturationScale = 0.45f, saturationCap = 0.30f)
+    val target = if (tone == null || background.luminance() > 0.5f) background else tone.backdropTone(0.24f, 0.46f, saturationScale = 0.45f, saturationCap = 0.30f)
     val color by animateColorAsState(target)
     return color
 }
@@ -267,8 +267,8 @@ internal fun ArtistHero(
                     Column(Modifier.weight(1f)) {
                         Text(artist.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = scheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val audience = listOfNotNull(artist.monthlyListenerCountText, artist.subscriberCountText?.withUnit("abonnés")).filter { it.isNotBlank() }.joinToString(" • ")
-                        if (audience.isNotBlank()) Text(audience, style = MaterialTheme.typography.bodyMedium, color = scheme.onBackground.copy(alpha = 0.8f))
-                        if (counts.isNotBlank()) Text(counts, style = MaterialTheme.typography.bodySmall, color = scheme.onBackground.copy(alpha = 0.62f))
+                        if (audience.isNotBlank()) Text(audience, style = MaterialTheme.typography.bodyMedium, color = scheme.onBackground.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (counts.isNotBlank()) Text(counts, style = MaterialTheme.typography.bodySmall, color = scheme.onBackground.copy(alpha = 0.76f))
                     }
                     if (onPlay != null) {
                         Spacer(Modifier.width(12.dp))
