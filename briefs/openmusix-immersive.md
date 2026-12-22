@@ -61,7 +61,7 @@ C. If you still have budget: leave the app (home) and come back while music play
 - If YouTube Music refuses to answer (errors such as "sign in to confirm you are not a bot",
   endless loading, no results), retry twice, then report it with the exact message: the test
   runs on a cloud machine, so say clearly it may come from the network.
-- Budget: about 40 actions, then write the report. Stop earlier only if the app
+- Budget: about 60 actions, then write the report. Stop earlier only if the app
   crashes twice, or after 4 different attempts on the same blocked step.
 - Write everything under `results/<persona>/`. Nothing else.
 
