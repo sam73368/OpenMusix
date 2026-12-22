@@ -26,6 +26,7 @@ data class AppSettings(
     val radioWhenQueueEnds: Boolean = true,
     val recordHistory: Boolean = true,
     val showLyricsButton: Boolean = true,
+    val queueLocked: Boolean = true,
     val immersivePlayer: Boolean = true,
     val playerDesign: String = "",
     val playerBackdrop: String = "THEME",

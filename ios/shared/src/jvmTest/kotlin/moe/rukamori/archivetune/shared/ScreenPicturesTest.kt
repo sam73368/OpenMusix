@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.InternalTestApi
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
@@ -45,6 +47,8 @@ import java.net.URI
 import javax.imageio.ImageIO
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
@@ -59,6 +63,7 @@ class ScreenPicturesTest {
 
         override fun setListener(listener: AudioEngineListener) {
             this.listener = listener
+            listener.onOutputChanged("iPhone")
         }
 
         override fun load(
@@ -190,6 +195,22 @@ class ScreenPicturesTest {
                 settle(20)
                 tapButton("File d'attente")
             }
+            picture("file-deverrouillee", steps = 20) { tapButton("Déverrouiller la file") }
+            val before = player.queue.value.map { it.id }
+            val handle = onAllNodesWithContentDescription("Déplacer")[1]
+            handle.performTouchInput { down(center) }
+            repeat(DRAG_STEPS) {
+                onAllNodesWithContentDescription("Déplacer")[1].performTouchInput { moveBy(Offset(0f, DRAG_STEP)) }
+                settle(1)
+            }
+            picture("file-en-deplacement", steps = 4)
+            onAllNodesWithContentDescription("Déplacer")[1].performTouchInput { up() }
+            settle(10)
+            val after = player.queue.value.map { it.id }
+            println("screen queue move: ${before.take(6)} -> ${after.take(6)}")
+            assertEquals(before.toSet(), after.toSet())
+            assertNotEquals(before, after)
+            assertEquals(songs[1].id, player.currentSong?.id)
         }
         writeSheet()
         assertTrue(pictures.isNotEmpty())
@@ -206,6 +227,8 @@ class ScreenPicturesTest {
         const val COLUMNS = 6
         const val GAP = 8
         const val SAMPLE = 48
+        const val DRAG_STEPS = 12
+        const val DRAG_STEP = 30f
         const val STEP_MS = 50L
         const val POSITION_MS = 42_000L
     }

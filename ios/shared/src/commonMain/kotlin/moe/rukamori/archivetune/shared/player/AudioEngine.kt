@@ -47,6 +47,8 @@ interface AudioEngine {
 
     fun setVolume(volume: Float) = Unit
 
+    fun chooseOutput() = Unit
+
     fun preload(track: PlayerTrack)
 
     fun fadeIntoNextLoad(seconds: Float)
@@ -99,6 +101,8 @@ interface AudioEngineListener {
     fun onTrackEnded()
 
     fun onMixPoint()
+
+    fun onOutputChanged(name: String?)
 
     fun onError(message: String)
 

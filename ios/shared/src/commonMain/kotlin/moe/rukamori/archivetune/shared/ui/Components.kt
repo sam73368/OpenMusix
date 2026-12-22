@@ -158,6 +158,7 @@ fun SongRow(
     index: Int? = null,
     showThumbnail: Boolean = true,
     onMore: (() -> Unit)? = null,
+    trailing: (@Composable (tint: Color) -> Unit)? = null,
 ) = SwipeToQueue(song) {
     val scheme = MaterialTheme.colorScheme
     val menu = LocalSongMenu.current
@@ -223,6 +224,7 @@ fun SongRow(
         } else {
             Spacer(Modifier.width(12.dp))
         }
+        trailing?.invoke(main)
     }
 }
 

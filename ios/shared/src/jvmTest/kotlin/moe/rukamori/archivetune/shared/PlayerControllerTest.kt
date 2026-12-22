@@ -260,6 +260,21 @@ class PlayerControllerTest {
     }
 
     @Test
+    fun movingSongsKeepsTheCurrentOne() {
+        val player = PlayerController(engine, CoroutineScope(Dispatchers.Unconfined), radioWhenQueueEnds = { false })
+        player.playQueue(songs("a", "b", "c", "d"), 1)
+        player.moveInQueue(3, 0)
+        assertEquals(listOf("d", "a", "b", "c"), player.queue.value.map { it.id })
+        assertEquals("b", player.currentSong?.id)
+        player.moveInQueue(0, 3)
+        assertEquals("b", player.currentSong?.id)
+        player.moveInQueue(1, 3)
+        assertEquals(listOf("a", "c", "d", "b"), player.queue.value.map { it.id })
+        assertEquals("b", player.currentSong?.id)
+        assertEquals(listOf("load b"), engine.calls)
+    }
+
+    @Test
     fun podcastsResumeAtTheirOwnSpeed() {
         val store = PodcastStore(InMemoryStorage())
         val episode = SongItem(id = "ep", title = "ep", artists = listOf(Artist("Émission", "MPSP1")), duration = 1800, thumbnail = "", isPodcast = true)

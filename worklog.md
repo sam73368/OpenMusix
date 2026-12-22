@@ -8010,3 +8010,14 @@ Work Log:
 - Not copied from Android: queue reordering and lock, the output device name in the player.
 - Tests: `AndroidLookTest`, additions to `PlayerControllerTest`, and `ScreenPicturesTest`, which draws 13 screens with live content into `ios/shared/build/screens` (print or upload that folder from a branch to look at them; the fonts of the home shelves and lyrics differ from a real iPhone). Nothing compiled locally.
 Stage Summary: version 20.6, notes in release-notes/20.6.md.
+
+---
+Task ID: IOS-QUEUE-REORDER-21.1
+Agent: Claude (Samy's fork)
+Task: The two gaps left by 20.6: queue lock and reordering, output device name in the player.
+Work Log:
+- `ui/player/QueueReorder.kt`: rows are keyed by song id and copy number. The drag works on a local list and only the drop calls `PlayerController.moveInQueue`, placed after the song above, so songs added by the radio during the drag stay at the end.
+- `AppSettings.queueLocked` (locked by default, like Android's `queueEditLock`) hides the handles.
+- `AudioEngineListener.onOutputChanged` comes from the audio session route; `chooseOutput` opens the system's AirPlay picker through a hidden `AVRoutePickerView`.
+- Tests: `QueueReorderTest`, `movingSongsKeepsTheCurrentOne`, a real drag in `ScreenPicturesTest`. Nothing compiled locally, the AirPlay picker was not tried on a device.
+Stage Summary: version 21.1, notes in release-notes/21.1.md.

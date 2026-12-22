@@ -97,6 +97,9 @@ class PlayerController(
     private val _volume = MutableStateFlow(1f)
     val volume: StateFlow<Float> = _volume.asStateFlow()
 
+    private val _outputName = MutableStateFlow<String?>(null)
+    val outputName: StateFlow<String?> = _outputName.asStateFlow()
+
     private val _repeatMode = MutableStateFlow(RepeatMode.OFF)
     val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
 
@@ -423,6 +426,28 @@ class PlayerController(
         updateNavigation()
     }
 
+    fun moveInQueue(
+        from: Int,
+        to: Int,
+    ) {
+        val list = _queue.value.toMutableList()
+        if (from == to || from !in list.indices || to !in list.indices) return
+        list.add(to, list.removeAt(from))
+        val current = _currentIndex.value
+        _currentIndex.value =
+            when {
+                from == current -> to
+                from < current && to >= current -> current - 1
+                from > current && to <= current -> current + 1
+                else -> current
+            }
+        _queue.value = list
+        preloadedId = null
+        updateNavigation()
+    }
+
+    fun chooseOutput() = engine.chooseOutput()
+
     fun dismissError() {
         _error.value = null
     }
@@ -461,6 +486,10 @@ class PlayerController(
     }
 
     // ---- AudioEngineListener ----
+
+    override fun onOutputChanged(name: String?) {
+        _outputName.value = name
+    }
 
     override fun onPlaybackStateChanged(
         isPlaying: Boolean,

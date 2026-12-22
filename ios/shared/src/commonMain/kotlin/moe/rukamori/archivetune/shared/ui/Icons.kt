@@ -639,6 +639,14 @@ object AppIcons {
         stroke("M6 10V8a6 6 0 0 1 11.811-1.5", 1.5f, roundCap = true),
     )
 
+    val Speaker by icon(
+        "speaker",
+        24f,
+        stroke("M8,3H16A2,2 0 0 1 18,5V19A2,2 0 0 1 16,21H8A2,2 0 0 1 6,19V5A2,2 0 0 1 8,3Z", 1.5f),
+        stroke("M9.0,14.5 a3.0,3.0 0 1,0 6.0,0 a3.0,3.0 0 1,0 -6.0,0", 1.5f),
+        stroke("M11.0,7.5 a1.0,1.0 0 1,0 2.0,0 a1.0,1.0 0 1,0 -2.0,0", 1.5f),
+    )
+
     val DragHandle by icon(
         "drag_handle",
         960f,
