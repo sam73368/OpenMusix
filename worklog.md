@@ -7973,6 +7973,16 @@ Work Log:
 Stage Summary: version 19.9, notes in release-notes/19.9.md.
 
 ---
+Task ID: CAST-QUEUE-RELIABILITY
+Agent: Claude (Samy's fork)
+Task: While casting, a new album after the queue ended put only 2 songs in the queue; make casting as reliable as possible.
+Work Log:
+- Cause: `MusicService.playQueue` sets the tapped song, then `addMediaItems(0, before)` + `addMediaItems(after)` once the album loads. `RemoteCastPlayer.addMediaItemsInternal` returns without doing anything while `getMediaStatus()` is null (receiver idle after the queue finished, or the new load not acknowledged yet), so the adds were lost.
+- `CastQueueForwardingPlayer`: every load while casting goes through `CastQueuePlan` + `CastQueueFeeder` (load confirmation and retries even for 1 song), adds during feeding are queued with their index, adds on an empty receiver queue load the songs, single `addMediaItem` overloads routed too; `drainBacklog` returns index inserts as well.
+- Nothing compiled locally.
+Stage Summary: version 20.0, notes in release-notes/20.0.md.
+
+---
 Task ID: AI-TESTERS-ROUND-2
 Agent: Claude (Samy's fork)
 Task: Second AI tester run on Android, on the 19.5 build (branch `agent-testers`, run 51171232737), Immersive player first.
