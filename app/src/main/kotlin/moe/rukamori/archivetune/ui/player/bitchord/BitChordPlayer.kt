@@ -1074,7 +1074,7 @@ fun BitChordPlayerContent(
 
                     CircleGlyph(
                         icon = if (currentSongLiked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
-                        contentDescription = if (currentSongLiked) "Remove from Liked Music" else "Like",
+                        contentDescription = if (currentSongLiked) stringResource(R.string.action_remove_like) else stringResource(R.string.action_like),
                         onClick = { playerConnection.toggleLike() },
                         active = currentSongLiked,
                         haptic = if (currentSongLiked) Haptic.ToggleOff else Haptic.ToggleOn,
@@ -1082,7 +1082,7 @@ fun BitChordPlayerContent(
                     Spacer(Modifier.width(8.dp))
                     CircleGlyph(
                         icon = Icons.Rounded.MoreHoriz,
-                        contentDescription = "More",
+                        contentDescription = stringResource(R.string.more_options),
                         onClick = {
                             menuState.showImmersive {
                                 PlayerMenu(
@@ -1303,7 +1303,7 @@ fun BitChordPlayerContent(
                 } else {
                     TransportGlyph(
                         icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        contentDescription = if (isPlaying) stringResource(R.string.widget_pause) else stringResource(R.string.play),
                         size = 74.dp,
                         touchSize = 92.dp,
                         onClick = onPlayPause,
@@ -1312,7 +1312,7 @@ fun BitChordPlayerContent(
                 }
                 TransportGlyph(
                     icon = Icons.Rounded.FastForward,
-                    contentDescription = "Next",
+                    contentDescription = stringResource(R.string.next),
                     size = 53.dp,
                     touchSize = 53.dp,
                     heightScale = 0.85f,
@@ -1376,7 +1376,7 @@ fun BitChordPlayerContent(
                 ) {
                     BottomGlyph(
                         icon = BitChordIcons.LyricsQuote,
-                        contentDescription = if (lyricsOpen) "Close lyrics" else "Open lyrics",
+                        contentDescription = if (lyricsOpen) stringResource(R.string.close_lyrics) else stringResource(R.string.open_lyrics),
 
                         onClick = {
                             queueOpen = false
@@ -1388,7 +1388,7 @@ fun BitChordPlayerContent(
                     Pill {
                         PillSegment(
                             icon = BitChordIcons.Shuffle,
-                            contentDescription = if (shuffleEnabled) "Shuffle on" else "Shuffle off",
+                            contentDescription = if (shuffleEnabled) stringResource(R.string.action_shuffle_on) else stringResource(R.string.action_shuffle_off),
                             onClick = { player.shuffleModeEnabled = !shuffleEnabled },
                             highlighted = shuffleEnabled,
                             haptic = if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
@@ -1398,9 +1398,9 @@ fun BitChordPlayerContent(
                             icon = if (repeatMode == Player.REPEAT_MODE_ONE) null else BitChordIcons.Repeat,
                             label = if (repeatMode == Player.REPEAT_MODE_ONE) "1" else null,
                             contentDescription = when (repeatMode) {
-                                Player.REPEAT_MODE_ONE -> "Repeat one"
-                                Player.REPEAT_MODE_ALL -> "Repeat all"
-                                else -> "Repeat off"
+                                Player.REPEAT_MODE_ONE -> stringResource(R.string.repeat_mode_one)
+                                Player.REPEAT_MODE_ALL -> stringResource(R.string.repeat_mode_all)
+                                else -> stringResource(R.string.repeat_mode_off)
                             },
                             onClick = {
                                 player.repeatMode = when (repeatMode) {
@@ -1419,7 +1419,7 @@ fun BitChordPlayerContent(
                     }
                     BottomGlyph(
                         icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        contentDescription = "Up next",
+                        contentDescription = stringResource(R.string.tv_up_next),
                         onClick = {
                             lyricsOpen = false
                             queueOpen = !queueOpen
@@ -1756,7 +1756,7 @@ private fun BitChordPreviousGlyph(
 ) {
     TransportGlyph(
         icon = Icons.Rounded.FastRewind,
-        contentDescription = "Previous",
+        contentDescription = stringResource(R.string.widget_previous),
         size = 53.dp,
         touchSize = 53.dp,
         heightScale = 0.85f,
