@@ -38,6 +38,17 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     private var outgoingEqualizer = EqualizerProcessor()
     private var equalizerParameters = EqualizerParameters()
     private var equalizerTask: Task<Void, Never>?
+    private var outgoingTapTask: Task<Void, Never>?
+    private var armed: ArmedMix?
+    private var armedStatus: NSKeyValueObservation?
+    private var mixBoundary: (player: AVPlayer, token: Any)?
+    private var mixRate: Float = 1
+
+    private struct ArmedMix {
+        let trackId: String
+        let plan: AutoMixPlan
+        let item: AVPlayerItem
+    }
 
     override init() {
         super.init()
@@ -75,9 +86,71 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         pendingFade = Double(seconds)
     }
 
+    func analyze(track: PlayerTrack, sink: AudioSampleSink) {
+        let videoId = track.id
+        Task.detached(priority: .utility) {
+            do {
+                let url = try await SongAudioFiles.fetch(videoId: videoId)
+                try await SongAudioFiles.decode(url, sampleRate: 22050) { sink.onSamples(samples: $0) }
+                sink.onFinished(error: nil)
+            } catch {
+                sink.onFinished(error: error.localizedDescription)
+            }
+        }
+    }
+
+    func armMix(track: PlayerTrack, plan: AutoMixPlan) -> Bool {
+        if armed?.trackId == track.id { return true }
+        disarmMix()
+        guard fadeTimer == nil, let current = player.currentItem, let url = readyURL(for: track.id) else { return false }
+        let item = AVPlayerItem(url: url)
+        armed = ArmedMix(trackId: track.id, plan: plan, item: item)
+        let cue = CMTime(seconds: Double(plan.incomingCueMs) / 1000, preferredTimescale: 600)
+        armedStatus = item.observe(\.status, options: [.initial, .new]) { item, _ in
+            guard item.status == .readyToPlay, cue.seconds > 0 else { return }
+            item.seek(to: cue, toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
+        }
+        outgoing.pause()
+        outgoing.volume = 0
+        outgoing.replaceCurrentItem(with: item)
+        outgoingTapTask = tap(item, processor: outgoingEqualizer)
+        if current.audioMix == nil {
+            equalizerTask?.cancel()
+            equalizerTask = tap(current, processor: equalizer)
+        }
+        let start = CMTime(seconds: Double(plan.transitionStartMs) / 1000, preferredTimescale: 600)
+        let token = player.addBoundaryTimeObserver(forTimes: [NSValue(time: start)], queue: .main) { [weak self] in
+            self?.listener?.onMixPoint()
+        }
+        mixBoundary = (player, token)
+        return true
+    }
+
+    func disarmMix() {
+        guard takeArmedMix() != nil else { return }
+        outgoingTapTask?.cancel()
+        outgoing.replaceCurrentItem(with: nil)
+        outgoing.volume = 1
+    }
+
+    private func takeArmedMix() -> ArmedMix? {
+        if let mixBoundary {
+            mixBoundary.player.removeTimeObserver(mixBoundary.token)
+        }
+        mixBoundary = nil
+        armedStatus = nil
+        let mix = armed
+        armed = nil
+        return mix
+    }
+
+    private func readyURL(for videoId: String) -> URL? {
+        SongAudioFiles.localURL(for: videoId) ?? preloadedURL(for: videoId)
+    }
+
     func preload(track: PlayerTrack) {
         let videoId = track.id
-        guard track.streamUrl == nil, Downloads.localURL(for: videoId) == nil, preloadedURL(for: videoId) == nil else { return }
+        guard track.streamUrl == nil, readyURL(for: videoId) == nil else { return }
         preloadTask?.cancel()
         preloadTask = Task { [weak self] in
             guard let url = try? await StreamResolver.audioURL(videoId: videoId), !Task.isCancelled else { return }
@@ -90,7 +163,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         return preloaded.url
     }
 
-    private func startFade(seconds: Double) {
+    private func startFade(seconds: Double, plan: AutoMixPlan? = nil) {
         if let timeObserver {
             player.removeTimeObserver(timeObserver)
         }
@@ -110,6 +183,11 @@ final class AudioEngineImpl: NSObject, AudioEngine {
             let progress = min(1, Date().timeIntervalSince(started) / seconds)
             self.outgoing.volume = Float(cos(progress * .pi / 2))
             self.player.volume = Float(sin(progress * .pi / 2))
+            if let plan {
+                let cutoffs = AutoMixRide.shared.cutoffs(plan: plan, progress: progress)
+                self.outgoingEqualizer.setCutoffs(lowPass: cutoffs.outgoingLowPassHz, highPass: cutoffs.outgoingHighPassHz)
+                self.equalizer.setCutoffs(lowPass: cutoffs.incomingLowPassHz, highPass: cutoffs.incomingHighPassHz)
+            }
             if progress >= 1 { self.endFade() }
         }
     }
@@ -122,6 +200,12 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         outgoing.replaceCurrentItem(with: nil)
         outgoing.volume = 1
         player.volume = 1
+        equalizer.openCutoffs()
+        outgoingEqualizer.openCutoffs()
+        if mixRate != 1 {
+            mixRate = 1
+            if player.timeControlStatus != .paused { player.rate = playbackRate }
+        }
     }
 
     // MARK: - AudioEngine
@@ -140,6 +224,17 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         let fade = pendingFade
         pendingFade = 0
         endFade()
+        if fade >= 0.5, player.timeControlStatus == .playing, armed?.trackId == track.id, let mix = takeArmedMix() {
+            updateNowPlayingMetadata(track)
+            let cutoffs = AutoMixRide.shared.cutoffs(plan: mix.plan, progress: 0)
+            outgoingEqualizer.setCutoffs(lowPass: cutoffs.incomingLowPassHz, highPass: cutoffs.incomingHighPassHz)
+            startFade(seconds: fade, plan: mix.plan)
+            swap(&equalizerTask, &outgoingTapTask)
+            mixRate = Float(mix.plan.incomingPlaybackRate)
+            begin(item: mix.item, autoplay: autoplay)
+            return
+        }
+        disarmMix()
         if fade > 0.5, player.timeControlStatus == .playing {
             startFade(seconds: fade)
         } else {
@@ -154,7 +249,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
             start(url: directURL, autoplay: autoplay)
             return
         }
-        if let localURL = Downloads.localURL(for: videoId) {
+        if let localURL = SongAudioFiles.localURL(for: videoId) {
             start(url: localURL, autoplay: autoplay)
             return
         }
@@ -182,7 +277,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
 
     func play() {
         try? AVAudioSession.sharedInstance().setActive(true)
-        player.playImmediately(atRate: playbackRate)
+        player.playImmediately(atRate: playbackRate * mixRate)
     }
 
     func pause() {
@@ -205,6 +300,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     func stop() {
         loadTask?.cancel()
         pendingFade = 0
+        disarmMix()
         endFade()
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -215,7 +311,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     func setPlaybackRate(rate: Float) {
         playbackRate = rate
         if player.timeControlStatus != .paused {
-            player.rate = rate
+            player.rate = rate * mixRate
         }
         updateNowPlayingPlayback()
     }
@@ -230,8 +326,14 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     // MARK: - Playback
 
     private func start(url: URL, autoplay: Bool) {
-        isResolving = false
         let item = AVPlayerItem(url: url)
+        player.replaceCurrentItem(with: item)
+        attachEqualizer(to: item)
+        begin(item: item, autoplay: autoplay)
+    }
+
+    private func begin(item: AVPlayerItem, autoplay: Bool) {
+        isResolving = false
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
         }
@@ -242,7 +344,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         ) { [weak self] _ in
             self?.listener?.onTrackEnded()
         }
-        itemStatusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+        itemStatusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             if item.status == .readyToPlay {
                 DispatchQueue.main.async {
                     guard let self, self.player.currentItem === item, let pending = self.pendingSeekMs else { return }
@@ -254,8 +356,6 @@ final class AudioEngineImpl: NSObject, AudioEngine {
             let message = item.error?.localizedDescription ?? "Erreur de lecture"
             DispatchQueue.main.async { self?.listener?.onError(message: message) }
         }
-        player.replaceCurrentItem(with: item)
-        attachEqualizer(to: item)
         if autoplay {
             play()
         }
@@ -280,13 +380,16 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     private func attachEqualizer(to item: AVPlayerItem) {
         equalizerTask?.cancel()
         guard equalizerParameters.enabled else { return }
-        let processor = equalizer
-        equalizerTask = Task { [weak self, weak item] in
+        equalizerTask = tap(item, processor: equalizer)
+    }
+
+    private func tap(_ item: AVPlayerItem, processor: EqualizerProcessor) -> Task<Void, Never> {
+        Task { [weak item] in
             guard let asset = item?.asset else { return }
             let tracks = (try? await asset.loadTracks(withMediaType: .audio)) ?? []
             guard !Task.isCancelled, let track = tracks.first else { return }
             await MainActor.run {
-                guard let self, let item, self.player.currentItem === item, item.audioMix == nil else { return }
+                guard let item, item.audioMix == nil else { return }
                 item.audioMix = EqualizerTap.makeAudioMix(track: track, processor: processor)
             }
         }

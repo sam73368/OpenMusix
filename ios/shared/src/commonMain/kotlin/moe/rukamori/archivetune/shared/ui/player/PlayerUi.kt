@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,7 +61,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,6 +88,12 @@ import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.settings.LocalSettings
+import moe.rukamori.archivetune.shared.settings.PlayerBackdrop
+import moe.rukamori.archivetune.shared.settings.PlayerDesign
+import moe.rukamori.archivetune.shared.settings.backdrop
+import moe.rukamori.archivetune.shared.settings.design
+import moe.rukamori.archivetune.shared.settings.slider
+import moe.rukamori.archivetune.shared.theme.ThemeCatalog
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.canvas.CanvasSource
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -153,6 +159,7 @@ fun MiniPlayer(
 fun FullPlayer(
     player: PlayerController,
     onCollapse: () -> Unit,
+    artworkSeed: Int? = null,
     onOpenEqualizer: () -> Unit = {},
     onOpenCarMode: () -> Unit = {},
 ) {
@@ -181,6 +188,7 @@ fun FullPlayer(
     val downloadStates by downloads.states.collectAsState()
 
     val repeatMode by player.repeatMode.collectAsState()
+    val smartPicks by player.smartPicks.collectAsState()
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     var swiped by remember { mutableFloatStateOf(0f) }
     val swipeState = rememberDraggableState { swiped += it }
@@ -195,16 +203,22 @@ fun FullPlayer(
                 if (swiped >= swipeThreshold) player.previous()
             },
         )
-    val immersive = appSettings.immersivePlayer
+    val design = appSettings.design
+    val backdrop = if (design == PlayerDesign.CINEMATIC) appSettings.backdrop else PlayerBackdrop.THEME
+    val immersive = design == PlayerDesign.IMMERSIVE
+    val lightOnDark = design.coversScreen || backdrop != PlayerBackdrop.THEME
+    val artwork = albumCover(song?.album?.id, song?.thumbnail)
     var canvas by remember { mutableStateOf<Pair<String, String>?>(null) }
     LaunchedEffect(song?.id, immersive, appSettings.canvas) {
         canvas = null
         if (song != null && immersive && appSettings.canvas) canvas = CanvasSource.videoFor(song)?.let { song.id to it }
     }
     val canvasUrl = canvas?.takeIf { it.first == song?.id }?.second
-    val baseColors = MaterialTheme.colorScheme
+    val themeColors = MaterialTheme.colorScheme
+    val artworkColors = remember(artworkSeed) { artworkSeed?.let { ThemeCatalog.colorScheme(ThemeCatalog.ARTWORK, it, dark = true, pureBlack = false) } }
+    val baseColors = if (design.usesArtworkColors && (design != PlayerDesign.CINEMATIC || lightOnDark)) artworkColors ?: themeColors else themeColors
     val playerColors =
-        if (immersive) {
+        if (lightOnDark) {
             baseColors.copy(
                 background = Color.Transparent,
                 onBackground = Color.White,
@@ -219,10 +233,87 @@ fun FullPlayer(
             baseColors
         }
 
-    Surface(color = if (immersive) Color.Black else baseColors.background, modifier = Modifier.fillMaxSize()) {
+    val page =
+        when {
+            design == PlayerDesign.LOOPER -> Color(0xFF141414)
+            lightOnDark -> Color.Black
+            design == PlayerDesign.LITTLE || design == PlayerDesign.EDITORIAL -> baseColors.primaryContainer
+            else -> baseColors.background
+        }
+    val ink =
+        when {
+            lightOnDark -> Color.White
+            design == PlayerDesign.LITTLE || design == PlayerDesign.EDITORIAL -> baseColors.onPrimaryContainer
+            else -> baseColors.onBackground
+        }
+    val songActions: @Composable () -> Unit = {
+        if (song != null && !isRadio) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!isPlex) {
+                    DownloadButton(
+                        downloaded = downloadedSongs.any { it.id == song.id },
+                        state = downloadStates[song.id],
+                        onDownload = { downloads.download(song) },
+                        onDelete = { downloads.delete(song.id) },
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        library.toggleLike(song)
+                        if (YouTube.isSignedIn && !isPlex) scope.launch { YouTube.likeVideo(song.id, !liked) }
+                    },
+                ) {
+                    Icon(
+                        if (liked) AppIcons.Favorite else AppIcons.FavoriteBorder,
+                        contentDescription = if (liked) "Retirer des favoris" else "Ajouter aux favoris",
+                        tint = if (liked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+
+    Surface(color = page, contentColor = ink, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
-            if (immersive) ImmersiveBackdrop(albumCover(song?.album?.id, song?.thumbnail), dimmed = showQueue || showLyrics, video = canvasUrl, playing = isPlaying)
+            if (immersive) ImmersiveBackdrop(artwork, dimmed = showQueue || showLyrics, video = canvasUrl, playing = isPlaying)
+            if (design == PlayerDesign.APPLE_MUSIC) PlayerBackdropLayer(PlayerBackdrop.BLUR, artwork, baseColors, darken = if (showQueue || showLyrics) 0.55f else 0.35f)
+            if (design == PlayerDesign.EXPANDED) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(baseColors.primaryContainer.copy(alpha = 0.7f), baseColors.background))))
+            }
+            if (backdrop != PlayerBackdrop.THEME) PlayerBackdropLayer(backdrop, artwork, baseColors)
+            if (design == PlayerDesign.LITTLE && duration > 0) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight((position.toFloat() / duration).coerceIn(0f, 1f)).background(baseColors.primary.copy(alpha = 0.28f)))
+            }
             MaterialTheme(colorScheme = playerColors) {
+                if (design != PlayerDesign.IMMERSIVE && design != PlayerDesign.CINEMATIC && !showLyrics && !showQueue) {
+                    PlayerDesignPage(
+                        design,
+                        PlayerFace(
+                            player = player,
+                            song = song,
+                            artwork = artwork,
+                            isPlaying = isPlaying,
+                            isBuffering = isBuffering,
+                            positionMs = (seekPosition ?: position.toFloat()).toLong(),
+                            durationMs = duration,
+                            repeatMode = repeatMode,
+                            liked = liked,
+                            error = error,
+                            swipe = swipe,
+                            onSeek = { seekPosition = it.toFloat() },
+                            onSeekFinished = {
+                                seekPosition?.let { player.seekTo(it.toLong()) }
+                                seekPosition = null
+                            },
+                            onCollapse = onCollapse,
+                            onLyrics = { showLyrics = true }.takeIf { showLyricsButton },
+                            onQueue = { showQueue = true },
+                            songActions = songActions,
+                            extras = { PlayerExtrasRow(player, onOpenEqualizer, onOpenCarMode) },
+                        ),
+                        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                    )
+                } else {
                 Column(
                     modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp),
                 ) {
@@ -278,7 +369,17 @@ fun FullPlayer(
                         LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                             itemsIndexed(queue, key = { i, item -> "$i-${item.id}" }) { i, item ->
                                 CompositionLocalProvider(LocalSwipePlayer provides null) {
-                                    SongRow(song = item, isCurrent = i == index, onClick = { player.playIndex(i) })
+                                    Column {
+                                        SongRow(song = item, isCurrent = i == index, onClick = { player.playIndex(i) })
+                                        if (item.id in smartPicks) {
+                                            Text(
+                                                "✦ Smart Shuffle",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(start = 76.dp, bottom = 4.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -288,7 +389,7 @@ fun FullPlayer(
                         } else {
                             Spacer(Modifier.weight(0.1f))
                             Box(Modifier.fillMaxWidth().aspectRatio(1f).then(swipe), contentAlignment = Alignment.Center) {
-                                Thumbnail(albumCover(song?.album?.id, song?.thumbnail), 320.dp, shape = RoundedCornerShape(20.dp))
+                                Thumbnail(artwork, 320.dp, shape = RoundedCornerShape(20.dp))
                             }
                             Spacer(Modifier.weight(0.1f))
                         }
@@ -308,28 +409,7 @@ fun FullPlayer(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            if (song != null && !isRadio) {
-                                if (!isPlex) {
-                                    DownloadButton(
-                                        downloaded = downloadedSongs.any { it.id == song.id },
-                                        state = downloadStates[song.id],
-                                        onDownload = { downloads.download(song) },
-                                        onDelete = { downloads.delete(song.id) },
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        library.toggleLike(song)
-                                        if (YouTube.isSignedIn && !isPlex) scope.launch { YouTube.likeVideo(song.id, !liked) }
-                                    },
-                                ) {
-                                    Icon(
-                                        if (liked) AppIcons.Favorite else AppIcons.FavoriteBorder,
-                                        contentDescription = if (liked) "Retirer des favoris" else "Ajouter aux favoris",
-                                        tint = if (liked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
+                            songActions()
                         }
                         if (error != null) {
                             Text(
@@ -343,14 +423,15 @@ fun FullPlayer(
 
                     Spacer(Modifier.height(12.dp))
                     val sliderMax = duration.coerceAtLeast(1L).toFloat()
-                    Slider(
-                        value = (seekPosition ?: position.toFloat()).coerceIn(0f, sliderMax),
-                        onValueChange = { seekPosition = it },
-                        onValueChangeFinished = {
+                    PlaybackSlider(
+                        look = appSettings.slider,
+                        fraction = (seekPosition ?: position.toFloat()) / sliderMax,
+                        onChange = { seekPosition = it * sliderMax },
+                        onFinished = {
                             seekPosition?.let { player.seekTo(it.toLong()) }
                             seekPosition = null
                         },
-                        valueRange = 0f..sliderMax,
+                        isPlaying = isPlaying,
                     )
                     Row(Modifier.fillMaxWidth()) {
                         Text(formatDuration((seekPosition ?: position.toFloat()).toLong()), style = MaterialTheme.typography.labelSmall)
@@ -392,7 +473,8 @@ fun FullPlayer(
                         }
                     }
                     PlayerExtrasRow(player, onOpenEqualizer, onOpenCarMode)
-                    Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.background))
+                    Spacer(Modifier.height(8.dp))
+                }
                 }
             }
         }

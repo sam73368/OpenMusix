@@ -61,8 +61,10 @@ import moe.rukamori.archivetune.shared.stats.StatsStore
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.screens.RadioScreen
 import moe.rukamori.archivetune.shared.settings.SettingsStore
+import moe.rukamori.archivetune.shared.settings.design
 import moe.rukamori.archivetune.shared.ui.screens.SettingsScreen
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.listentogether.ListenTogether
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.platform.NoPlatformServices
@@ -108,6 +110,7 @@ import moe.rukamori.archivetune.shared.ui.screens.LastFmDashboardScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlexSongsScreen
 import moe.rukamori.archivetune.shared.ui.screens.SoundCloudListScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlaybackSettingsScreen
+import moe.rukamori.archivetune.shared.ui.screens.PlayerLookScreen
 import moe.rukamori.archivetune.shared.ui.LocalSwipePlayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -162,7 +165,7 @@ fun App(
                 },
             )
         }
-        val artworkSeed = rememberArtworkSeed(player, platform, appSettings.themeId == ThemeCatalog.ARTWORK)
+        val artworkSeed = rememberArtworkSeed(player, platform, appSettings.themeId == ThemeCatalog.ARTWORK || appSettings.design.usesArtworkColors)
         val colorScheme =
             remember(appSettings.themeId, artworkSeed, dark, appSettings.pureBlack) {
                 ThemeCatalog.colorScheme(appSettings.themeId, artworkSeed, dark, appSettings.pureBlack)
@@ -175,6 +178,15 @@ fun App(
             val navigator = remember { Navigator(Tab.entries.firstOrNull { it.name == settings.current.startTab } ?: Tab.HOME) }
             var playerExpanded by remember { mutableStateOf(false) }
             val signingStatus = rememberSigningStatus(platform)
+            LaunchedEffect(Unit) {
+                val session = ListenTogether.shared ?: return@LaunchedEffect
+                session.openRequested.collect { requested ->
+                    if (!requested) return@collect
+                    playerExpanded = false
+                    if (navigator.current != Screen.ListenTogether) navigator.push(Screen.ListenTogether)
+                    session.openHandled()
+                }
+            }
 
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Box(Modifier.fillMaxSize()) {
@@ -206,6 +218,7 @@ fun App(
                                 Screen.Moods -> MoodsScreen(navigator, padding)
                                 Screen.LyricsSettings -> LyricsSettingsScreen(navigator, padding)
                                 Screen.YearInMusic -> YearInMusicScreen(navigator, player, padding)
+                                Screen.PlayerLook -> PlayerLookScreen(navigator, padding)
                                 Screen.PlaybackSettings -> PlaybackSettingsScreen(navigator, padding)
                                 is Screen.SoundCloudList -> SoundCloudListScreen(screen, navigator, player, padding)
                                 Screen.PlexSongs -> PlexSongsScreen(navigator, player, padding)
@@ -245,6 +258,7 @@ fun App(
                     ) {
                         FullPlayer(
                             player = player,
+                            artworkSeed = artworkSeed,
                             onCollapse = { playerExpanded = false },
                             onOpenEqualizer = {
                                 playerExpanded = false

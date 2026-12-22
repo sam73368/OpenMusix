@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.player
 
+import moe.rukamori.archivetune.shared.automix.AutoMixPlan
+import moe.rukamori.archivetune.shared.automix.AutoMixStyle
 import moe.rukamori.archivetune.shared.covers.CoverStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -36,6 +38,8 @@ data class PlayerOptions(
     val preloadNext: Boolean = true,
     val skipOnError: Boolean = true,
     val permanentShuffle: Boolean = false,
+    val autoMix: Boolean = false,
+    val smartShuffleEvery: Int = 0,
 )
 
 /**
@@ -52,6 +56,8 @@ class PlayerController(
     private val radioWhenQueueEnds: () -> Boolean = { true },
     private val outsideStreamUrl: suspend (String) -> String? = { null },
     private val options: () -> PlayerOptions = { PlayerOptions() },
+    private val mixPlan: (current: SongItem, upcoming: SongItem, durationMs: Long) -> AutoMixPlan? = { _, _, _ -> null },
+    private val similarSongs: suspend (String) -> List<SongItem> = { id -> YouTube.next(WatchEndpoint(videoId = id)).getOrNull()?.items.orEmpty() },
 ) : AudioEngineListener {
     private val _queue = MutableStateFlow<List<SongItem>>(emptyList())
     val queue: StateFlow<List<SongItem>> = _queue.asStateFlow()
@@ -92,6 +98,14 @@ class PlayerController(
     private var restoredPositionMs: Long? = null
     private var preloadedId: String? = null
     private var fadedGeneration = -1
+    private var armedPlan: AutoMixPlan? = null
+    private var armedId: String? = null
+    private var shuffled = false
+    private var smartTransitions = 0
+    private var smartJob: Job? = null
+
+    private val _smartPicks = MutableStateFlow<Set<String>>(emptySet())
+    val smartPicks: StateFlow<Set<String>> = _smartPicks.asStateFlow()
 
     private var sleepJob: Job? = null
 
@@ -122,8 +136,10 @@ class PlayerController(
         radioJob?.cancel()
         autoRadio = continueWithRadio && radioWhenQueueEnds()
         _queueTitle.value = title
+        resetSmartShuffle()
         val start = startIndex.coerceIn(songs.indices)
         if (options().permanentShuffle && autoplay && songs.size > 1) {
+            shuffled = true
             _queue.value = listOf(songs[start]) + (songs.take(start) + songs.drop(start + 1)).shuffled()
             playIndex(0)
         } else {
@@ -156,6 +172,8 @@ class PlayerController(
         loadGeneration++
         restoredPositionMs = null
         preloadedId = null
+        armedPlan = null
+        armedId = null
         if (song.id.isRadioMediaId()) {
             loadRadio(song, loadGeneration)
             updateNavigation()
@@ -283,6 +301,7 @@ class PlayerController(
         val list = _queue.value
         val played = _currentIndex.value + 1
         if (list.size - played < 2) return
+        shuffled = true
         _queue.value = list.take(played) + list.drop(played).shuffled()
         preloadedId = null
     }
@@ -301,6 +320,7 @@ class PlayerController(
         val nextIndex = _currentIndex.value + 1
         if (nextIndex < _queue.value.size) {
             playIndex(nextIndex)
+            suggestSimilar()
         } else if (_repeatMode.value == RepeatMode.ALL && _queue.value.isNotEmpty()) {
             playIndex(0)
         } else if (autoRadio) {
@@ -426,6 +446,10 @@ class PlayerController(
         if (length <= 0 || remaining <= 0) return
         val settings = options()
         val fadeMs = settings.crossfadeSeconds * 1000L
+        if (settings.autoMix) {
+            mix(current, upcoming, positionMs, length)
+            return
+        }
         if ((settings.preloadNext || fadeMs > 0) && remaining <= PRELOAD_BEFORE_MS && preloadedId != upcoming.id) {
             preloadedId = upcoming.id
             engine.preload(upcoming.toPlayerTrack())
@@ -435,6 +459,69 @@ class PlayerController(
             engine.fadeIntoNextLoad(remaining / 1000f)
             next()
         }
+    }
+
+    private fun mix(
+        current: SongItem,
+        upcoming: SongItem,
+        positionMs: Long,
+        length: Long,
+    ) {
+        if (length - positionMs > MIX_PREPARE_MS || length < MIX_MIN_SONG_MS) return
+        if (preloadedId != upcoming.id) {
+            preloadedId = upcoming.id
+            engine.preload(upcoming.toPlayerTrack())
+        }
+        if (armedId != null && armedId != upcoming.id) {
+            engine.disarmMix()
+            armedPlan = null
+            armedId = null
+        }
+        val plan = armedPlan ?: mixPlan(current, upcoming, length) ?: return
+        if (plan.style == AutoMixStyle.GAPLESS || plan.fadeMs < MIX_MIN_FADE_MS) return
+        if (armedId == null && engine.armMix(upcoming.toPlayerTrack(), plan)) {
+            armedId = upcoming.id
+            armedPlan = plan
+        }
+        if (positionMs >= plan.transitionStartMs && length - positionMs >= MIX_MIN_FADE_MS) startMix(minOf(plan.fadeMs, length - positionMs))
+    }
+
+    private fun startMix(fadeMs: Long) {
+        if (!_isPlaying.value || fadedGeneration == loadGeneration) return
+        fadedGeneration = loadGeneration
+        engine.fadeIntoNextLoad(fadeMs / 1000f)
+        next()
+    }
+
+    override fun onMixPoint() {
+        val plan = armedPlan ?: return
+        if (!options().autoMix || _repeatMode.value == RepeatMode.ONE || _sleepAtSongEnd.value) return
+        if (_queue.value.getOrNull(_currentIndex.value + 1)?.id != armedId) return
+        startMix(plan.fadeMs)
+    }
+
+    private fun resetSmartShuffle() {
+        shuffled = false
+        smartTransitions = 0
+        smartJob?.cancel()
+        _smartPicks.value = emptySet()
+    }
+
+    private fun suggestSimilar() {
+        val every = options().smartShuffleEvery
+        val seed = currentSong?.id ?: return
+        if (!shuffled || every <= 0 || seed.isRadioMediaId() || seed.isOutsideYouTube()) return
+        smartTransitions++
+        if (smartTransitions % every != 0 || smartJob?.isActive == true) return
+        smartJob =
+            scope.launch {
+                val found = similarSongs(seed)
+                if (!shuffled || currentSong?.id != seed) return@launch
+                val known = _queue.value.mapTo(HashSet()) { it.id } + _smartPicks.value
+                val pick = found.filter { it.id !in known }.take(SMART_CANDIDATES).randomOrNull() ?: return@launch
+                _smartPicks.value += pick.id
+                playNext(pick)
+            }
     }
 
     override fun onTrackEnded() {
@@ -467,6 +554,10 @@ class PlayerController(
 
     private companion object {
         const val PRELOAD_BEFORE_MS = 45_000L
+        const val MIX_PREPARE_MS = 30_000L
+        const val MIX_MIN_SONG_MS = 40_000L
+        const val MIX_MIN_FADE_MS = 500L
+        const val SMART_CANDIDATES = 5
     }
 }
 

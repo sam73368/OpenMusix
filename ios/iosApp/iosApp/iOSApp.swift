@@ -12,6 +12,7 @@ import UIKit
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         BackgroundDownloader.shared.activate()
+        RoomNotifications.shared.activate()
         return true
     }
 

@@ -1,0 +1,120 @@
+name: Build iOS app
+
+# The macOS part of build_ios.yml, on the runner it is given.
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      version:
+        required: false
+        type: string
+    outputs:
+      started:
+        description: "'true' once a runner picked the job up"
+        value: ${{ jobs.app.outputs.started }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  app:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+
+    steps:
+      - id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+
+      - name: Fetch core submodule
+        run: git submodule update --init --depth 1 core
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Select Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XC="$(ls -d /Applications/Xcode_26.4*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$XC" ]; then XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"; fi
+          if [ -z "$XC" ]; then XC="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"; fi
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Cache Gradle and Kotlin/Native
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.konan
+          key: ios-gradle-${{ runner.arch }}-${{ hashFiles('ios/**/*.gradle.kts', 'ios/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: ios-gradle-${{ runner.arch }}-
+
+      - name: Build shared Kotlin framework
+        working-directory: ios
+        run: ./gradlew --no-daemon --stacktrace :shared:linkReleaseFrameworkIosArm64 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Generate Xcode project
+        working-directory: ios/iosApp
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      # Same version as the Android app (baseVersionName) and the same build number scheme
+      # (400000 + run number), so SideStore and the release page line up with the APKs.
+      - name: Stamp version
+        working-directory: ios/iosApp
+        run: |
+          VERSION="${{ inputs.version }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="$(sed -n 's/^val baseVersionName = "\(.*\)"/\1/p' "$GITHUB_WORKSPACE/app/build.gradle.kts")"
+          fi
+          BUILD="$((400000 + GITHUB_RUN_NUMBER))"
+          echo "Version $VERSION, build $BUILD"
+          sed -i '' "s/MARKETING_VERSION = .*;/MARKETING_VERSION = ${VERSION};/" iosApp.xcodeproj/project.pbxproj
+          sed -i '' "s/CURRENT_PROJECT_VERSION = .*;/CURRENT_PROJECT_VERSION = ${BUILD};/" iosApp.xcodeproj/project.pbxproj
+
+      - name: Build app (unsigned)
+        working-directory: ios/iosApp
+        run: |
+          xcodebuild \
+            -project iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: Package IPA
+        run: |
+          APP="$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -1)"
+          echo "App bundle: $APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/OpenMusix-ios.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/OpenMusix-ios.ipa"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: OpenMusix-ios-ipa
+          path: OpenMusix-ios.ipa
+          retention-days: 30
+
+      # The Actions log API is not reachable from every tool used on this project, so failures
+      # are also surfaced as check-run annotations (readable through the Checks API).
+      - name: Report build errors
+        if: failure()
+        run: python3 .github/scripts/annotate_build_log.py "$RUNNER_TEMP/gradle.log" "$RUNNER_TEMP/xcodebuild.log"

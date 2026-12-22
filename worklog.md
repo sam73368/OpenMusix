@@ -7921,3 +7921,25 @@ Work Log:
 - `RadioScreen`: favorites and recent stations as cards (rows for favorites on TV, for the heart), genre chips, colored tile when there is no logo.
 - The ranking and the logo chain were checked with a script against the live directory and TuneIn. Nothing compiled locally. Tests in `RadioSearchTest` on both sides.
 Stage Summary: version 18.9, notes in release-notes/18.9.md.
+
+---
+Task ID: IOS-PLAYER-LOOKS
+Agent: Claude (Samy's fork)
+Task: Player designs, Automix, silence skipping, Smart Shuffle and listen-together notifications on iOS.
+Work Log:
+- `shared/automix` ports Android's planner and DSP; `SongAudioFiles.swift` downloads and decodes the audio the analysis needs, `AudioEngineImpl.swift` plays the blend on two players with filters in `Equalizer.swift`.
+- `shared/listentogether/LtNotifications.kt` with `RoomNotifications.swift`: messages with a reply field, join requests with approve and reject. iOS delivers them in the background only while music keeps the app alive.
+- `settings/PlayerLook.kt`: designs, V4 backgrounds and slider styles. An empty `playerDesign` falls back on the older `immersivePlayer` switch, so existing installs keep their player.
+- `PlayerDesigns.kt` redraws Apple Music, Contenu étendu, Éditorial, Looper and Petit from one `PlayerFace`; lyrics and queue reuse the standard layout. `PlaybackSlider.kt` and `PlayerBackdrops.kt` hold sliders and backgrounds.
+- Not ported: BitChord, TikTok, SimpMusic and SpatialFlow designs, Apple Music Classic, custom image background.
+- Tests: `AutoMixTest`, `PlayerLookTest`, additions to `ListenTogetherTest` and `PlayerControllerTest`. Nothing compiled locally. `LiveYouTubeTest` can fail when YouTube refuses the runner's address (403 "Sorry").
+Stage Summary: version 19.4, notes in release-notes/19.4.md.
+
+---
+Task ID: IOS-INTEL-FALLBACK
+Agent: Claude (Samy's fork)
+Task: Keep iOS builds going when GitHub has no Apple Silicon runner.
+Work Log:
+- The macOS steps moved to `.github/workflows/ios_app.yml`, which takes the runner as an input. `build_ios.yml` calls it with `macos-26`, then with `macos-26-intel` only when no runner picked the first call up (its `started` output stays empty).
+- 17.9 was released without an IPA for that reason. Nothing compiled locally.
+Stage Summary: part of 19.4.

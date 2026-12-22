@@ -41,6 +41,7 @@ import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.scrobble.LocalScrobble
 import moe.rukamori.archivetune.shared.settings.LocalSettings
+import moe.rukamori.archivetune.shared.settings.design
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.SigningInfoCard
@@ -73,12 +74,7 @@ fun SettingsScreen(
         item { ActionRow("Lecture et navigation", "Fondu, file d'attente, balayages, onglet de départ et taille de l'interface.") { navigator.push(Screen.PlaybackSettings) } }
         item { ActionRow("Égaliseur", if (EqualizerStore.shared.settings.value.enabled) "Activé" else "Désactivé") { navigator.push(Screen.Equalizer) } }
         item {
-            SwitchRow(
-                title = "Lecteur immersif",
-                subtitle = "La pochette remplit l'écran du lecteur, avec les commandes en blanc par-dessus.",
-                checked = settings.immersivePlayer,
-                onChange = { value -> settingsStore.update { it.copy(immersivePlayer = value) } },
-            )
+            ActionRow("Style du lecteur", settings.design.label) { navigator.push(Screen.PlayerLook) }
         }
         item {
             SwitchRow(

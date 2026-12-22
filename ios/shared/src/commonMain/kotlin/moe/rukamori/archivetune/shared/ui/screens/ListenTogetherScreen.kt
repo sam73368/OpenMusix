@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +80,10 @@ fun ListenTogetherScreen(
             item { EmptyText("L'écoute partagée n'est pas disponible.") }
         }
         return
+    }
+    DisposableEffect(session) {
+        session.setRoomVisible(true)
+        onDispose { session.setRoomVisible(false) }
     }
     val room by session.room.collectAsState()
     val notice by session.notice.collectAsState()
@@ -226,6 +231,12 @@ private fun LobbyContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
+        }
+        item { SettingsSection("Notifications") }
+        item {
+            SwitchRow("Messages de la discussion", "Une notification avec réponse directe quand quelqu'un écrit dans le salon", settings.chatNotifications) { value ->
+                session.updateSettings { it.copy(chatNotifications = value) }
+            }
         }
         item { SettingsSection("Quand tu es l'hôte") }
         item {

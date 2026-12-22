@@ -62,6 +62,16 @@ fun PlaybackSettingsScreen(
             }
         }
         item {
+            SwitchRow("Automix", "Analyse les chansons et les enchaîne comme un DJ, au bon moment. Remplace le fondu et télécharge chaque chanson pour l'analyser.", settings.autoMix) { value ->
+                store.update { it.copy(autoMix = value) }
+            }
+        }
+        item {
+            SwitchRow("Passer le silence", "Saute les silences de plus d'une seconde. Télécharge aussi la chanson pour l'analyser.", settings.skipSilence) { value ->
+                store.update { it.copy(skipSilence = value) }
+            }
+        }
+        item {
             SwitchRow("Préparer la chanson suivante", "Elle démarre plus vite. Utilise un peu plus de données.", settings.preloadNext) { value ->
                 store.update { it.copy(preloadNext = value) }
             }
@@ -80,6 +90,18 @@ fun PlaybackSettingsScreen(
         item {
             SwitchRow("Toujours en aléatoire", "Mélange chaque album ou playlist que tu lances.", settings.permanentShuffle) { value ->
                 store.update { it.copy(permanentShuffle = value) }
+            }
+        }
+        item {
+            SwitchRow("Smart Shuffle", "En mode aléatoire, glisse une chanson similaire toutes les quelques pistes", settings.smartShuffle) { value ->
+                store.update { it.copy(smartShuffle = value) }
+            }
+        }
+        if (settings.smartShuffle) {
+            item {
+                ChoiceChips("Fréquence des suggestions", (2..8).map { it to "Tous les $it titres" }, settings.smartShuffleEvery) { value ->
+                    store.update { it.copy(smartShuffleEvery = value) }
+                }
             }
         }
         item { SettingsSection("Gestes") }

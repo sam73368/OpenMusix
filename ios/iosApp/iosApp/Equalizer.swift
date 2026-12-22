@@ -59,6 +59,73 @@ private struct FilterState {
     var x1: Double = 0, x2: Double = 0, y1: Double = 0, y2: Double = 0
 }
 
+private struct TransitionFilter {
+    static let openHz: Float = 20_000
+    static let offHz: Float = 10
+
+    private struct Memory {
+        var lowLow: Float = 0, lowBand: Float = 0, highLow: Float = 0, highBand: Float = 0
+    }
+
+    var targetLow = TransitionFilter.openHz
+    var targetHigh = TransitionFilter.offHz
+    private var low = TransitionFilter.openHz
+    private var high = TransitionFilter.offHz
+    private var memory: [Memory] = []
+
+    private var parked: Bool {
+        targetLow >= Self.openHz && targetHigh <= Self.offHz && low >= Self.openHz - 400 && high <= Self.offHz + 5
+    }
+
+    mutating func reset(channels: Int) {
+        memory = Array(repeating: Memory(), count: channels)
+        low = targetLow
+        high = targetHigh
+    }
+
+    private static func coefficient(_ hz: Float, _ sampleRate: Float) -> Float {
+        let limited = min(max(hz, 20), sampleRate * 0.225)
+        return min(2 * sin(.pi * limited / sampleRate), 0.8)
+    }
+
+    mutating func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, sampleRate: Float) {
+        if parked { return }
+        let lowActive = targetLow < Self.openHz - 400 || low < Self.openHz - 400
+        let highActive = targetHigh > Self.offHz || high > Self.offHz + 5
+        var start = 0
+        while start < frames {
+            let end = min(start + 64, frames)
+            low += (targetLow - low) * 0.25
+            high += (targetHigh - high) * 0.25
+            let lowF = Self.coefficient(low, sampleRate)
+            let highF = Self.coefficient(high, sampleRate)
+            for (channel, buffer) in buffers.enumerated() {
+                guard channel < memory.count, let raw = buffer.mData else { continue }
+                let samples = raw.assumingMemoryBound(to: Float.self)
+                let limit = min(end, Int(buffer.mDataByteSize) / MemoryLayout<Float>.size)
+                guard start < limit else { continue }
+                var state = memory[channel]
+                for index in start..<limit {
+                    var sample = samples[index]
+                    if lowActive {
+                        state.lowLow += lowF * state.lowBand
+                        state.lowBand += lowF * (sample - state.lowLow - state.lowBand)
+                        sample = state.lowLow
+                    }
+                    if highActive {
+                        state.highLow += highF * state.highBand
+                        state.highBand += highF * (sample - state.highLow - state.highBand)
+                        sample = sample - state.highLow - state.highBand
+                    }
+                    samples[index] = sample
+                }
+                memory[channel] = state
+            }
+            start = end
+        }
+    }
+}
+
 final class EqualizerProcessor {
     private let lock = NSLock()
     private var parameters = EqualizerParameters()
@@ -71,12 +138,24 @@ final class EqualizerProcessor {
     private var leftGain: Float = 1
     private var rightGain: Float = 1
     private var active = false
+    private var transition = TransitionFilter()
 
     func update(_ next: EqualizerParameters) {
         lock.lock()
         parameters = next
         rebuild()
         lock.unlock()
+    }
+
+    func setCutoffs(lowPass: Double, highPass: Double) {
+        lock.lock()
+        transition.targetLow = min(max(Float(lowPass), 20), TransitionFilter.openHz)
+        transition.targetHigh = min(max(Float(highPass), TransitionFilter.offHz), 7_000)
+        lock.unlock()
+    }
+
+    func openCutoffs() {
+        setCutoffs(lowPass: Double(TransitionFilter.openHz), highPass: Double(TransitionFilter.offHz))
     }
 
     func prepare(format: AudioStreamBasicDescription) {
@@ -86,6 +165,7 @@ final class EqualizerProcessor {
         let isFloat = (format.mFormatFlags & kAudioFormatFlagIsFloat) != 0
         let nonInterleaved = (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) != 0
         supported = isFloat && nonInterleaved && format.mBitsPerChannel == 32
+        transition.reset(channels: channelCount)
         rebuild()
         lock.unlock()
     }
@@ -112,7 +192,9 @@ final class EqualizerProcessor {
     func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
         guard lock.try() else { return }
         defer { lock.unlock() }
-        guard active, supported, frames > 0 else { return }
+        guard supported, frames > 0 else { return }
+        transition.process(buffers, frames: frames, sampleRate: Float(sampleRate))
+        guard active else { return }
         for (channel, buffer) in buffers.enumerated() {
             guard channel < states.count, let raw = buffer.mData else { continue }
             let samples = raw.assumingMemoryBound(to: Float.self)

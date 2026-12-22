@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.automix.AutoMixPlan
 import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.AudioEngineListener
 import moe.rukamori.archivetune.shared.player.PlayerController
@@ -54,6 +55,18 @@ class PlayerControllerTest {
 
         override fun preload(track: PlayerTrack) {
             calls += "preload ${track.id}"
+        }
+
+        override fun armMix(
+            track: PlayerTrack,
+            plan: AutoMixPlan,
+        ): Boolean {
+            calls += "arm ${track.id}"
+            return true
+        }
+
+        override fun disarmMix() {
+            calls += "disarm"
         }
 
         override fun fadeIntoNextLoad(seconds: Float) {
@@ -171,5 +184,50 @@ class PlayerControllerTest {
         player.onError("illisible")
         assertEquals(0, player.currentIndex.value)
         assertEquals("illisible", player.error.value)
+    }
+
+    private fun mixer(similar: List<SongItem> = emptyList()) =
+        PlayerController(
+            engine,
+            CoroutineScope(Dispatchers.Unconfined),
+            radioWhenQueueEnds = { false },
+            options = { options },
+            mixPlan = { _, _, _ -> AutoMixPlan.fallback(fadeMs = 6_000, anchorMs = 190_000, reason = "test") },
+            similarSongs = { similar },
+        )
+
+    @Test
+    fun autoMixArmsThenStartsAtThePlannedPoint() {
+        options = PlayerOptions(autoMix = true, crossfadeSeconds = 3)
+        val other = mixer()
+        other.playQueue(songs("a", "b", "c"))
+        other.onPlaybackStateChanged(isPlaying = true, isBuffering = false)
+        other.onProgress(100_000, 200_000)
+        assertEquals(listOf("load a"), engine.calls)
+        other.onProgress(175_000, 200_000)
+        assertEquals(listOf("load a", "preload b", "arm b"), engine.calls)
+        other.playNext(songs("d").single())
+        other.onProgress(176_000, 200_000)
+        assertEquals(listOf("preload d", "disarm", "arm d"), engine.calls.takeLast(3))
+        other.onMixPoint()
+        assertEquals(listOf("fade 6.0", "load d"), engine.calls.takeLast(2))
+        other.onMixPoint()
+        assertEquals("load d", engine.calls.last())
+    }
+
+    @Test
+    fun smartShuffleAddsASimilarSongOnlyWhenShuffled() {
+        options = PlayerOptions(permanentShuffle = false, smartShuffleEvery = 2)
+        val other = mixer(similar = songs("a", "z"))
+        other.playQueue(songs("a", "b", "c", "d", "e", "f"))
+        repeat(4) { other.next() }
+        assertTrue(other.smartPicks.value.isEmpty())
+        options = PlayerOptions(permanentShuffle = true, smartShuffleEvery = 2)
+        other.playQueue(songs("a", "b", "c", "d", "e", "f"))
+        other.next()
+        assertTrue(other.smartPicks.value.isEmpty())
+        other.next()
+        assertEquals(setOf("z"), other.smartPicks.value)
+        assertEquals("z", other.queue.value[3].id)
     }
 }
