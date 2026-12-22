@@ -7971,6 +7971,16 @@ Work Log:
 - The equalizer tap does not work on HLS, so it is bypassed for a converted song.
 - Tests: additions to `PlexTest`, `PodcastTest` and `PlayerControllerTest`. Nothing compiled locally, not tried on a real Plex server.
 Stage Summary: version 19.9, notes in release-notes/19.9.md.
+Task ID: CAST-QUEUE-RELIABILITY
+Agent: Claude (Samy's fork)
+Task: While casting, a new album after the queue ended put only 2 songs in the queue; make casting as reliable as possible.
+Work Log:
+- Cause: `MusicService.playQueue` sets the tapped song, then `addMediaItems(0, before)` + `addMediaItems(after)` once the album loads. `RemoteCastPlayer.addMediaItemsInternal` returns without doing anything while `getMediaStatus()` is null (receiver idle after the queue finished, or the new load not acknowledged yet), so the adds were lost.
+- `CastQueueForwardingPlayer`: every load while casting goes through `CastQueuePlan` + `CastQueueFeeder` (load confirmation and retries even for 1 song), adds during feeding are queued with their index, adds on an empty receiver queue load the songs, single `addMediaItem` overloads routed too; `drainBacklog` returns index inserts as well.
+- Nothing compiled locally.
+Stage Summary: version 20.0, notes in release-notes/20.0.md.
+
+---
 
 ---
 Task ID: IOS-ANDROID-LOOK-20.6
