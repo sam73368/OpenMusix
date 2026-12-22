@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.WatchEndpoint
-import moe.rukamori.archivetune.shared.plex.isPlexId
+import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
+import moe.rukamori.archivetune.shared.soundcloud.isSoundCloudId
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.ui.resizedThumbnail
@@ -49,7 +50,7 @@ class PlayerController(
     private val scope: CoroutineScope,
     private val onSongStarted: (SongItem) -> Unit = {},
     private val radioWhenQueueEnds: () -> Boolean = { true },
-    private val plexStreamUrl: suspend (String) -> String? = { null },
+    private val outsideStreamUrl: suspend (String) -> String? = { null },
     private val options: () -> PlayerOptions = { PlayerOptions() },
 ) : AudioEngineListener {
     private val _queue = MutableStateFlow<List<SongItem>>(emptyList())
@@ -89,6 +90,7 @@ class PlayerController(
     val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
 
     private var restoredPositionMs: Long? = null
+    private var startPositionMs: Long? = null
     private var preloadedId: String? = null
     private var fadedGeneration = -1
 
@@ -148,14 +150,15 @@ class PlayerController(
         _error.value = null
         loadGeneration++
         restoredPositionMs = null
+        startPositionMs = null
         preloadedId = null
         if (song.id.isRadioMediaId()) {
             loadRadio(song, loadGeneration)
             updateNavigation()
             return
         }
-        if (song.id.isPlexId()) {
-            loadPlex(song, loadGeneration)
+        if (song.id.isOutsideYouTube()) {
+            loadOutside(song, loadGeneration, autoplay)
             onSongStarted(song)
             updateNavigation()
             return
@@ -177,20 +180,23 @@ class PlayerController(
         playIndex(0)
     }
 
-    private fun loadPlex(
+    private fun loadOutside(
         song: SongItem,
         generation: Int,
+        autoplay: Boolean,
     ) {
         _isBuffering.value = true
         engine.stop()
         scope.launch {
-            val url = plexStreamUrl(song.id)
+            val url = outsideStreamUrl(song.id)
             if (generation != loadGeneration) return@launch
             if (url == null) {
-                onError("Ton serveur Plex ne répond pas.")
+                onError(if (song.id.isSoundCloudId()) "SoundCloud ne peut pas lire cette chanson." else "Ton serveur Plex ne répond pas.")
                 return@launch
             }
-            engine.load(song.toPlayerTrack().copy(streamUrl = url), autoplay = true)
+            engine.load(song.toPlayerTrack().copy(streamUrl = url), autoplay = autoplay)
+            startPositionMs?.let(engine::seekTo)
+            startPositionMs = null
         }
     }
 
@@ -254,13 +260,15 @@ class PlayerController(
         _positionMs.value = positionMs
         _durationMs.value = (songs[index].duration ?: 0) * 1000L
         restoredPositionMs = positionMs
-        autoRadio = radioWhenQueueEnds() && !songs[index].id.isRadioMediaId() && !songs[index].id.isPlexId()
+        autoRadio = radioWhenQueueEnds() && !songs[index].id.isRadioMediaId() && !songs[index].id.isOutsideYouTube()
     }
 
     private fun resumeRestored(): Boolean {
         val position = restoredPositionMs ?: return false
         playIndex(_currentIndex.value)
-        if (position > 0 && currentSong?.id.isRadioMediaId().not()) seekTo(position)
+        if (position > 0 && !currentSong?.id.isRadioMediaId()) {
+            if (currentSong?.id.isOutsideYouTube()) startPositionMs = position else seekTo(position)
+        }
         return true
     }
 
@@ -409,7 +417,7 @@ class PlayerController(
         val current = currentSong ?: return
         val upcoming = _queue.value.getOrNull(_currentIndex.value + 1) ?: return
         if (_repeatMode.value == RepeatMode.ONE || _sleepAtSongEnd.value) return
-        if (listOf(current.id, upcoming.id).any { it.isRadioMediaId() } || upcoming.id.isPlexId()) return
+        if (listOf(current.id, upcoming.id).any { it.isRadioMediaId() } || upcoming.id.isOutsideYouTube()) return
         val announced = (current.duration ?: 0) * 1000L
         val length = if (announced > 0 && durationMs > announced * 3 / 2) announced else durationMs
         val remaining = length - positionMs

@@ -62,7 +62,7 @@ import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
 import moe.rukamori.archivetune.shared.platform.DiscordLoginCallback
 import moe.rukamori.archivetune.shared.platform.PlatformServices
-import moe.rukamori.archivetune.shared.plex.isPlexId
+import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.ui.resizedThumbnail
 import kotlin.random.Random
@@ -203,7 +203,7 @@ object DiscordPresence {
         durationMs: Long,
         nowMs: Long,
     ): DiscordActivity? {
-        if (song.id.isRadioMediaId() || song.id.isPlexId()) return null
+        if (song.id.isRadioMediaId() || song.id.isOutsideYouTube()) return null
         val start = nowMs - positionMs.coerceAtLeast(0L)
         val image =
             (CoverStore.shared.coverFor(song.album?.id) ?: song.thumbnail.resizedThumbnail(544))

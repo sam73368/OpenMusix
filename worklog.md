@@ -7856,4 +7856,6 @@ Work Log:
 - `LyricsView` interpolates the position between the player's half-second updates, only while word lyrics play.
 - Synced lyrics stored one file per song through `FileStorage`; refresh chip, text size and alignment settings.
 - Tests in `LyricsProvidersTest`. Nothing compiled locally; the live services were not reached from the sandbox. Not ported: YouLyPlus, Unison, PaxSenix, Megalobiz, Genius, Musixmatch and account-based providers.
+- SoundCloud (`shared/soundcloud`): search tab, artist and set screens, playback through the web player's public API as on Android. Only plain progressive or HLS streams are used; encrypted and snipped ones are skipped. Not ported: SoundCloud sign-in and using it as a replacement source for YouTube songs.
+- `PlayerController.loadOutside` serves Plex and SoundCloud ids, and a restored queue now resumes them at the saved position.
 Stage Summary: version 17.9, notes in release-notes/17.9.md.

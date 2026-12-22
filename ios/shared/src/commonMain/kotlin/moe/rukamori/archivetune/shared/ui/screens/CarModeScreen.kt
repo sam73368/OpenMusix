@@ -49,7 +49,7 @@ import moe.rukamori.archivetune.innertube.likeVideo
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.player.PlayerController
-import moe.rukamori.archivetune.shared.plex.isPlexId
+import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.Navigator
@@ -142,7 +142,7 @@ fun CarModeScreen(
         BigRoundButton(72.dp, if (liked) AppIcons.Favorite else AppIcons.FavoriteBorder, if (liked) "Retirer des favoris" else "Ajouter aux favoris") {
             song?.let {
                 library.toggleLike(it)
-                if (YouTube.isSignedIn && !it.id.isPlexId() && !it.id.isRadioMediaId()) scope.launch { YouTube.likeVideo(it.id, !liked) }
+                if (YouTube.isSignedIn && !it.id.isOutsideYouTube() && !it.id.isRadioMediaId()) scope.launch { YouTube.likeVideo(it.id, !liked) }
             }
         }
     }

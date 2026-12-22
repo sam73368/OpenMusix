@@ -51,6 +51,8 @@ import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.player.PlayerOptions
 import moe.rukamori.archivetune.shared.player.QueueStore
+import moe.rukamori.archivetune.shared.soundcloud.SoundCloud
+import moe.rukamori.archivetune.shared.soundcloud.isSoundCloudId
 import moe.rukamori.archivetune.shared.listentogether.LtRole
 import moe.rukamori.archivetune.shared.ui.GifLoader
 import moe.rukamori.archivetune.shared.ui.LoopingVideo
@@ -85,7 +87,7 @@ fun MainViewController(
             scope,
             onSongStarted = { song -> if (settings.current.recordHistory) library.recordPlay(song) },
             radioWhenQueueEnds = { settings.current.radioWhenQueueEnds },
-            plexStreamUrl = plex::streamUrl,
+            outsideStreamUrl = { id -> if (id.isSoundCloudId()) SoundCloud.shared.streamUrl(id) else plex.streamUrl(id) },
             options = {
                 val current = settings.current
                 val guest = ListenTogether.shared?.role?.value == LtRole.GUEST

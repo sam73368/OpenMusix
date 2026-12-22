@@ -10,11 +10,11 @@ package moe.rukamori.archivetune.shared.listentogether
 import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.player.PlayerController
-import moe.rukamori.archivetune.shared.plex.isPlexId
+import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 
 fun SongItem.toTrackInfo(): TrackInfo? =
-    if (id.isRadioMediaId() || id.isPlexId()) {
+    if (id.isRadioMediaId() || id.isOutsideYouTube()) {
         null
     } else {
         TrackInfo(
