@@ -7810,11 +7810,12 @@ Work Log:
 Stage Summary: version 16.4, notes in release-notes/16.4.md.
 
 ---
-Task ID: IOS-SPONSORBLOCK-CAR-PLAYLIST-TOOLS
+Task ID: IOS-SPONSORBLOCK-CANVAS-CAR-PLAYLIST-TOOLS
 Agent: Claude (Samy's fork)
 Task: iOS parity with Android SponsorBlock, car mode, playlist export/tags/hidden, Last.fm dashboard and Libre.fm.
 Work Log:
-- `shared/sponsorblock/SponsorBlock.kt`: hash-prefix requests, Android's categories and merge rules, skipping loop started in `MainViewController`. Off by default; never skips for listen-together guests.
+- `shared/sponsorblock/SponsorBlock.kt`: hash-prefix requests, Android's categories and merge rules, skipping loop started in `MainViewController`. On by default like Android; never skips for listen-together guests.
+- `canvas/CanvasSource.kt`: album motion artwork from Apple Music, same lookup as Android's `AppleMusicProvider` but with `LyricsTitleMatch` title/artist checks. Shown in the immersive player by Swift `LoopingVideo.swift` through `NativeLoopingVideo.kt`. Off by default like Android. Not ported: Spotify Canvas, procedural canvases, canvas on album pages.
 - `CarModeScreen` with `PlatformServices.keepScreenAwake` (idle timer), mini player hidden there.
 - `library/PlaylistCsv.kt` (same CSV as Android's exporter), `PlaylistTools.kt` (tags, hide, export), tag and hidden chips in the library.
 - `scrobble/LastFmDashboard.kt` + `LastFmDashboardScreen`: overall lists and totals, repeats merged like Android. Artwork only from Last.fm (no catalogue fallback).

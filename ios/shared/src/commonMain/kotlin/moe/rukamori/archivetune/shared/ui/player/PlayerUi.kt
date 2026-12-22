@@ -81,7 +81,9 @@ import moe.rukamori.archivetune.shared.plex.isPlexId
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.canvas.CanvasSource
 import moe.rukamori.archivetune.shared.ui.AppIcons
+import moe.rukamori.archivetune.shared.ui.LoopingVideo
 import moe.rukamori.archivetune.shared.ui.SongRow
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 import moe.rukamori.archivetune.shared.ui.formatDuration
@@ -171,6 +173,12 @@ fun FullPlayer(
     val downloadStates by downloads.states.collectAsState()
 
     val immersive = appSettings.immersivePlayer
+    var canvas by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(song?.id, immersive, appSettings.canvas) {
+        canvas = null
+        if (song != null && immersive && appSettings.canvas) canvas = CanvasSource.videoFor(song)?.let { song.id to it }
+    }
+    val canvasUrl = canvas?.takeIf { it.first == song?.id }?.second
     val baseColors = MaterialTheme.colorScheme
     val playerColors =
         if (immersive) {
@@ -190,7 +198,7 @@ fun FullPlayer(
 
     Surface(color = if (immersive) Color.Black else baseColors.background, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
-            if (immersive) ImmersiveBackdrop(albumCover(song?.album?.id, song?.thumbnail), dimmed = showQueue || showLyrics)
+            if (immersive) ImmersiveBackdrop(albumCover(song?.album?.id, song?.thumbnail), dimmed = showQueue || showLyrics, video = canvasUrl, playing = isPlaying)
             MaterialTheme(colorScheme = playerColors) {
                 Column(
                     modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp),
@@ -354,6 +362,8 @@ fun FullPlayer(
 private fun ImmersiveBackdrop(
     thumbnail: String?,
     dimmed: Boolean,
+    video: String?,
+    playing: Boolean,
 ) {
     val dim by animateFloatAsState(if (dimmed) 0.65f else 0f)
     Crossfade(targetState = thumbnail?.resizedThumbnail(1080), modifier = Modifier.fillMaxSize()) { url ->
@@ -375,6 +385,7 @@ private fun ImmersiveBackdrop(
             }
         }
     }
+    if (video != null) LoopingVideo.content?.invoke(video, playing, Modifier.fillMaxSize())
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(

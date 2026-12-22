@@ -35,6 +35,7 @@ data class AppSettings(
     val aiModel: String = "",
     val aiEndpoint: String = "",
     val translationLanguage: String = "French",
+    val canvas: Boolean = false,
     val sponsorBlock: Boolean = true,
     val sponsorCategories: List<String> = SponsorBlockCategory.entries.map { it.apiValue },
     val sponsorApiUrl: String = SponsorBlock.DEFAULT_API_URL,

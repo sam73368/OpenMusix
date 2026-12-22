@@ -14,6 +14,7 @@ import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.backup.AutoBackup
 import moe.rukamori.archivetune.shared.backup.AutoBackupSettings
+import moe.rukamori.archivetune.shared.canvas.CanvasSource
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.LibraryData
 import moe.rukamori.archivetune.shared.library.LibraryStore
@@ -120,6 +121,43 @@ class PlaylistToolsTest {
         val failed = weekly.copy(lastSuccessMs = day, lastAttemptMs = 9 * day, lastError = "x")
         assertFalse(AutoBackup.isDue(failed, 9 * day + 60_000))
         assertTrue(AutoBackup.isDue(failed, 9 * day + 3_600_000))
+    }
+
+    @Test
+    fun canvasOnlyForThePlayingSong() {
+        fun item(
+            name: String,
+            artist: String,
+            album: String,
+            video: String?,
+        ) = """{"attributes":{"name":"$name","artistName":"$artist","albumName":"$album"${video?.let { ""","editorialVideo":{"motionDetailSquare":{"video":"$it"}}""" }.orEmpty()}},
+            "relationships":{"albums":{"data":[{"id":"$album-id"}]}}}"""
+        val body =
+            """{"results":{"songs":{"data":[
+            ${item("Autre titre", "Zaz", "Un", "https://v/autre")},
+            ${item("Mon titre", "Quelqu'un d'autre", "Un", "https://v/artiste")},
+            ${item("Mon titre", "Zaz", "Zaz Essentials", "https://v/compil")},
+            ${item("Mon titre", "Zaz", "Deux", "https://v/deux")},
+            ${item("Mon titre", "Zaz", "Un", null)}]}}}"""
+        val found = CanvasSource.candidates(Json.parseToJsonElement(body).jsonObject, "Mon titre", "Zaz", "Un")
+        assertEquals(listOf("Un-id" to null, "Deux-id" to "https://v/deux"), found.map { it.albumId to it.video })
+        val album = """{"data":[{"attributes":{"name":"Un","editorialVideo":{"motionDetailTall":{"video":"https://v/tall"},"motionDetailSquare":{"video":"https://v/sq"}}}}]}"""
+        assertEquals("https://v/tall", CanvasSource.albumVideo(Json.parseToJsonElement(album).jsonObject))
+    }
+
+    @Test
+    fun canvasTokenIsTheUnexpiredWebOne() {
+        fun jwt(payload: String): String {
+            val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
+            return listOf("""{"alg":"ES256","typ":"JWT"}""", payload, "signature-de-test").joinToString(".") { encoder.encodeToString(it.toByteArray()) }
+        }
+        val expired = jwt("""{"iss":"AMPWebPlay","exp":100}""")
+        val other = jwt("""{"iss":"Autre","exp":5000}""")
+        val web = jwt("""{"iss":"AMPWebPlay","exp":5000}""")
+        assertEquals(web, CanvasSource.pickToken("a=\"$expired\",b=\"$other\",c=\"$web\"", 1_000))
+        assertNull(CanvasSource.pickToken(expired, 1_000))
+        val html = """<script src="/assets/index~abc.js"></script><script src="/assets/autre.js"></script>"""
+        assertEquals(listOf("https://music.apple.com/assets/index~abc.js", "https://music.apple.com/assets/autre.js"), CanvasSource.bundles(html))
     }
 
     @Test

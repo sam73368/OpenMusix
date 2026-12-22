@@ -47,19 +47,24 @@ import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
 import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.GifLoader
+import moe.rukamori.archivetune.shared.ui.LoopingVideo
+import moe.rukamori.archivetune.shared.ui.NativeLoopingVideo
 import moe.rukamori.archivetune.shared.ui.SkiaGif
+import moe.rukamori.archivetune.shared.ui.VideoViewFactory
 import platform.UIKit.UIViewController
 
 /**
  * Entry point used by the Swift app:
- * `MainViewControllerKt.MainViewController(engine: engine, platform: platform)`.
+ * `MainViewControllerKt.MainViewController(engine: engine, platform: platform, video: video)`.
  * [engine] is the Swift AVPlayer-based [AudioEngine]; [platform] the Swift [PlatformServices].
  */
 fun MainViewController(
     engine: AudioEngine,
     platform: PlatformServices,
+    video: VideoViewFactory,
 ): UIViewController {
     val scope = MainScope()
+    LoopingVideo.content = { url, playing, modifier -> NativeLoopingVideo(video, url, playing, modifier) }
     GifLoader.decoder = { bytes -> SkiaGif(bytes) }
     val library = LibraryStore(UserDefaultsStorage())
     val account = AccountStore(platform, scope)

@@ -81,6 +81,14 @@ fun SettingsScreen(
         }
         item {
             SwitchRow(
+                title = "Pochettes animées (Canvas)",
+                subtitle = "Remplace la pochette du lecteur immersif par la vidéo de l'album, quand Apple Music en a une. Utilise plus de données.",
+                checked = settings.canvas,
+                onChange = { value -> settingsStore.update { it.copy(canvas = value) } },
+            )
+        }
+        item {
+            SwitchRow(
                 title = "Continuer avec la radio",
                 subtitle = "Quand la file se termine, enchaîner avec des chansons semblables.",
                 checked = settings.radioWhenQueueEnds,
