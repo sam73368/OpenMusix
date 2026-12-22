@@ -417,6 +417,7 @@ import moe.rukamori.archivetune.playback.queues.filterExplicit
 import moe.rukamori.archivetune.playback.queues.filterVideo
 import moe.rukamori.archivetune.playback.queues.hasBlockedArtist
 import moe.rukamori.archivetune.scrobbling.LastFmServiceConfig
+import moe.rukamori.archivetune.storage.CacheBudget
 import moe.rukamori.archivetune.storage.StorageFolderKind
 import moe.rukamori.archivetune.storage.StorageLocationRepository
 import moe.rukamori.archivetune.ui.player.CanvasProviderPriority
@@ -2375,16 +2376,16 @@ class MusicService :
 
         dataStore.data
             .map { prefs ->
-                (prefs[SmartTrimmerKey] ?: false) to (prefs[MaxSongCacheSizeKey] ?: 1024)
+                (prefs[SmartTrimmerKey] ?: false) to (prefs[MaxSongCacheSizeKey] ?: CacheBudget.defaultSongCacheMb)
             }.debounce(300)
             .distinctUntilChanged()
             .collectLatest(ioScope) { (enabled, maxSongCacheSizeMb) ->
-                if (!enabled) return@collectLatest
-                if (maxSongCacheSizeMb <= 0 || maxSongCacheSizeMb == -1) return@collectLatest
-                val bytesPerMb = 1024L * 1024L
-                val safeSizeMb = maxSongCacheSizeMb.toLong().coerceAtMost(Long.MAX_VALUE / bytesPerMb)
-                val limitBytes = safeSizeMb * bytesPerMb
-                trimPlayerCacheToBytes(limitBytes)
+                val isTelevision = moe.rukamori.archivetune.utils.TvPerformance.isTelevision
+                if (maxSongCacheSizeMb == 0) return@collectLatest
+                if (!isTelevision && (!enabled || maxSongCacheSizeMb < 0)) return@collectLatest
+                // On TV the free-space reserve applies whatever the settings; leave the startup alone first.
+                if (isTelevision) delay(TV_CACHE_TRIM_DELAY_MS)
+                trimPlayerCacheToBytes(songCacheLimitBytes(maxSongCacheSizeMb))
             }
 
         dataStore.data
@@ -9088,6 +9089,23 @@ class MusicService :
             }
     }
 
+    private fun songCacheSizeMb(): Int = dataStore.get(MaxSongCacheSizeKey, CacheBudget.defaultSongCacheMb)
+
+    private fun songCacheLimitBytes(sizeMb: Int = songCacheSizeMb()): Long =
+        CacheBudget.mediaLimitBytes(
+            directory = StorageLocationRepository.cacheDirectory(this, StorageFolderKind.SONG_CACHE),
+            configuredBytes = CacheBudget.configuredBytes(sizeMb),
+            cacheBytes = runCatching { playerCache.cacheSpace }.getOrDefault(0L),
+        )
+
+    /** Null when the song cache is off: the evictor would delete each file right after it was written. */
+    private fun songCacheSinkFactory(): CacheDataSink.Factory? =
+        if (songCacheSizeMb() == 0) {
+            null
+        } else {
+            CacheDataSink.Factory().setCache(playerCache).setFragmentSize(C.LENGTH_UNSET.toLong())
+        }
+
     private suspend fun trimPlayerCacheToBytes(limitBytes: Long) {
         if (limitBytes <= 0L) return
 
@@ -9132,7 +9150,7 @@ class MusicService :
             .setCache(playerCache)
             .setUpstreamDataSourceFactory(createResolvedUpstreamDataSourceFactory())
             .apply {
-                if (!cacheWriteEnabled) {
+                if (!cacheWriteEnabled || songCacheSizeMb() == 0) {
                     setCacheWriteDataSinkFactory(null)
                 }
             }.setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
@@ -9172,7 +9190,7 @@ class MusicService :
                         .setCache(playerCache)
                         .setUpstreamDataSourceFactory(moe.rukamori.archivetune.plex.PlexDataSource.Factory(this))
                         .setCacheWriteDataSinkFactory(
-                            CacheDataSink.Factory().setCache(playerCache).setFragmentSize(C.LENGTH_UNSET.toLong()),
+                            songCacheSinkFactory(),
                         ).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
                 ).setCacheWriteDataSinkFactory(null)
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
@@ -9187,7 +9205,7 @@ class MusicService :
                 .setUpstreamDataSourceFactory(
                     DeezerDecryptingDataSource.Factory(OkHttpDataSource.Factory(mediaOkHttpClient)),
                 ).setCacheWriteDataSinkFactory(
-                    CacheDataSink.Factory().setCache(playerCache).setFragmentSize(C.LENGTH_UNSET.toLong()),
+                    songCacheSinkFactory(),
                 ).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
         val echoFactory =
@@ -9197,7 +9215,7 @@ class MusicService :
                 .setUpstreamDataSourceFactory(
                     EchoDecryptingDataSource.Factory(OkHttpDataSource.Factory(mediaOkHttpClient)),
                 ).setCacheWriteDataSinkFactory(
-                    CacheDataSink.Factory().setCache(playerCache).setFragmentSize(C.LENGTH_UNSET.toLong()),
+                    songCacheSinkFactory(),
                 ).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
         val uncachedFactory = directFactory
@@ -9312,6 +9330,7 @@ class MusicService :
             val localConfiguration = item.localConfiguration ?: return@withContext false
             val uri = localConfiguration.uri
             if (uri.scheme != null) return@withContext false
+            if (songCacheSizeMb() == 0) return@withContext false
 
             val cachedSpans = runCatching { playerCache.getCachedSpans(mediaId) }.getOrNull().orEmpty()
             if (cachedSpans.isNotEmpty()) return@withContext true
@@ -9360,6 +9379,9 @@ class MusicService :
                 call.execute().use { response ->
                     if (!response.isSuccessful) return@runCatching false
                     val contentLength = response.header("Content-Length")?.toLongOrNull() ?: -1L
+                    // A large lossless file in a small cache would evict the song being played, which is then
+                    // downloaded and written again: endless disk writes.
+                    if (contentLength > songCacheLimitBytes() / PRELOAD_MAX_CACHE_SHARE) return@runCatching false
                     val dataSpec =
                         DataSpec
                             .Builder()
@@ -14304,6 +14326,11 @@ class MusicService :
         const val HOME_QUICK_PICKS = "home_quick_picks"
 
         private const val CAST_MIME_LOOKUP_TIMEOUT_MS = 1_500L
+
+        private const val TV_CACHE_TRIM_DELAY_MS = 20_000L
+
+        // A preloaded song may take at most a quarter of the song cache.
+        private const val PRELOAD_MAX_CACHE_SHARE = 4
         private const val TIDAL_CACHE_KEY_PREFIX = "tidal:"
         private const val ALTERNATE_UPLOAD_CACHE_KEY_PREFIX = "ytalt:"
         private const val UNSYNCED_LYRICS_RETRY_MS = 30L * 60 * 1000

@@ -79,6 +79,7 @@ import moe.rukamori.archivetune.constants.MaxVideoCacheSizeKey
 import moe.rukamori.archivetune.constants.SmartTrimmerKey
 import moe.rukamori.archivetune.extensions.directorySizeBytes
 import moe.rukamori.archivetune.extensions.tryOrNull
+import moe.rukamori.archivetune.storage.CacheBudget
 import moe.rukamori.archivetune.storage.StorageFolderKind
 import moe.rukamori.archivetune.storage.StorageLocationKind
 import moe.rukamori.archivetune.storage.StorageLocationRepository
@@ -178,12 +179,12 @@ fun StorageSettings(
     val (maxImageCacheSize, onMaxImageCacheSizeChange) =
         rememberPreference(
             key = MaxImageCacheSizeKey,
-            defaultValue = 512,
+            defaultValue = CacheBudget.defaultImageCacheMb,
         )
     val (maxSongCacheSize, onMaxSongCacheSizeChange) =
         rememberPreference(
             key = MaxSongCacheSizeKey,
-            defaultValue = 1024,
+            defaultValue = CacheBudget.defaultSongCacheMb,
         )
     val (maxCanvasCacheSize, onMaxCanvasCacheSizeChange) =
         rememberPreference(
@@ -193,7 +194,7 @@ fun StorageSettings(
     val (maxVideoCacheSize, onMaxVideoCacheSizeChange) =
         rememberPreference(
             key = MaxVideoCacheSizeKey,
-            defaultValue = 512,
+            defaultValue = CacheBudget.defaultVideoCacheMb,
         )
     var clearCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
