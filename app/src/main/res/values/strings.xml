@@ -2017,7 +2017,10 @@
     <string name="live_audio_chain_lossy">Lossy</string>
     <string name="live_audio_chain_float_with_depth">Float · %1$d-bit</string>
     <string name="live_audio_chain_engine_16bit_note">Engine route decodes 16-bit — disable engines for full-depth output</string>
-    <string name="search_results_info">%1$d results · %2$s</string>
+    <plurals name="search_results_info">
+        <item quantity="one">%1$d result · %2$s</item>
+        <item quantity="other">%1$d results · %2$s</item>
+    </plurals>
     <string name="tryptify_engine_features_group">Engine features</string>
     <string name="audiophile_output_group">Output</string>
     <string name="liquid_glass_settings_title">Liquid Glass</string>
@@ -2053,7 +2056,6 @@
     <string name="search_no_recent">No recent searches yet</string>
     <string name="liquid_glass_customisation_subtitle">Fine-tune refraction, blur, tint and optical quality</string>
     <!-- Flamingo player design (ported from Flamingo, yos.music.player) -->
-    <string name="flamingo_queue_header_title">Playlists</string>
     <string name="flamingo_queue_header_count">%d Songs</string>
     <string name="flamingo_queue_up_next">Continue Playing</string>
     <string name="flamingo_queue_added_toast">Added to queue</string>

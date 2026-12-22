@@ -41,11 +41,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -76,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -350,6 +351,36 @@ private fun OnboardingSuccessContent(
     }
 }
 
+/** Scrolling content with its buttons always in view, so no one has to guess that they are further down. */
+@Composable
+private fun PinnedActionsPage(
+    itemSpacing: Dp,
+    actions: @Composable () -> Unit,
+    content: LazyListScope.() -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        LazyColumn(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            contentPadding = OnboardingPagePadding,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(itemSpacing),
+            content = content,
+        )
+        Box(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            actions()
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LoginPage(
@@ -361,11 +392,15 @@ private fun LoginPage(
 ) {
     val page = uiState.pages[pageIndex]
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = OnboardingPagePadding,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    PinnedActionsPage(
+        itemSpacing = ListItemDefaults.SegmentedGap,
+        actions = {
+            LoginActions(
+                onBack = onBack,
+                onLogin = onLogin,
+                onSkip = onNext,
+            )
+        },
     ) {
         item(key = page.id.name, contentType = "header") {
             ExpressivePageHeader(
@@ -435,13 +470,6 @@ private fun LoginPage(
                 index = index,
                 count = uiState.loginBenefits.size,
                 onLogin = onLogin,
-            )
-        }
-        item(key = "login-actions", contentType = "actions") {
-            LoginActions(
-                onBack = onBack,
-                onLogin = onLogin,
-                onSkip = onNext,
             )
         }
     }
@@ -515,8 +543,7 @@ private fun LoginActions(
             Modifier
                 .widthIn(max = OnboardingContentMaxWidth)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(top = 28.dp, bottom = 8.dp),
+                .padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Button(
@@ -576,11 +603,16 @@ private fun WelcomePage(
 ) {
     val page = uiState.pages[pageIndex]
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = OnboardingPagePadding,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(28.dp),
+    PinnedActionsPage(
+        itemSpacing = 28.dp,
+        actions = {
+            OnboardingInlineActions(
+                currentPage = pageIndex,
+                pageCount = uiState.pages.size,
+                onBack = onBack,
+                onNext = onNext,
+            )
+        },
     ) {
         item(key = page.id.name, contentType = "welcome") {
             BoxWithConstraints(
@@ -618,14 +650,6 @@ private fun WelcomePage(
                     }
                 }
             }
-        }
-        item(key = "welcome-actions", contentType = "actions") {
-            OnboardingInlineActions(
-                currentPage = pageIndex,
-                pageCount = uiState.pages.size,
-                onBack = onBack,
-                onNext = onNext,
-            )
         }
     }
 }
@@ -711,11 +735,16 @@ private fun PermissionsPage(
 ) {
     val page = uiState.pages[pageIndex]
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = OnboardingPagePadding,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    PinnedActionsPage(
+        itemSpacing = ListItemDefaults.SegmentedGap,
+        actions = {
+            OnboardingInlineActions(
+                currentPage = pageIndex,
+                pageCount = uiState.pages.size,
+                onBack = onBack,
+                onNext = onNext,
+            )
+        },
     ) {
         item(key = page.id.name, contentType = "header") {
             ExpressivePageHeader(
@@ -736,14 +765,6 @@ private fun PermissionsPage(
                 onPermissionAction = onPermissionAction,
             )
         }
-        item(key = "permission-actions", contentType = "actions") {
-            OnboardingInlineActions(
-                currentPage = pageIndex,
-                pageCount = uiState.pages.size,
-                onBack = onBack,
-                onNext = onNext,
-            )
-        }
     }
 }
 
@@ -758,11 +779,16 @@ private fun CommunityPage(
 ) {
     val page = uiState.pages[pageIndex]
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = OnboardingPagePadding,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    PinnedActionsPage(
+        itemSpacing = ListItemDefaults.SegmentedGap,
+        actions = {
+            OnboardingInlineActions(
+                currentPage = pageIndex,
+                pageCount = uiState.pages.size,
+                onBack = onBack,
+                onNext = onNext,
+            )
+        },
     ) {
         item(key = page.id.name, contentType = "header") {
             ExpressivePageHeader(
@@ -784,14 +810,6 @@ private fun CommunityPage(
                 index = index,
                 count = uiState.communityActions.size,
                 onCommunityAction = onCommunityAction,
-            )
-        }
-        item(key = "community-actions", contentType = "actions") {
-            OnboardingInlineActions(
-                currentPage = pageIndex,
-                pageCount = uiState.pages.size,
-                onBack = onBack,
-                onNext = onNext,
             )
         }
     }
@@ -923,17 +941,18 @@ private fun PermissionRow(
         leadingContent = {
             PermissionIcon(permission = permission)
         },
+        // The status sits under the text: beside it, it left a few letters per line in large text sizes.
         supportingContent = {
-            Text(
-                text = stringResource(permission.descriptionResId),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        },
-        trailingContent = {
-            PermissionStatusAction(
-                permission = permission,
-                onPermissionAction = onPermissionAction,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(permission.descriptionResId),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                PermissionStatusAction(
+                    permission = permission,
+                    onPermissionAction = onPermissionAction,
+                )
+            }
         },
     ) {
         Text(
@@ -1084,8 +1103,7 @@ private fun OnboardingInlineActions(
             Modifier
                 .widthIn(max = OnboardingContentMaxWidth)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(top = 28.dp, bottom = 8.dp),
+                .padding(vertical = 12.dp),
     ) {
         AnimatedVisibility(
             visible = !showBack,

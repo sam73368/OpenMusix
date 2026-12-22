@@ -369,7 +369,6 @@
     <string name="ti_profile">Profil</string>
     <string name="ti_container">Conteneur</string>
     <string name="ti_copied_toast">Infos du titre copiées dans le presse-papiers</string>
-    <string name="flamingo_queue_header_title">Playlists</string>
     <string name="flamingo_queue_header_count">%d titres</string>
     <string name="flamingo_queue_up_next">À suivre</string>
     <string name="flamingo_queue_added_toast">Ajouté à la file d’attente</string>
