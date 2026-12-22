@@ -7957,3 +7957,32 @@ Work Log:
 - Left alone: "Sign in to confirm you're not a bot" (GitHub's network), the mini player over the album buttons (they scroll).
 - Nothing compiled locally.
 Stage Summary: version 19.5, notes in release-notes/19.5.md.
+
+---
+Task ID: IOS-PLEX-AND-PODCASTS
+Agent: Claude (Samy's fork)
+Task: iPhone port of 18.6: Plex reduced quality in low-data mode only, play reports, server playlists; podcast resume and speed per show.
+Work Log:
+- `plex/PlexLowData.kt`: AAC 128 kbps over HLS (`start.m3u8`), which AVPlayer reads and seeks natively; Android uses MP3 over HTTP. `PlexStore.streamUrl` picks it when `lowDataActive()` and the file is 170 kbps or more.
+- A refusal, or a stream AVPlayer cannot read, goes back to the original through `PlayerController.retryOutside`, at the same position.
+- `AppSettings.lowDataMode` (on by default, like Android) only affects Plex. `PlatformServices.isMeteredNetwork` comes from `NWPathMonitor`.
+- `player/PlaybackProgressTracker.kt` feeds `PlexTimeline` and `PodcastStore`; `PodcastMemory` gives the player the resume position and the show's speed. Both podcast stores are in the backup.
+- `SavedSong.isPodcast` keeps episodes recognizable in the saved queue.
+- The equalizer tap does not work on HLS, so it is bypassed for a converted song.
+- Tests: additions to `PlexTest`, `PodcastTest` and `PlayerControllerTest`. Nothing compiled locally, not tried on a real Plex server.
+Stage Summary: version 19.9, notes in release-notes/19.9.md.
+
+---
+Task ID: IOS-ANDROID-LOOK-20.6
+Agent: Claude (Samy's fork)
+Task: Make the iPhone screens nearly identical to the APK, from Samy's screenshots of both.
+Work Log:
+- `ui/Icons.kt` is generated from the Android drawables, Poppins is bundled (`Fonts/poppins.ttf`, bold is synthesised by Skia), `theme/AppTypography.kt` copies the Android sizes.
+- `App.kt` lays pages edge to edge under floating bars (`ui/BottomBars.kt`); a page reads its room from `LocalBarsHeight`. `imePadding` needs `OnFocusBehavior.DoNothing` in `MainViewController.kt`.
+- The default look is `ocean_blue` on black, what the APK shows on Samy's phone. `withAndroidLook()` moves installs that kept the old default, once.
+- Home (`HomeShelves.kt`), library (`LibraryScreen.kt`, `LibraryListScreen.kt`), settings (`SettingsScreen.kt`, `SettingsPageScreen.kt`, `SettingsRows.kt`), search, album, playlist and artist pages (`CollectionHero.kt`), player, lyrics and queue (`ui/player/ImmersivePlayer.kt`) are redrawn. Lyrics and queue are the same for every player design.
+- `PlayerController`: a file longer than 1.5 times the announced duration (AVPlayer doubles some of them) ends at the announced length. `AudioEngine.setVolume` is the volume inside the app, the crossfade multiplies by it.
+- `withoutRepeats` drops the second copy of an edition in "Autres versions".
+- Not copied from Android: queue reordering and lock, the output device name in the player.
+- Tests: `AndroidLookTest`, additions to `PlayerControllerTest`. Nothing compiled locally.
+Stage Summary: version 20.6, notes in release-notes/20.6.md.

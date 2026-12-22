@@ -429,7 +429,11 @@ internal fun QueuePage(
             val shape = Modifier.weight(1f).height(44.dp)
             QueueButton(AppIcons.Shuffle, "Mélanger la suite", false, shape, face.player::shuffleUpcoming)
             QueueButton(if (face.repeatMode == RepeatMode.ONE) AppIcons.RepeatOne else AppIcons.Repeat, "Répétition", face.repeatMode != RepeatMode.OFF, shape, face.player::cycleRepeatMode)
-            QueueButton(AppIcons.Infinite, "Lecture automatique", settings.radioWhenQueueEnds, shape) { store.update { it.copy(radioWhenQueueEnds = !it.radioWhenQueueEnds) } }
+            QueueButton(AppIcons.Infinite, "Lecture automatique", settings.radioWhenQueueEnds, shape) {
+                val enabled = !settings.radioWhenQueueEnds
+                store.update { it.copy(radioWhenQueueEnds = enabled) }
+                face.player.setContinueWithRadio(enabled)
+            }
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
             Text("Continuer la lecture", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

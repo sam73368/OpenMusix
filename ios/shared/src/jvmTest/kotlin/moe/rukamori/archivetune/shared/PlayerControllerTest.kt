@@ -20,6 +20,7 @@ import moe.rukamori.archivetune.shared.player.PlayerOptions
 import moe.rukamori.archivetune.shared.player.PlayerTrack
 import moe.rukamori.archivetune.shared.player.QueueStore
 import moe.rukamori.archivetune.shared.player.RepeatMode
+import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -235,7 +236,7 @@ class PlayerControllerTest {
     fun doubledFileLengthIsIgnored() {
         player.playQueue(songs("a", "b"))
         progress(100_000, 400_000)
-        assertEquals(200_000, player.durationMs.value)
+        assertEquals(200_000L, player.durationMs.value)
         progress(200_100, 400_000)
         assertEquals("load b", engine.calls.last())
         assertEquals(1, player.currentIndex.value)
@@ -247,7 +248,7 @@ class PlayerControllerTest {
         quiet.playQueue(songs("a"))
         quiet.onPlaybackStateChanged(isPlaying = true, isBuffering = false)
         quiet.onProgress(200_100, 400_000)
-        assertEquals(200_000, quiet.positionMs.value)
+        assertEquals(200_000L, quiet.positionMs.value)
         assertEquals("load a", engine.calls.first())
     }
 
@@ -256,5 +257,41 @@ class PlayerControllerTest {
         player.playQueue(songs("a", "b", "c"), 1)
         player.clearUpcoming()
         assertEquals(listOf("a", "b"), player.queue.value.map { it.id })
+    }
+
+    @Test
+    fun podcastsResumeAtTheirOwnSpeed() {
+        val store = PodcastStore(InMemoryStorage())
+        val episode = SongItem(id = "ep", title = "ep", artists = listOf(Artist("Émission", "MPSP1")), duration = 1800, thumbnail = "", isPodcast = true)
+        store.record("ep", 600_000L, 1_800_000L, flush = true)
+        val player = PlayerController(engine, CoroutineScope(Dispatchers.Unconfined), radioWhenQueueEnds = { false }, podcasts = store)
+        player.playQueue(listOf(episode) + songs("a"))
+        assertEquals(listOf("load ep", "seek 600000"), engine.calls)
+        player.setSpeed(1.5f)
+        player.next()
+        assertEquals(1f, player.speed.value)
+        player.previous()
+        assertEquals(1.5f, player.speed.value)
+    }
+
+    @Test
+    fun aRefusedPlexStreamIsPlayedAgainFromTheOriginal() {
+        var retries = 0
+        val player =
+            PlayerController(
+                engine,
+                CoroutineScope(Dispatchers.Unconfined),
+                radioWhenQueueEnds = { false },
+                outsideStreamUrl = { "https://serveur/chanson" },
+                retryOutside = { _, _ -> retries++ == 0 },
+            )
+        player.playQueue(songs("plex:1", "plex:2"))
+        player.onPlaybackStateChanged(isPlaying = true, isBuffering = false)
+        player.onProgress(42_000L, 200_000L)
+        player.onError("format")
+        assertEquals(listOf("load plex:1", "load plex:1", "seek 42000"), engine.calls)
+        assertEquals(null, player.error.value)
+        player.onError("format")
+        assertEquals("load plex:2", engine.calls.last())
     }
 }

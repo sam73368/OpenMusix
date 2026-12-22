@@ -83,6 +83,14 @@ data class PlexTrack(
     val index: Int?,
     val durationMs: Long?,
     val partKey: String?,
+    val bitrateKbps: Int? = null,
+)
+
+data class PlexPlaylist(
+    val ratingKey: String,
+    val title: String,
+    val thumb: String?,
+    val count: Int?,
 )
 
 data class PlexSearchResult(
@@ -276,6 +284,71 @@ class PlexApi(
         return tracks.values.sortedWith(compareBy({ it.artist.lowercase() }, { it.album?.lowercase().orEmpty() }, { it.index ?: 0 }))
     }
 
+    suspend fun playlists(server: PlexServerInfo): List<PlexPlaylist> =
+        metadataList(getJson("${server.baseUri}/playlists?playlistType=audio", server.token)).mapNotNull(::parsePlaylist)
+
+    /** Tracks of a playlist, in order; the same song may come back several times. */
+    suspend fun playlistTracks(
+        server: PlexServerInfo,
+        playlistKey: String,
+    ): List<PlexTrack> {
+        val tracks = mutableListOf<PlexTrack>()
+        var start = 0
+        do {
+            val url = "${server.baseUri}/playlists/${playlistKey.encodeURLParameter()}/items?X-Plex-Container-Start=$start&X-Plex-Container-Size=$PAGE_SIZE"
+            val page = getJson(url, server.token)
+            val items = metadataList(page)
+            items.mapNotNullTo(tracks, ::parseTrack)
+            start += items.size
+        } while (items.isNotEmpty() && start < (totalSize(page) ?: start))
+        return tracks
+    }
+
+    /** Address of the reduced stream, or null when the server refuses to convert the song. */
+    suspend fun reducedStreamUrl(
+        server: PlexServerInfo,
+        ratingKey: String,
+        session: String,
+    ): String? {
+        val query = PlexLowData.query(clientId, server.token, ratingKey, session)
+        val universal = "${server.baseUri}/music/:/transcode/universal"
+        // Without a decision first, the server answers 400 to the stream itself.
+        val decision =
+            parse(
+                client.get("$universal/decision?$query") {
+                    plexHeaders(server.token)
+                    timeout { requestTimeoutMillis = DECISION_TIMEOUT_MS }
+                },
+            )
+        return if (isRefusal(decision)) null else "$universal/start.m3u8?$query"
+    }
+
+    suspend fun stopReducedStream(
+        server: PlexServerInfo,
+        session: String,
+    ) {
+        client.get("${server.baseUri}/video/:/transcode/universal/stop?session=${session.encodeURLParameter()}") { plexHeaders(server.token) }
+    }
+
+    suspend fun timeline(
+        server: PlexServerInfo,
+        ratingKey: String,
+        state: String,
+        positionMs: Long,
+        durationMs: Long,
+        session: String,
+    ) {
+        val url =
+            "${server.baseUri}/:/timeline?ratingKey=${ratingKey.encodeURLParameter()}&key=${"/library/metadata/$ratingKey".encodeURLParameter()}" +
+                "&identifier=com.plexapp.plugins.library&state=$state&time=$positionMs&duration=$durationMs"
+        val response =
+            client.get(url) {
+                plexHeaders(server.token)
+                header("X-Plex-Session-Identifier", session)
+            }
+        if (!response.status.isSuccess()) throw IllegalStateException("Plex HTTP ${response.status.value}")
+    }
+
     private fun totalSize(element: JsonElement): Int? = ((element as? JsonObject)?.get("MediaContainer") as? JsonObject)?.int("totalSize")
 
     private fun metadataList(
@@ -289,6 +362,7 @@ class PlexApi(
     companion object {
         const val PRODUCT = "OpenMusix"
         private const val PAGE_SIZE = 500
+        private const val DECISION_TIMEOUT_MS = 10_000L
         private const val PLEX_TV = "https://plex.tv"
 
         fun thumbUrl(
@@ -325,6 +399,23 @@ class PlexApi(
                 thumb = item.string("thumb"),
             )
 
+        fun parsePlaylist(item: JsonObject): PlexPlaylist? {
+            val type = item.string("playlistType")
+            if (type != null && type != "audio") return null
+            return PlexPlaylist(
+                ratingKey = item.string("ratingKey") ?: return null,
+                title = item.string("title")?.takeIf { it.isNotBlank() } ?: return null,
+                thumb = item.string("thumb")?.takeIf { it.isNotBlank() } ?: item.string("composite"),
+                count = item.int("leafCount"),
+            )
+        }
+
+        /** Codes from 1000 to 1999 mean that the server can play; none at all is not a refusal. */
+        fun isRefusal(decision: JsonElement): Boolean {
+            val code = ((decision as? JsonObject)?.get("MediaContainer") as? JsonObject)?.int("generalDecisionCode")
+            return code != null && code !in 1000..1999
+        }
+
         fun parseTrack(item: JsonObject): PlexTrack? {
             val ratingKey = item.string("ratingKey") ?: return null
             val media = (item["Media"] as? JsonArray)?.firstOrNull() as? JsonObject
@@ -340,6 +431,7 @@ class PlexApi(
                 index = item.int("index"),
                 durationMs = item.long("duration"),
                 partKey = part?.string("key"),
+                bitrateKbps = media?.int("bitrate"),
             )
         }
 

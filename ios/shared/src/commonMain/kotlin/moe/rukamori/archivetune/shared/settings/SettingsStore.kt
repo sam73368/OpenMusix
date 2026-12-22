@@ -54,6 +54,8 @@ data class AppSettings(
     val smartShuffle: Boolean = false,
     val smartShuffleEvery: Int = 3,
     val keepQueue: Boolean = true,
+    val lowDataMode: Boolean = true,
+    val plexReportPlays: Boolean = true,
     val swipeToQueue: Boolean = true,
     val swipePlayer: Boolean = true,
     val startTab: String = "HOME",

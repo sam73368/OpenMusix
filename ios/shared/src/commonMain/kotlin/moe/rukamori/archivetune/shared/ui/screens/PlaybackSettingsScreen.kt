@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import moe.rukamori.archivetune.shared.plex.LocalPlex
+import moe.rukamori.archivetune.shared.plex.PlexReducedOutcome
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
@@ -31,6 +33,19 @@ import kotlin.math.roundToInt
 private val scales = listOf(0.85f, 0.9f, 1f, 1.1f, 1.2f)
 
 private val tabLabels = mapOf(Tab.HOME to "Accueil", Tab.SEARCH to "Recherche", Tab.LIBRARY to "Bibliothèque", Tab.RADIO to "Radio")
+
+private fun lowDataText(
+    enabled: Boolean,
+    outcome: PlexReducedOutcome,
+): String {
+    val base = "Sur données mobiles, ton serveur Plex convertit les fichiers lourds en 128 kbit/s."
+    if (!enabled) return base
+    return when (outcome) {
+        PlexReducedOutcome.NONE -> base
+        PlexReducedOutcome.USED -> "$base Dernière chanson convertie : réussi."
+        PlexReducedOutcome.REFUSED -> "$base Ton serveur a refusé la dernière chanson : l'original a été joué."
+    }
+}
 
 @Composable
 fun PlaybackSettingsScreen(
@@ -79,6 +94,18 @@ fun PlaybackSettingsScreen(
         item {
             SwitchRow("Passer une chanson illisible", "Sinon, la lecture s'arrête sur l'erreur.", settings.skipOnError) { value ->
                 store.update { it.copy(skipOnError = value) }
+            }
+        }
+        item { SettingsSection("Données et Plex") }
+        item {
+            val outcome by LocalPlex.current.reducedOutcome.collectAsState()
+            SwitchRow("Mode faible consommation de données", lowDataText(settings.lowDataMode, outcome), settings.lowDataMode) { value ->
+                store.update { it.copy(lowDataMode = value) }
+            }
+        }
+        item {
+            SwitchRow("Signaler les écoutes à Plex", "Les chansons écoutées ici comptent dans les écoutes et l'historique de ton serveur.", settings.plexReportPlays) { value ->
+                store.update { it.copy(plexReportPlays = value) }
             }
         }
         item { SettingsSection("File d'attente") }

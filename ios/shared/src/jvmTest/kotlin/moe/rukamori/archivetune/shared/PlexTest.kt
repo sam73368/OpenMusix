@@ -15,7 +15,9 @@ import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.platform.NoPlatformServices
 import moe.rukamori.archivetune.shared.plex.PlexTrack
 import moe.rukamori.archivetune.shared.plex.PlexSync
+import moe.rukamori.archivetune.shared.plex.PlexFile
 import moe.rukamori.archivetune.shared.plex.PlexIndex
+import moe.rukamori.archivetune.shared.plex.PlexLowData
 import moe.rukamori.archivetune.shared.plex.PlexApi
 import moe.rukamori.archivetune.shared.plex.PlexServerInfo
 import moe.rukamori.archivetune.shared.plex.PlexState
@@ -55,6 +57,33 @@ class PlexTest {
         val song = store.toSongItem(track)
         assertTrue(song.id.isPlexId())
         assertEquals("plex:7", song.id)
+    }
+
+    @Test
+    fun playlistsAreAudioOnly() {
+        fun parse(text: String) = PlexApi.parsePlaylist(Json.parseToJsonElement(text).jsonObject)
+        val playlist = parse("""{"ratingKey":"12","title":"Route","playlistType":"audio","composite":"/playlists/12/composite/1","leafCount":"8"}""")!!
+        assertEquals("/playlists/12/composite/1", playlist.thumb)
+        assertEquals(8, playlist.count)
+        assertEquals(null, parse("""{"ratingKey":"13","title":"Films","playlistType":"video"}"""))
+    }
+
+    @Test
+    fun onlyHeavyFilesAreConverted() {
+        assertTrue(PlexLowData.isWorthwhile(PlexFile("/a", 900)))
+        assertEquals(false, PlexLowData.isWorthwhile(PlexFile("/a", 128)))
+        assertEquals(false, PlexLowData.isWorthwhile(PlexFile("/a", null)))
+        val query = PlexLowData.query("client", "tok en", "42", "abc")
+        assertTrue("path=%2Flibrary%2Fmetadata%2F42" in query)
+        assertTrue("X-Plex-Token=tok%20en" in query)
+    }
+
+    @Test
+    fun decisionsOutsideTheThousandsAreRefusals() {
+        fun refused(text: String) = PlexApi.isRefusal(Json.parseToJsonElement(text))
+        assertEquals(false, refused("""{"MediaContainer":{"generalDecisionCode":1001}}"""))
+        assertEquals(true, refused("""{"MediaContainer":{"generalDecisionCode":2006}}"""))
+        assertEquals(false, refused("""{"MediaContainer":{}}"""))
     }
 
     @Test

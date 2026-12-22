@@ -59,6 +59,7 @@ data class SavedSong(
     val thumbnail: String = "",
     val explicit: Boolean = false,
     val addedAt: Long = 0L,
+    val isPodcast: Boolean = false,
 ) {
     fun toSongItem(): SongItem =
         SongItem(
@@ -69,6 +70,7 @@ data class SavedSong(
             duration = duration,
             thumbnail = thumbnail,
             explicit = explicit,
+            isPodcast = isPodcast,
         )
 }
 
@@ -132,6 +134,7 @@ fun SongItem.toSaved(): SavedSong =
         duration = duration,
         thumbnail = thumbnail,
         explicit = explicit,
+        isPodcast = isPodcast,
     )
 
 fun AlbumItem.toSaved(): SavedAlbum =
