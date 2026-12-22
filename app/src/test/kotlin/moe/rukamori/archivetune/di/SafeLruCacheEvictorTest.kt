@@ -48,6 +48,31 @@ class SafeLruCacheEvictorTest {
         assertEquals(listOf("old"), removed)
     }
 
+    @Test(timeout = 5_000)
+    fun dynamicLimitAppliesOnceTheIndexIsLoadedAndIsRefreshed() {
+        val removed = mutableListOf<String>()
+        var now = 0L
+        var limit = 50L
+        val cache = fakeCache { method, args -> if (method == "removeSpan") removed += (args[0] as CacheSpan).key }
+        val evictor = SafeLruCacheEvictor(maxBytes = 1_000L, nowMs = { now }, dynamicLimitBytes = { limit })
+
+        evictor.onSpanAdded(cache, CacheSpan("a", 0L, 40L, 1L, null))
+        evictor.onSpanAdded(cache, CacheSpan("b", 0L, 40L, 2L, null))
+        assertEquals(emptyList<String>(), removed)
+
+        evictor.onCacheInitialized()
+        evictor.onStartFile(cache, "c", 0L, 0L)
+        assertEquals(listOf("a"), removed)
+
+        limit = 10L
+        evictor.onStartFile(cache, "c", 0L, 0L)
+        assertEquals(listOf("a"), removed)
+
+        now = 30_000L
+        evictor.onStartFile(cache, "c", 0L, 0L)
+        assertEquals(listOf("a", "b"), removed)
+    }
+
     private fun fakeCache(call: (String, Array<Any?>) -> Unit): Cache =
         Proxy.newProxyInstance(Cache::class.java.classLoader, arrayOf(Cache::class.java)) { _, method, args ->
             call(method.name, args ?: emptyArray())

@@ -24,13 +24,21 @@ import java.util.TreeSet
  */
 internal class SafeLruCacheEvictor(
     private val maxBytes: Long,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+    // Current limit for the given cache size, for caches that give space back when the volume fills up.
+    private val dynamicLimitBytes: ((cacheBytes: Long) -> Long)? = null,
 ) : CacheEvictor {
     private val leastRecentlyUsed = TreeSet<CacheSpan>(::compareSpans)
     private var currentSize = 0L
+    private var initialized = false
+    private var limitBytes = maxBytes
+    private var limitCheckedAtMs = Long.MIN_VALUE
 
     override fun requiresCacheSpanTouches(): Boolean = true
 
-    override fun onCacheInitialized() = Unit
+    override fun onCacheInitialized() {
+        initialized = true
+    }
 
     override fun onStartFile(
         cache: Cache,
@@ -69,7 +77,8 @@ internal class SafeLruCacheEvictor(
         cache: Cache,
         requiredSpace: Long,
     ) {
-        while (currentSize + requiredSpace > maxBytes && leastRecentlyUsed.isNotEmpty()) {
+        val limit = currentLimitBytes()
+        while (currentSize > limit - requiredSpace && leastRecentlyUsed.isNotEmpty()) {
             val oldest = leastRecentlyUsed.first()
             runCatching { cache.removeSpan(oldest) }
             // Normally removeSpan already called onSpanRemoved; if it did not, forget the span ourselves.
@@ -77,7 +86,20 @@ internal class SafeLruCacheEvictor(
         }
     }
 
+    private fun currentLimitBytes(): Long {
+        // While the index loads, currentSize misses the spans not read yet: the volume would look fuller than it is.
+        if (dynamicLimitBytes == null || !initialized) return maxBytes
+        val now = nowMs()
+        if (limitCheckedAtMs == Long.MIN_VALUE || now - limitCheckedAtMs !in 0 until LIMIT_REFRESH_MS) {
+            limitCheckedAtMs = now
+            limitBytes = minOf(maxBytes, dynamicLimitBytes.invoke(currentSize))
+        }
+        return limitBytes
+    }
+
     private companion object {
+        const val LIMIT_REFRESH_MS = 30_000L
+
         fun compareSpans(
             lhs: CacheSpan,
             rhs: CacheSpan,
