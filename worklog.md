@@ -7898,7 +7898,7 @@ Work Log:
 Stage Summary: version 18.1, notes in release-notes/18.1.md.
 
 ---
-Task ID: PLEX-AND-PODCASTS-19.9
+Task ID: PLEX-AND-PODCASTS-18.6
 Agent: Claude (Samy's fork)
 Task: Plex reduced quality in low-data mode only, play reports, server playlists; podcast resume and speed per show.
 Work Log:
@@ -7908,4 +7908,4 @@ Work Log:
 - `PlaybackProgressTracker`, `PodcastProgress`, `PodcastSpeeds`; progress and speed chips on the show page (D-pad focus ring on TV), a speed card in the player menu.
 - Endpoints checked against Plex's API description and two client libraries, not against a real server.
 - Tests: `PlexLowDataTest`, `PodcastProgressTest`. Nothing compiled locally. iOS port to follow.
-Stage Summary: version 19.9, notes in release-notes/19.9.md.
+Stage Summary: version 18.6, notes in release-notes/18.6.md.
