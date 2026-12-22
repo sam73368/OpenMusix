@@ -211,8 +211,8 @@ data class YouLyPlusLyrics(
         }
     }
 
-    private companion object {
-        const val DEFAULT_WORD_MS = 600L
+    companion object {
+        private const val DEFAULT_WORD_MS = 600L
     }
 }
 
