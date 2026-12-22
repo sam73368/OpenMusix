@@ -138,7 +138,7 @@ fun AddToPlaylistDialogOnline(
                 withContext(Dispatchers.Main) {
                     onProgressStart(true)
                     onPercentageChange(0)
-                    onStatusChange("Preparing import...")
+                    onStatusChange(context.getString(R.string.import_preparing))
                     onDismiss()
                 }
 
@@ -227,7 +227,7 @@ fun AddToPlaylistDialogOnline(
 
                                 withContext(Dispatchers.Main) {
                                     onPercentageChange(percent)
-                                    onStatusChange("Importing: $currentProcessed/$total\nFailed: ${failCount.get()}")
+                                    onStatusChange(context.getString(R.string.import_progress, currentProcessed, total, failCount.get()))
                                 }
                             }
                         }
@@ -248,12 +248,12 @@ fun AddToPlaylistDialogOnline(
                             val remoteBrowseId = livePlaylist.playlist.browseId
                             if (!remoteBrowseId.isNullOrBlank()) {
                                 withContext(Dispatchers.Main) {
-                                    onStatusChange("Syncing playlist to YouTube Music...")
+                                    onStatusChange(context.getString(R.string.import_syncing))
                                 }
                                 syncUtils.syncPlaylistNow(remoteBrowseId, livePlaylist.id)
                             } else {
                                 withContext(Dispatchers.Main) {
-                                    onStatusChange("Creating remote playlist...")
+                                    onStatusChange(context.getString(R.string.import_creating_remote))
                                 }
                                 YouTube.createPlaylist(livePlaylist.playlist.name, succeededIds.toList())
                                     .onSuccess { createdBrowseId ->
@@ -393,39 +393,39 @@ fun AddToPlaylistDialogOnline(
         val summary = processingSummary!!
         DefaultDialog(
             icon = { Icon(painter = painterResource(R.drawable.solar_check_circle_linear), contentDescription = null) },
-            title = { Text("Import Complete") },
+            title = { Text(stringResource(R.string.import_complete)) },
             onDismiss = { showResultDialog = false },
             buttons = {
                 FilledTonalButton(
                     onClick = { showResultDialog = false },
                     shape = RoundedCornerShape(18.dp),
                 ) {
-                    Text("OK")
+                    Text(stringResource(R.string.ok_button))
                 }
             },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Total Processed: ${summary.total}",
+                    text = stringResource(R.string.import_total, summary.total),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "Successfully Imported: ${summary.success}",
+                    text = stringResource(R.string.import_success, summary.success),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 if (summary.failed > 0) {
                     Text(
-                        text = "Failed: ${summary.failed}",
+                        text = stringResource(R.string.import_failed_count, summary.failed),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.error,
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     Text(
-                        text = "Failed Items:",
+                        text = stringResource(R.string.import_failed_items),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                     )

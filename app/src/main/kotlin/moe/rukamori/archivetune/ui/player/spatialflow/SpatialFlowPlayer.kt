@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.player.spatialflow
 
+import androidx.compose.ui.res.stringResource
 import moe.rukamori.archivetune.ui.theme.isAppInDarkTheme
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -522,7 +523,7 @@ fun SpatialFlowPlayerContent(
                     IconButton(onClick = { state.collapseSoft() }) {
                         Icon(
                             painter = painterResource(id = R.drawable.spatialflow_ic_keyboard_arrow_down),
-                            contentDescription = "Collapse Player",
+                            contentDescription = stringResource(R.string.collapse),
                             tint = contentColor.copy(alpha = 0.8f),
                             modifier = Modifier.size(28.dp),
                         )
@@ -554,7 +555,7 @@ fun SpatialFlowPlayerContent(
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.spatialflow_ic_more_vert),
-                            contentDescription = "More",
+                            contentDescription = stringResource(R.string.more_options),
                             tint = contentColor.copy(alpha = 0.8f),
                             modifier = Modifier.size(28.dp),
                         )
@@ -712,7 +713,7 @@ fun SpatialFlowPlayerContent(
                     SplitLikeDislikeChip(
                         isLiked = currentSong?.song?.liked == true,
                         isDisliked = false,
-                        likesCount = "Like",
+                        likesCount = stringResource(R.string.action_like),
                         onLikeClick = { playerConnection.toggleLike() },
 
                         onDislikeClick = {
@@ -759,7 +760,7 @@ fun SpatialFlowPlayerContent(
 
                     PillChip(
                         icon = painterResource(id = R.drawable.spatialflow_ic_share),
-                        label = "Share",
+                        label = stringResource(R.string.share),
                         onClick = {
                             val shareIntent =
                                 Intent().apply {
@@ -770,7 +771,7 @@ fun SpatialFlowPlayerContent(
                                     )
                                     type = "text/plain"
                                 }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share Track"))
+                            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.share)))
                         },
                         contentColor = contentColor,
                         accentColor = dynamicAccentColor,
@@ -792,9 +793,9 @@ fun SpatialFlowPlayerContent(
 
                     val downloadLabel =
                         when {
-                            realDownloaded -> "Downloaded"
-                            isDownloading -> "Downloading $realDownloadProgress%"
-                            else -> "Download"
+                            realDownloaded -> stringResource(R.string.downloaded_label)
+                            isDownloading -> stringResource(R.string.downloading_percent, realDownloadProgress ?: 0)
+                            else -> stringResource(R.string.action_download)
                         }
                     val downloadIcon: Any =
                         if (realDownloaded) {
@@ -919,7 +920,7 @@ fun SpatialFlowPlayerContent(
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.spatialflow_ic_skip_previous),
-                                        contentDescription = "Previous Song",
+                                        contentDescription = stringResource(R.string.widget_previous),
                                         modifier = Modifier.size(36.dp),
                                     )
                                 }
@@ -976,7 +977,7 @@ fun SpatialFlowPlayerContent(
                                                 painterResource(
                                                     id = if (isPlaying) R.drawable.spatialflow_ic_pause else R.drawable.spatialflow_ic_play,
                                                 ),
-                                            contentDescription = if (isPlaying) "Pause" else "Play",
+                                            contentDescription = if (isPlaying) stringResource(R.string.widget_pause) else stringResource(R.string.play),
                                             modifier = Modifier.size(42.dp),
                                         )
                                     }
@@ -1023,7 +1024,7 @@ fun SpatialFlowPlayerContent(
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.spatialflow_ic_skip_next),
-                                        contentDescription = "Next Song",
+                                        contentDescription = stringResource(R.string.next),
                                         modifier = Modifier.size(36.dp),
                                     )
                                 }
@@ -1058,7 +1059,7 @@ fun SpatialFlowPlayerContent(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.spatialflow_ic_keyboard_arrow_down),
-                        contentDescription = "Open Queue",
+                        contentDescription = stringResource(R.string.queue),
                         tint = contentColor.copy(alpha = 0.5f),
                         modifier =
                             Modifier

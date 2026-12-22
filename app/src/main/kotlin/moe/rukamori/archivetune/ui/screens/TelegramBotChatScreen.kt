@@ -157,7 +157,7 @@ fun TelegramBotChatScreen(
     if (bot == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             TextButton(onClick = { navController.navigateUp() }) {
-                Text("Bot not found — tap to go back")
+                Text(stringResource(R.string.telegram_bot_not_found))
             }
         }
         return
