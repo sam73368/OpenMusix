@@ -25,11 +25,26 @@ data class RadioFavorite(
     val name: String,
     val subtitle: String? = null,
     val artwork: String? = null,
+    val homepage: String? = null,
+    val countryCode: String = "",
 )
 
 fun RadioStation.toFavorite() = RadioFavorite(mediaId, name, subtitle, logoUrl)
 
-fun DirectoryStation.toFavorite() = RadioFavorite(mediaId, name, listOfNotNull(city, tags?.split(',')?.firstOrNull()).joinToString(" · ").ifBlank { null }, favicon)
+fun DirectoryStation.toFavorite() =
+    RadioFavorite(
+        mediaId = mediaId,
+        name = name,
+        subtitle =
+            listOfNotNull(
+                city,
+                countryCode.takeIf { it.isNotBlank() && it != "CA" && it != "US" },
+                tags?.split(',')?.map { it.trim() }?.filter { it.isNotBlank() }?.take(2)?.joinToString(", "),
+            ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null },
+        artwork = favicon,
+        homepage = homepage,
+        countryCode = countryCode,
+    )
 
 fun RadioFavorite.toSongItem(): SongItem =
     SongItem(
@@ -51,6 +66,20 @@ class RadioFavoritesStore(
         )
     val favorites: StateFlow<List<RadioFavorite>> = _favorites.asStateFlow()
 
+    private val _recents =
+        MutableStateFlow(
+            storage.get(RECENTS_KEY)?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }.orEmpty(),
+        )
+
+    /** Last stations played from the Radio tab, newest first. */
+    val recents: StateFlow<List<RadioFavorite>> = _recents.asStateFlow()
+
+    fun addRecent(station: RadioFavorite) {
+        val updated = (listOf(station) + _recents.value.filterNot { it.mediaId == station.mediaId }).take(MAX_RECENTS)
+        _recents.value = updated
+        storage.set(RECENTS_KEY, json.encodeToString(serializer, updated))
+    }
+
     fun isFavorite(mediaId: String): Boolean = _favorites.value.any { it.mediaId == mediaId }
 
     fun toggle(favorite: RadioFavorite) {
@@ -67,6 +96,8 @@ class RadioFavoritesStore(
 
     companion object {
         const val KEY = "openmusix.radio.favorites.v1"
+        const val RECENTS_KEY = "openmusix.radio.recents.v1"
+        private const val MAX_RECENTS = 12
     }
 }
 

@@ -2565,7 +2565,9 @@ class MainActivity : ComponentActivity() {
                         shouldShowTopBar =
                             !active && navBackStackEntry?.destination?.route in topLevelScreens &&
                             navBackStackEntry?.destination?.route != "settings" &&
-                            navBackStackEntry?.destination?.route != Screens.Search.route
+                            navBackStackEntry?.destination?.route != Screens.Search.route &&
+                            // TV: the bar is empty there and hid the search pill at the top of the list.
+                            !(isTvDevice && navBackStackEntry?.destination?.route == Screens.Radio.route)
                     }
 
                     var sharedSong: SongItem? by remember {
