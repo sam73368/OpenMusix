@@ -80,6 +80,14 @@ data class PlexTrack(
     val bitrateKbps: Int?,
     val sizeBytes: Long?,
     val albumArtist: String?,
+) {
+    fun file(): PlexFile? = partKey?.let { PlexFile(it, bitrateKbps, durationMs) }
+}
+
+data class PlexPlaylist(
+    val ratingKey: String,
+    val title: String,
+    val thumb: String?,
 )
 
 class PlexTrackPage(
@@ -325,16 +333,165 @@ object PlexClient {
             )
         }
 
-    fun partKeyBlocking(
+    suspend fun audioPlaylists(
+        clientId: String,
+        baseUri: String,
+        token: String,
+    ): List<PlexPlaylist> =
+        withContext(Dispatchers.IO) {
+            val answer = call(request(clientId, token, "$baseUri/playlists?playlistType=audio").get().build())
+            (container(answer)?.get("Metadata") as? JsonArray)
+                .orEmpty()
+                .mapNotNull { it as? JsonObject }
+                .mapNotNull(::parsePlaylist)
+        }
+
+    /** Rating keys of a playlist's tracks, in order. */
+    suspend fun playlistTrackKeys(
+        clientId: String,
+        baseUri: String,
+        token: String,
+        playlistKey: String,
+    ): List<String> =
+        withContext(Dispatchers.IO) {
+            val keys = ArrayList<String>()
+            var start = 0
+            while (true) {
+                val url =
+                    "$baseUri/playlists/${enc(playlistKey)}/items" +
+                        "?X-Plex-Container-Start=$start&X-Plex-Container-Size=$PAGE_SIZE"
+                val page = container(call(request(clientId, token, url).get().build()))
+                val items = (page?.get("Metadata") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                items.mapNotNullTo(keys) { it.string("ratingKey") }
+                start += items.size
+                if (items.isEmpty() || start >= (page?.int("totalSize") ?: start)) break
+            }
+            keys
+        }
+
+    internal fun parsePlaylist(item: JsonObject): PlexPlaylist? {
+        val type = item.string("playlistType")
+        if (type != null && type != "audio") return null
+        return PlexPlaylist(
+            ratingKey = item.string("ratingKey") ?: return null,
+            title = item.string("title")?.takeIf { it.isNotBlank() } ?: return null,
+            thumb = item.string("thumb")?.takeIf { it.isNotBlank() } ?: item.string("composite"),
+        )
+    }
+
+    /** Query of a conversion to constant-bitrate MP3: the decision and the stream must share it. */
+    internal fun reducedQuery(
+        clientId: String,
+        token: String,
+        ratingKey: String,
+        session: String,
+        offsetSeconds: String,
+        bitrateKbps: Int,
+    ): String {
+        val profile =
+            "add-transcode-target(type=musicProfile&context=streaming&protocol=http&container=mp3&audioCodec=mp3)" +
+                "+add-limitation(scope=musicCodec&scopeName=mp3&type=upperBound&name=audio.bitrate" +
+                "&value=$bitrateKbps&isRequired=false)"
+        return listOf(
+            "path" to "/library/metadata/$ratingKey",
+            "mediaIndex" to "0",
+            "partIndex" to "0",
+            "protocol" to "http",
+            "directPlay" to "0",
+            "directStream" to "0",
+            "directStreamAudio" to "0",
+            "musicBitrate" to bitrateKbps.toString(),
+            "location" to "cellular",
+            "fastSeek" to "1",
+            "offset" to offsetSeconds,
+            "session" to session,
+            "X-Plex-Session-Identifier" to session,
+            "X-Plex-Client-Identifier" to clientId,
+            "X-Plex-Product" to PRODUCT,
+            "X-Plex-Platform" to "Android",
+            "X-Plex-Client-Profile-Name" to "Generic",
+            "X-Plex-Client-Profile-Extra" to profile,
+            "X-Plex-Token" to token,
+        ).joinToString("&") { (name, value) -> "$name=${enc(value)}" }
+    }
+
+    fun reducedStreamUrlBlocking(
         clientId: String,
         baseUri: String,
         token: String,
         ratingKey: String,
-    ): String? {
+        session: String,
+        offsetSeconds: String,
+        bitrateKbps: Int,
+    ): String {
+        val query = reducedQuery(clientId, token, ratingKey, session, offsetSeconds, bitrateKbps)
+        val universal = "$baseUri/music/:/transcode/universal"
+        // Without a decision first, the server answers 400 to the stream itself.
+        quickHttp.newCall(request(clientId, token, "$universal/decision?$query").get().build()).execute().use { response ->
+            if (response.code == 401) throw PlexUnauthorizedException()
+            if (!response.isSuccessful) throw ReducedRefusedException("decision: HTTP ${response.code}")
+            val decision = runCatching { container(json.parseToJsonElement(response.body?.string().orEmpty())) }.getOrNull()
+            // 1xxx: playable. Anything else is a refusal.
+            val code = decision?.int("generalDecisionCode")
+            if (code != null && code !in 1000..1999) throw ReducedRefusedException("decision $code")
+        }
+        return "$universal/start.mp3?$query"
+    }
+
+    fun stopReducedStream(
+        clientId: String,
+        baseUri: String,
+        token: String,
+        session: String,
+    ) {
+        fireAndForget(request(clientId, token, "$baseUri/video/:/transcode/universal/stop?session=${enc(session)}").get().build())
+    }
+
+    fun reportTimelineBlocking(
+        clientId: String,
+        baseUri: String,
+        token: String,
+        ratingKey: String,
+        state: String,
+        positionMs: Long,
+        durationMs: Long,
+        session: String,
+    ) {
+        val url =
+            "$baseUri/:/timeline?ratingKey=${enc(ratingKey)}&key=${enc("/library/metadata/$ratingKey")}" +
+                "&identifier=com.plexapp.plugins.library&state=$state&time=$positionMs&duration=$durationMs"
+        val request = request(clientId, token, url).header("X-Plex-Session-Identifier", session).get().build()
+        quickHttp.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Plex timeline HTTP ${response.code}")
+        }
+    }
+
+    private fun fireAndForget(request: Request) {
+        quickHttp.newCall(request).enqueue(
+            object : okhttp3.Callback {
+                override fun onFailure(
+                    call: okhttp3.Call,
+                    e: IOException,
+                ) = Unit
+
+                override fun onResponse(
+                    call: okhttp3.Call,
+                    response: okhttp3.Response,
+                ) = response.close()
+            },
+        )
+    }
+
+    fun fileBlocking(
+        clientId: String,
+        baseUri: String,
+        token: String,
+        ratingKey: String,
+    ): PlexFile? {
         val metadata =
             container(call(request(clientId, token, "$baseUri/library/metadata/${enc(ratingKey)}").get().build(), quickHttp))
                 ?.get("Metadata") as? JsonArray
-        return (metadata?.firstOrNull() as? JsonObject)?.let(::parseTrack)?.partKey
+        return (metadata?.firstOrNull() as? JsonObject)?.let(::parseTrack)?.file()
     }
 
     fun thumbUrl(

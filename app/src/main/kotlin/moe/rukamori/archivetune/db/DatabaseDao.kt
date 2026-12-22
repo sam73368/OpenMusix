@@ -738,6 +738,15 @@ interface DatabaseDao {
     @Query("SELECT id FROM song WHERE id LIKE 'plex://%'")
     suspend fun plexSongIds(): List<String>
 
+    @Query("SELECT id FROM playlist WHERE id GLOB 'LPplex[0-9]*'")
+    suspend fun plexPlaylistIds(): List<String>
+
+    @Query("DELETE FROM playlist WHERE id GLOB 'LPplex[0-9]*'")
+    fun deletePlexPlaylists()
+
+    @Query("DELETE FROM playlist WHERE id = :playlistId AND id GLOB 'LPplex[0-9]*'")
+    fun deletePlexPlaylist(playlistId: String)
+
     @Query(
         "SELECT * FROM artist WHERE id LIKE 'LAplex%' AND blockedAt IS NULL " +
             "AND EXISTS(SELECT 1 FROM album_artist_map WHERE album_artist_map.artistId = artist.id)",

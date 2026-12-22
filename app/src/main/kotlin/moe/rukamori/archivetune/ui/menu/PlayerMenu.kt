@@ -133,6 +133,8 @@ import moe.rukamori.archivetune.tidal.TidalAudioProvider
 import moe.rukamori.archivetune.qobuz.QobuzAudioProvider
 import moe.rukamori.archivetune.constants.QobuzBackupEndpointsKey
 import moe.rukamori.archivetune.qobuz.QobuzBackupProvider
+import moe.rukamori.archivetune.podcast.PodcastSpeeds
+import moe.rukamori.archivetune.podcast.podcastShowKey
 import moe.rukamori.archivetune.ui.component.BottomSheetState
 import moe.rukamori.archivetune.ui.component.LocalBottomSheetPageState
 import moe.rukamori.archivetune.ui.component.DefaultDialog
@@ -228,6 +230,7 @@ fun PlayerMenu(
     val lowDataModeActive = rememberLowDataModeActive()
     val isCanvasArtworkRefetching by playerConnection.isCanvasArtworkRefetching.collectAsStateWithLifecycle()
     val abLoop by playerConnection.abLoop.collectAsStateWithLifecycle()
+    val podcastSpeeds by PodcastSpeeds.speeds.collectAsStateWithLifecycle()
     val karaokeOn by rememberPreference(KaraokeModeKey, defaultValue = false)
 
     var hasCanvasArtwork by remember(mediaMetadata.id) { mutableStateOf(false) }
@@ -1366,6 +1369,22 @@ fun PlayerMenu(
                                     },
                                 ),
                             )
+                            mediaMetadata.podcastShowKey()?.let { show ->
+                                val speed = podcastSpeeds[show] ?: 1f
+                                add(
+                                    PlayerMenuCardModel(
+                                        icon = {
+                                            Icon(
+                                                painter = painterResource(R.drawable.solar_speed),
+                                                contentDescription = null,
+                                            )
+                                        },
+                                        title = stringResource(R.string.podcast_speed),
+                                        subtitle = PodcastSpeeds.label(speed),
+                                        onClick = { PodcastSpeeds.set(context, show, PodcastSpeeds.next(speed)) },
+                                    ),
+                                )
+                            }
                             val loop = abLoop
                             add(
                                 PlayerMenuCardModel(
