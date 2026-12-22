@@ -158,6 +158,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toIntSize
@@ -189,6 +190,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.draw.drawWithContent
 import moe.rukamori.archivetune.LocalStableSystemBarsTopPadding
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.ui.player.PlaybackBufferingIndicator
 import moe.rukamori.archivetune.constants.AiRomanizeLyricsKey
 import moe.rukamori.archivetune.constants.ArtistSeparatorsKey
 import moe.rukamori.archivetune.constants.AutoAiRomanizeLyricsKey
@@ -520,6 +522,12 @@ fun FlamingoPlayerContent(
             }
 
         var controlsOverlayHeightPx by remember { mutableStateOf(0f) }
+
+        // The output button grows with the navigation bar, so three-button navigation needs more room.
+        val minControlsHeight =
+            FlamingoControlsMinHeight +
+                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+                if (showVolumeBar) FlamingoVolumeBarHeight else 0.dp
 
         val lastClickTime = rememberSaveable(key = "FlamingoNowPlaying_lastClickTime") {
             mutableLongStateOf(0L)
@@ -1427,7 +1435,7 @@ fun FlamingoPlayerContent(
                                                     Column(
                                                         Modifier
                                                             .padding(top = topInset + 22.dp)
-                                                            .fillMaxHeight(0.595f),
+                                                            .flamingoAlbumHeight(minControlsHeight),
                                                     ) {
                                                         FlamingoAlbum(
                                                             modifier = albumSharedBounds,
@@ -1627,7 +1635,7 @@ fun FlamingoPlayerContent(
                         ) {
                             Box(
                                 Modifier
-                                    .fillMaxHeight(0.437f)
+                                    .flamingoControlsHeight(minControlsHeight)
                                     .fillMaxWidth(),
                             ) {
                                 FlamingoWrapper {
@@ -2374,6 +2382,40 @@ private fun FlamingoArtistPickerSheet(
     }
 }
 
+/** Everything the controls need below the cover, transport buttons included, without the volume bar. */
+private val FlamingoControlsMinHeight = 226.dp
+private val FlamingoVolumeBarHeight = 56.dp
+
+/** Empty space at the top of the controls, which the cover and title may use. */
+private val FlamingoControlsTopPadding = 52.dp
+
+/** 43.7 % of the height, or [minHeight] on short screens, where the transport buttons were squeezed out. */
+private fun Modifier.flamingoControlsHeight(minHeight: Dp): Modifier =
+    layout { measurable, constraints ->
+        val height =
+            maxOf((constraints.maxHeight * 0.437f).toInt(), minHeight.roundToPx())
+                .coerceAtMost(constraints.maxHeight)
+        val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
+/** 59.5 % of the height, or what the controls leave free on short screens. */
+private fun Modifier.flamingoAlbumHeight(minControlsHeight: Dp): Modifier =
+    layout { measurable, constraints ->
+        val free = constraints.maxHeight - (minControlsHeight - FlamingoControlsTopPadding).roundToPx()
+        val height = minOf((constraints.maxHeight * 0.595f).toInt(), free).coerceAtLeast(0)
+        val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
+/** Bounds the square cover by the height too, so it never runs under the status bar or the title. */
+private fun Modifier.fitSquare(): Modifier =
+    layout { measurable, constraints ->
+        val side = minOf(constraints.maxWidth, constraints.maxHeight)
+        val placeable = measurable.measure(Constraints(maxWidth = side, maxHeight = side))
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
 @Composable
 private fun ColumnScope.FlamingoAlbum(
     modifier: Modifier,
@@ -2454,7 +2496,7 @@ private fun ColumnScope.FlamingoAlbum(
                 dataLambda = { artworkUrl },
                 contentDescription = null,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fitSquare()
                     .graphicsLayer {
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
@@ -2774,6 +2816,7 @@ private fun FlamingoPlayingList(
 
     Spacer(modifier = Modifier.height(12.dp))
 
+    val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
     val upNextCount = (queueWindows.size - currentWindowIndex - 1).coerceAtLeast(0)
 
     val bottomContentPadding = with(density) { (bottomOverlayPx() * controlsRevealFraction).toDp() }
@@ -2797,7 +2840,9 @@ private fun FlamingoPlayingList(
                     .weight(1f),
             ) {
                 Text(
-                    text = stringResource(id = R.string.flamingo_queue_header_title),
+                    text = queueTitle?.takeIf { it.isNotBlank() } ?: stringResource(id = R.string.queue),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     fontSize = 16.5.sp,
                     fontWeight = FontWeight.Medium,
                 )
@@ -2843,7 +2888,7 @@ private fun FlamingoPlayingList(
                                 animateColorAsState(targetValue = if (shuffleModeEnabled) Color.Black else Color.White)
                             Icon(
                                 painterResource(id = R.drawable.flamingo_np_shuffle),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.shuffle),
                                 modifier = Modifier
                                     .size(dp),
                                 tint = shuffleIconTint.value,
@@ -4141,6 +4186,12 @@ private fun FlamingoPlayerControl(
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                if (playbackState == Player.STATE_BUFFERING && isPlayingLambda()) {
+                                    PlaybackBufferingIndicator(
+                                        color = Color.White,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                                 AnimatedContent(
                                     targetState = isPlayingLambda(),
                                     transitionSpec = {
@@ -4236,14 +4287,14 @@ private fun FlamingoPlayerControl(
                             if (lyricsOn) {
                                 Icon(
                                     painterResource(id = R.drawable.flamingo_np_lyricson),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.lyrics),
                                     modifier = Modifier
                                         .size(dp),
                                 )
                             } else {
                                 Icon(
                                     painterResource(id = R.drawable.flamingo_np_lyrics),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.lyrics),
                                     modifier = Modifier
                                         .size(dp),
                                 )
@@ -4277,14 +4328,14 @@ private fun FlamingoPlayerControl(
                             if (queueOn) {
                                 Icon(
                                     painterResource(id = R.drawable.flamingo_np_queueon),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.queue),
                                     modifier = Modifier
                                         .size(dp),
                                 )
                             } else {
                                 Icon(
                                     painterResource(id = R.drawable.flamingo_np_queue),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.queue),
                                     modifier = Modifier
                                         .size(dp),
                                 )

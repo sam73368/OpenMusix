@@ -7943,3 +7943,17 @@ Work Log:
 - The macOS steps moved to `.github/workflows/ios_app.yml`, which takes the runner as an input. `build_ios.yml` calls it with `macos-26`, then with `macos-26-intel` only when no runner picked the first call up (its `started` output stays empty).
 - 17.9 was released without an IPA for that reason. Nothing compiled locally.
 Stage Summary: part of 19.4.
+
+---
+Task ID: AI-TESTERS-ANDROID-19.5
+Agent: Claude (Samy's fork)
+Task: Fix the bugs reported by the first AI tester run on Android (branch `agent-testers`, run 51156928557).
+Work Log:
+- Flamingo player: the controls area was always 43.7 % of the height while the output button grows with the navigation bar, so with three-button navigation on a 640 dp screen the transport row got no height. `flamingoControlsHeight` / `flamingoAlbumHeight` give the controls their minimum and the cover the rest; `fitSquare` bounds the cover by the height.
+- Tab clicks: `restoreState` brought back the page the user was on when it had been opened from the same tab. `handlePrimaryNavigationClick` now pops to the tab root when it is in the back stack.
+- Flamingo: buffering ring, queue header from `queueTitle`, content descriptions ("null" on the cover).
+- Onboarding: `PinnedActionsPage` keeps the buttons in view, permission status under the text, system bar icons follow the theme. The TV page shares `PermissionRow` only.
+- `search_results_info` is a plural.
+- Left alone: "Sign in to confirm you're not a bot" (GitHub's network), the mini player over the album buttons (they scroll).
+- Nothing compiled locally.
+Stage Summary: version 19.5, notes in release-notes/19.5.md.

@@ -543,6 +543,10 @@
     <string name="live_audio_chain_lossy">Avec perte</string>
     <string name="live_audio_chain_float_with_depth">Float · %1$d bits</string>
     <string name="live_audio_chain_engine_16bit_note">La route du moteur décode en 16 bits — désactivez les moteurs pour une sortie pleine profondeur</string>
-    <string name="search_results_info">%1$d résultats · %2$s</string>
+    <plurals name="search_results_info">
+        <item quantity="one">%1$d résultat · %2$s</item>
+        <item quantity="many">%1$d résultats · %2$s</item>
+        <item quantity="other">%1$d résultats · %2$s</item>
+    </plurals>
     <string name="search_no_recent">Aucune recherche récente</string>
 </resources>

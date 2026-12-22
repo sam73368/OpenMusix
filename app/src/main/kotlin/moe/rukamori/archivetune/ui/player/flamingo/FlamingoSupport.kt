@@ -343,7 +343,7 @@ fun ShadowImageWithCache(
         if (request != null) {
             AsyncImage(
                 model = request,
-                contentDescription = contentDescription.toString(),
+                contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
 
                 modifier = Modifier

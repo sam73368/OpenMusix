@@ -1365,6 +1365,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                 if (shouldShowOnboarding) {
+                    LaunchedEffect(useDarkTheme) { setSystemBarAppearance(useDarkTheme) }
                     if (showOnboardingLogin) {
                         CompositionLocalProvider(
                             LocalPlayerAwareWindowInsets provides WindowInsets.systemBars,
@@ -2055,11 +2056,15 @@ class MainActivity : ComponentActivity() {
                         requestAodMode()
                     }
 
-                    LaunchedEffect(useDarkTheme, playerBottomSheetState.isExpanded, playerBackground, aodModeEnabled) {
+                    LaunchedEffect(useDarkTheme, playerBottomSheetState.isExpanded, playerBackground, playerDesignStyle, aodModeEnabled) {
                         if (aodModeEnabled) return@LaunchedEffect
                         val isDarkStatusBar =
+                            // The Apple Music player draws its own dark background whatever the theme.
                             if (playerBottomSheetState.isExpanded &&
-                                playerBackground != PlayerBackgroundStyle.DEFAULT
+                                (
+                                    playerBackground != PlayerBackgroundStyle.DEFAULT ||
+                                        playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC
+                                )
                             ) {
                                 true
                             } else {
@@ -2311,7 +2316,12 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         } else {
-                            if (navController.currentDestination?.route != screen.route) {
+                            // On a page opened from this very tab (an album found in Search), restoring the
+                            // tab's saved state would bring the same page back: return to its root instead.
+                            val returnedToTabRoot =
+                                screen.route != navController.graph.startDestinationRoute &&
+                                    runCatching { navController.popBackStack(screen.route, false) }.getOrDefault(false)
+                            if (!returnedToTabRoot && navController.currentDestination?.route != screen.route) {
                                 navController.navigate(screen.route) {
                                     popUpTo(navController.graph.startDestinationId) {
                                         saveState = true
