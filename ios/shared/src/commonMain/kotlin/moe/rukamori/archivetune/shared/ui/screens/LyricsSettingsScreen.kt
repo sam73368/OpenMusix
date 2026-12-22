@@ -53,7 +53,7 @@ fun LyricsSettingsScreen(
         item { ScreenHeader(title = "Paroles", onBack = navigator::back) }
         item {
             Text(
-                "Les paroles viennent de LrcLib, lrc.red, BiniLyrics, BetterLyrics, SimpMusic, KuGou et YouTube Music.",
+                "Les paroles viennent de LrcLib, lrc.red, BiniLyrics, BetterLyrics, YouLyPlus, Unison, SimpMusic, KuGou et YouTube Music.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

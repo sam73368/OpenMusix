@@ -65,6 +65,8 @@ class LyricsRepository(
     private val kuGou = KuGouSource(client)
     private val lrcRed = LrcRedSource(client)
     private val bini = BiniLyricsSource(client)
+    private val youLyPlus = YouLyPlusSource(client)
+    private val unison = UnisonSource(client)
 
     fun forget(song: SongItem) {
         cache.remove(song.id)
@@ -118,6 +120,8 @@ class LyricsRepository(
             { bini.fetch(title, artist, album, duration) },
             { betterLyrics.fetch(title, artist, album, duration) },
             { betterLyrics.fetch(title, artist, album, duration, BetterLyricsSource.PORTATO_PATH) },
+            { youLyPlus.fetch(title, artist, album, duration) },
+            { unison.fetch(title, artist, album, duration) },
         )
 
     private suspend fun lastResort(

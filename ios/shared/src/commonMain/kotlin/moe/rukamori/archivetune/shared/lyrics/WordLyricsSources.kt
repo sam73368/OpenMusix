@@ -137,3 +137,161 @@ class BiniLyricsSource(
         const val BASE = "https://lyrics-api.binimum.org/"
     }
 }
+
+@Serializable
+data class YouLyPlusLyrics(
+    val type: String? = null,
+    val lyrics: List<Line> = emptyList(),
+) {
+    @Serializable
+    data class Line(
+        val time: Long? = null,
+        val duration: Long? = null,
+        val text: String? = null,
+        val syllabus: List<Syllable>? = null,
+    )
+
+    @Serializable
+    data class Syllable(
+        val time: Long? = null,
+        val duration: Long? = null,
+        val text: String? = null,
+        val isBackground: Boolean = false,
+    )
+
+    fun toLyrics(): Lyrics? {
+        val timed = lyrics.filter { it.time != null }
+        if (timed.isNotEmpty()) {
+            val lines =
+                timed.map { line ->
+                    val words = if (type.equals("Word", ignoreCase = true)) words(line) else null
+                    val text = line.text?.trim()?.takeIf { it.isNotEmpty() } ?: words?.joinToString("") { it.text }?.trim().orEmpty()
+                    LyricLine(line.time ?: 0L, text, words)
+                }
+            return if (lines.none { it.text.isNotBlank() }) null else Lyrics.Synced(lines.sortedBy { it.timeMs })
+        }
+        return lyrics.mapNotNull { it.text?.trim()?.takeIf(String::isNotEmpty) }.takeIf { it.isNotEmpty() }?.let { Lyrics.Plain(it.joinToString("\n")) }
+    }
+
+    private fun words(line: Line): List<LyricWord>? {
+        val syllables = line.syllabus.orEmpty().filter { !it.isBackground && it.time != null && !it.text.isNullOrBlank() }
+        val spaces = spacesAfter(line.text.orEmpty(), syllables)
+        val words = mutableListOf<LyricWord>()
+        var open = false
+        syllables.forEachIndexed { index, syllable ->
+            val start = syllable.time ?: 0L
+            val length = syllable.duration?.takeIf { it > 0 } ?: ((syllables.getOrNull(index + 1)?.time ?: (start + DEFAULT_WORD_MS)) - start).coerceAtLeast(0L)
+            val spaced = spaces?.get(index) ?: (syllable.text?.lastOrNull()?.isWhitespace() == true)
+            val text = syllable.text.orEmpty().trim() + if (spaced) " " else ""
+            if (open) {
+                val previous = words.last()
+                words[words.lastIndex] = previous.copy(endMs = start + length, text = previous.text + text)
+            } else {
+                words += LyricWord(start, start + length, text)
+            }
+            open = !spaced
+        }
+        return words.takeIf { it.size > 1 }
+    }
+
+    private fun spacesAfter(
+        text: String,
+        syllables: List<Syllable>,
+    ): List<Boolean>? {
+        val tokens = syllables.map { it.text.orEmpty().filterNot(Char::isWhitespace) }
+        if (!text.filterNot(Char::isWhitespace).equals(tokens.joinToString(""), ignoreCase = true)) return null
+        var cursor = 0
+        return tokens.map { token ->
+            var left = token.length
+            while (left > 0) {
+                if (!text[cursor].isWhitespace()) left--
+                cursor++
+            }
+            text.getOrNull(cursor)?.isWhitespace() == true
+        }
+    }
+
+    private companion object {
+        const val DEFAULT_WORD_MS = 600L
+    }
+}
+
+class YouLyPlusSource(
+    private val client: HttpClient,
+) {
+    suspend fun fetch(
+        title: String,
+        artist: String,
+        album: String?,
+        durationSeconds: Int?,
+    ): Lyrics? {
+        if (title.isBlank() || artist.isBlank()) return null
+        val response =
+            client.get("https://lyricsplus.binimum.org/v2/lyrics/get") {
+                parameter("title", title)
+                parameter("artist", artist)
+                if (!album.isNullOrBlank()) parameter("album", album)
+                if (durationSeconds != null && durationSeconds > 0) parameter("duration", durationSeconds)
+            }
+        if (!response.status.isSuccess()) return null
+        return sourceJson.decodeFromString(YouLyPlusLyrics.serializer(), response.bodyAsText()).toLyrics()
+    }
+}
+
+class UnisonSource(
+    private val client: HttpClient,
+) {
+    @Serializable
+    private data class Answer(
+        val data: List<Entry>? = null,
+    )
+
+    @Serializable
+    private data class Single(
+        val data: Entry? = null,
+    )
+
+    @Serializable
+    private data class Entry(
+        val id: Long = 0,
+        val song: String = "",
+        val artist: String = "",
+        val lyrics: String? = null,
+    )
+
+    suspend fun fetch(
+        title: String,
+        artist: String,
+        album: String?,
+        durationSeconds: Int?,
+    ): Lyrics? {
+        if (title.isBlank() || artist.isBlank()) return null
+        val search =
+            client.get("$BASE/lyrics/search") {
+                parameter("song", title)
+                parameter("artist", artist)
+                if (!album.isNullOrBlank()) parameter("album", album)
+                if (durationSeconds != null && durationSeconds > 0) parameter("duration", durationSeconds)
+                parameter("limit", 5)
+            }
+        if (!search.status.isSuccess()) return null
+        val hit =
+            sourceJson
+                .decodeFromString(Answer.serializer(), search.bodyAsText())
+                .data
+                .orEmpty()
+                .firstOrNull { LyricsTitleMatch.titleMatches(title, it.song) && LyricsTitleMatch.artistMatches(artist, it.artist) } ?: return null
+        val text = hit.lyrics?.takeIf { it.isNotBlank() } ?: full(hit.id) ?: return null
+        return parseLyricsDocument(text)
+    }
+
+    private suspend fun full(id: Long): String? {
+        val response = client.get("$BASE/lyrics/$id")
+        if (!response.status.isSuccess()) return null
+        return sourceJson.decodeFromString(Single.serializer(), response.bodyAsText()).data?.lyrics?.takeIf { it.isNotBlank() }
+    }
+
+    private companion object {
+        const val BASE = "https://unison.boidu.dev"
+    }
+}

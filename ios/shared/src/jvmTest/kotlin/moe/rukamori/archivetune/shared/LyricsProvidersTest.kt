@@ -15,6 +15,7 @@ import moe.rukamori.archivetune.shared.lyrics.LyricLine
 import moe.rukamori.archivetune.shared.lyrics.LyricWord
 import moe.rukamori.archivetune.shared.lyrics.Lyrics
 import moe.rukamori.archivetune.shared.lyrics.LyricsRepository
+import moe.rukamori.archivetune.shared.lyrics.YouLyPlusLyrics
 import moe.rukamori.archivetune.shared.lyrics.TtmlLyrics
 import moe.rukamori.archivetune.shared.lyrics.LyricsTitleMatch
 import kotlin.test.Test
@@ -75,6 +76,22 @@ class LyricsProvidersTest {
         assertEquals(usual, LyricsRepository.choose(usual, usual, listOf(other)))
         assertEquals(null, LyricsRepository.choose(null, Lyrics.Plain(usual.lines[0].text), listOf(other)))
         assertEquals(Lyrics.Instrumental, LyricsRepository.choose(Lyrics.Instrumental, Lyrics.Instrumental, listOf(same)))
+    }
+
+    @Test
+    fun youLyPlusSyllablesBecomeWords() {
+        fun syllable(
+            time: Long,
+            text: String,
+        ) = YouLyPlusLyrics.Syllable(time, 100, text)
+        val line = YouLyPlusLyrics.Line(1_000, 900, "Have enough, love", listOf(syllable(1_000, "Have"), syllable(1_200, "e"), syllable(1_300, "nough"), syllable(1_400, ","), syllable(1_600, "love")))
+        val lyrics = YouLyPlusLyrics("Word", listOf(line)).toLyrics() as Lyrics.Synced
+        assertEquals(
+            listOf(LyricWord(1_000, 1_100, "Have "), LyricWord(1_200, 1_500, "enough, "), LyricWord(1_600, 1_700, "love")),
+            lyrics.lines.single().words,
+        )
+        assertEquals("Have enough, love", lyrics.lines.single().text)
+        assertEquals(Lyrics.Plain("a\nb"), YouLyPlusLyrics(null, listOf(YouLyPlusLyrics.Line(text = "a"), YouLyPlusLyrics.Line(text = "b"))).toLyrics())
     }
 
     @Test

@@ -29,7 +29,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,18 +39,24 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.ui.ImageSharing
 import moe.rukamori.archivetune.shared.stats.LocalStats
 import moe.rukamori.archivetune.shared.stats.StatsSummary
 import moe.rukamori.archivetune.shared.stats.YearInMusic
@@ -71,6 +79,7 @@ fun YearInMusicScreen(
     contentPadding: PaddingValues,
 ) {
     val data by LocalStats.current.data.collectAsState()
+    val scope = rememberCoroutineScope()
     val now = remember { Clock.System.now().epochSeconds }
     val years = remember(data) { YearInMusic.availableYears(data, now) }
     var year by remember { mutableIntStateOf(YearInMusic.yearOf(now)) }
@@ -121,7 +130,14 @@ fun YearInMusicScreen(
             pageSpacing = 12.dp,
             modifier = Modifier.weight(1f, fill = false),
         ) { page ->
-            RecapFrame(Modifier.padding(vertical = 12.dp)) {
+            val layer = rememberGraphicsLayer()
+            Box {
+            RecapFrame(
+                Modifier.padding(vertical = 12.dp).drawWithContent {
+                    layer.record { this@drawWithContent.drawContent() }
+                    drawLayer(layer)
+                },
+            ) {
                 when (cards[page]) {
                     RecapCard.INTRO -> IntroCard(year, summary)
                     RecapCard.TOTALS -> TotalsCard(summary)
@@ -142,6 +158,14 @@ fun YearInMusicScreen(
                             onOpen = { id -> navigator.push(Screen.Album(id)) },
                         )
                     RecapCard.SUMMARY -> SummaryCard(year, summary)
+                }
+            }
+                ImageSharing.share?.let { share ->
+                    TextButton(
+                        onClick = { scope.launch { share(layer.toImageBitmap(), "OpenMusix-$year.png") } },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 12.dp),
+                    ) { Text("Partager") }
                 }
             }
         }
