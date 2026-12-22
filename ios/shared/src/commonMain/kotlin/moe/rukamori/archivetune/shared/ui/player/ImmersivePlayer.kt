@@ -409,24 +409,33 @@ internal fun QueuePage(
                 Text(face.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(face.artists, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            QueueButton(if (face.liked) AppIcons.Favorite else AppIcons.FavoriteBorder, "Favori", face.liked, Modifier.size(44.dp), onLike)
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                val seconds = queue.sumOf { (it.duration ?: 0).toLong() }
-                Text(
-                    listOfNotNull("${queue.size} titres", longDuration(seconds).takeIf { seconds > 0 }).joinToString(" • "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
+            Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onLike), contentAlignment = Alignment.Center) {
+                Icon(
+                    if (face.liked) AppIcons.Favorite else AppIcons.FavoriteBorder,
+                    contentDescription = "Favori",
+                    tint = if (face.liked) scheme.primary else scheme.onSurface,
+                    modifier = Modifier.size(26.dp),
                 )
             }
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(scheme.errorContainer).clickable(enabled = index < queue.size - 1, onClick = face.player::clearUpcoming),
-                contentAlignment = Alignment.Center,
-            ) { Icon(AppIcons.Delete, contentDescription = "Vider la suite", tint = scheme.onErrorContainer, modifier = Modifier.size(20.dp)) }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val shape = Modifier.weight(1f).height(44.dp)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).height(46.dp).clip(CircleShape).background(scheme.onSurface.copy(alpha = 0.06f)).padding(start = 6.dp, end = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable(enabled = index < queue.size - 1, onClick = face.player::clearUpcoming),
+                contentAlignment = Alignment.Center,
+            ) { Icon(AppIcons.Delete, contentDescription = "Vider la suite", tint = scheme.error, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.weight(1f))
+            val seconds = queue.sumOf { (it.duration ?: 0).toLong() }
+            Text(
+                listOfNotNull("${queue.size} titres", longDuration(seconds).takeIf { seconds > 0 }).joinToString(" • "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            val shape = Modifier.weight(1f).height(46.dp)
             QueueButton(AppIcons.Shuffle, "Mélanger la suite", false, shape, face.player::shuffleUpcoming)
             QueueButton(if (face.repeatMode == RepeatMode.ONE) AppIcons.RepeatOne else AppIcons.Repeat, "Répétition", face.repeatMode != RepeatMode.OFF, shape, face.player::cycleRepeatMode)
             QueueButton(AppIcons.Infinite, "Lecture automatique", settings.radioWhenQueueEnds, shape) {
@@ -439,6 +448,7 @@ internal fun QueuePage(
             Text("Continuer la lecture", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (settings.radioWhenQueueEnds) Text("Lecture automatique de musique similaire", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(scheme.onSurface.copy(alpha = 0.08f)))
         LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
             itemsIndexed(queue, key = { i, item -> "$i-${item.id}" }) { i, item ->
                 CompositionLocalProvider(LocalSwipePlayer provides null) {
@@ -464,7 +474,7 @@ private fun QueueButton(
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(
-        modifier.clip(CircleShape).background(if (active) scheme.primary else scheme.surfaceContainerHigh).clickable(onClick = onClick),
+        modifier.clip(RoundedCornerShape(6.dp)).background(if (active) scheme.primary else scheme.onSurface.copy(alpha = 0.12f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription = label, tint = if (active) scheme.onPrimary else scheme.onSurface, modifier = Modifier.size(20.dp)) }
 }

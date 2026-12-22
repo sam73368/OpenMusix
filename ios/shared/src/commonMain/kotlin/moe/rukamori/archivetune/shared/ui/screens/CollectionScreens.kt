@@ -335,6 +335,7 @@ fun ArtistScreen(
                         item(key = "t$sectionIndex") {
                             SectionTitle(
                                 section.title,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 onClick = section.moreEndpoint?.let { endpoint -> { navigator.push(Screen.ArtistItems(section.title, endpoint, artist.title)) } },
                             )
                         }
@@ -352,7 +353,7 @@ fun ArtistScreen(
                         }
                     }
                     page.description?.let { description ->
-                        item { SectionTitle("À propos") }
+                        item { SectionTitle("À propos", color = MaterialTheme.colorScheme.onBackground) }
                         item {
                             Text(
                                 description,

@@ -375,8 +375,10 @@ fun SearchScreen(
                                 onClick = { tab = entry },
                                 label = { Text(entry.label) },
                                 shape = CircleShape,
+                                border = null,
                                 colors =
                                     FilterChipDefaults.filterChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
                                     ),
@@ -522,7 +524,7 @@ private fun LazyListScope.allResults(
         return
     }
     if (results.artists.isNotEmpty()) {
-        item(key = "artists-title") { ResultTitle("Artistes") }
+        item(key = "artists-title") { ResultTitle("Artistes", marked = false) }
         item(key = "artists") {
             LazyRow(contentPadding = PaddingValues(horizontal = 10.dp)) {
                 items(results.artists, key = { "artist-${it.id}" }) { artist ->
@@ -552,11 +554,16 @@ private fun LazyListScope.allResults(
 }
 
 @Composable
-private fun ResultTitle(text: String) {
+private fun ResultTitle(
+    text: String,
+    marked: Boolean = true,
+) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(4.dp).height(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (marked) {
+            Box(Modifier.width(3.dp).height(16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -598,15 +605,21 @@ private fun heroActions(
                 },
             )
         is ArtistItem ->
-            listOfNotNull(
-                item.radioEndpoint?.videoId?.let { videoId ->
-                    HeroAction("Radio", AppIcons.Radio) {
-                        player.playRadio(SongItem(id = videoId, title = item.title, artists = emptyList(), thumbnail = item.thumbnail.orEmpty()))
-                    }
+            listOf(
+                HeroAction("Lecture Aléatoire", AppIcons.Shuffle) {
+                    scope.launch { topSongs(item).takeIf { it.isNotEmpty() }?.let { player.playQueue(it.shuffled(), 0, title = item.title) } }
+                },
+                HeroAction("Radio", AppIcons.Radio) {
+                    scope.launch { topSongs(item).firstOrNull()?.let(player::playRadio) }
                 },
             )
         else -> emptyList()
     }
+
+private suspend fun topSongs(artist: ArtistItem): List<SongItem> =
+    YouTube.artist(artist.id).getOrNull()?.sections?.firstNotNullOfOrNull { section ->
+        section.items.filterIsInstance<SongItem>().takeIf { it.isNotEmpty() }
+    }.orEmpty()
 
 private fun typeLabel(item: YTItem): String? =
     when (item) {

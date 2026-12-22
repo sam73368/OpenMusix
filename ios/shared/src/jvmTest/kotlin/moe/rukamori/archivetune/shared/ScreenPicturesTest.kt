@@ -181,7 +181,7 @@ class ScreenPicturesTest {
                 onNode(hasSetTextAction()).performImeAction()
             }
             picture("artiste", steps = 160) { onAllNodesWithText("Bigflo & Oli")[1].performClick() }
-            picture("album", steps = 160) { tapText("La vie de rêve") }
+            picture("album", steps = 160) { tapText("DERNIÈRE SORTIE") }
             picture("album-en-lecture", steps = 60) { runOnUiThread { player.playQueue(songs, 1, "La vie de rêve") } }
             picture("lecteur", steps = 100) { onAllNodesWithText(songs[1].title).onLast().performClick() }
             picture("paroles", steps = 160) { tapButton("Paroles") }

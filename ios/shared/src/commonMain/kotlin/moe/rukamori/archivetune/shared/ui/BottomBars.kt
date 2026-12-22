@@ -166,8 +166,6 @@ fun FloatingNavBar(
                     .shadow(8.dp, shape)
                     .clip(shape)
                     .background(color)
-                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.05f), Color.Transparent)))
-                    .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.02f))), shape)
                     .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

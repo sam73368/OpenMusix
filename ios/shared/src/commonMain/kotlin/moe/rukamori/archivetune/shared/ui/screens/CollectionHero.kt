@@ -12,6 +12,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -72,7 +78,7 @@ internal class HeroMenuItem(
 internal fun rememberPageTone(artwork: String?): Color {
     val background = MaterialTheme.colorScheme.background
     val tone = rememberArtworkTone(artwork)
-    val target = if (tone == null || background.luminance() > 0.5f) background else tone.backdropTone(0.10f, 0.22f)
+    val target = if (tone == null || background.luminance() > 0.5f) background else tone.backdropTone(0.24f, 0.52f, saturationScale = 0.45f, saturationCap = 0.30f)
     val color by animateColorAsState(target)
     return color
 }
@@ -112,20 +118,21 @@ internal fun HeroHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HeroCircle(AppIcons.Back, "Retour", onClick = navigator::back)
+        HeroCircle(AppIcons.Back, "Retour", container = Color.Transparent, onClick = navigator::back)
         Spacer(Modifier.weight(1f))
-        HeroCircle(AppIcons.Home, "Accueil", onClick = navigator::goHome)
+        HeroCircle(AppIcons.Home, "Accueil", container = Color.Transparent, onClick = navigator::goHome)
         if (liked != null) {
             HeroCircle(
                 if (liked) AppIcons.Favorite else AppIcons.FavoriteBorder,
                 if (liked) "Retirer de la bibliothèque" else "Ajouter à la bibliothèque",
                 tint = if (liked) MaterialTheme.colorScheme.primary else Color.White,
+                container = Color.Transparent,
                 onClick = onLike,
             )
         }
         if (menu.isNotEmpty()) {
             Box {
-                HeroCircle(AppIcons.More, "Plus", onClick = { open = true })
+                HeroCircle(AppIcons.More, "Plus", container = Color.Transparent, onClick = { open = true })
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     menu.forEach { entry ->
                         DropdownMenuItem(
@@ -160,8 +167,8 @@ private fun HeroArt(
         Box(
             Modifier.fillMaxWidth().height(height + 1.dp).background(
                 Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.28f),
-                    0.22f to Color.Transparent,
+                    0f to Color.Black.copy(alpha = 0.5f),
+                    0.26f to Color.Transparent,
                     0.45f to Color.Transparent,
                     0.72f to tone.copy(alpha = 0.72f),
                     0.9f to tone.copy(alpha = 0.96f),
@@ -253,34 +260,41 @@ internal fun ArtistHero(
     onPlay: (() -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
-    HeroArt(artist.thumbnail, tone) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 260.dp, bottom = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                if (onShare != null) HeroCircle(AppIcons.Share, "Partager", onClick = onShare)
-                HeroCircle(
-                    if (followed) AppIcons.Favorite else AppIcons.FavoriteBorder,
-                    if (followed) "Ne plus suivre" else "Suivre",
-                    tint = if (followed) scheme.primary else Color.White,
-                    onClick = onFollow,
-                )
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(artist.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = scheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val audience = listOfNotNull(artist.monthlyListenerCountText, artist.subscriberCountText).filter { it.isNotBlank() }.joinToString(" • ")
-                    if (audience.isNotBlank()) Text(audience, style = MaterialTheme.typography.bodyMedium, color = scheme.onBackground.copy(alpha = 0.8f))
-                    if (counts.isNotBlank()) Text(counts, style = MaterialTheme.typography.bodySmall, color = scheme.onBackground.copy(alpha = 0.62f))
-                }
-                if (onPlay != null) {
-                    Spacer(Modifier.width(12.dp))
-                    Box(Modifier.size(68.dp).clip(CircleShape).background(scheme.primary).clickable(onClick = onPlay), contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.Play, contentDescription = "Lecture", tint = scheme.onPrimary, modifier = Modifier.size(36.dp))
+    Box {
+        HeroArt(artist.thumbnail, tone) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 300.dp, bottom = 12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(artist.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = scheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val audience = listOfNotNull(artist.monthlyListenerCountText, artist.subscriberCountText?.withUnit("abonnés")).filter { it.isNotBlank() }.joinToString(" • ")
+                        if (audience.isNotBlank()) Text(audience, style = MaterialTheme.typography.bodyMedium, color = scheme.onBackground.copy(alpha = 0.8f))
+                        if (counts.isNotBlank()) Text(counts, style = MaterialTheme.typography.bodySmall, color = scheme.onBackground.copy(alpha = 0.62f))
+                    }
+                    if (onPlay != null) {
+                        Spacer(Modifier.width(12.dp))
+                        Box(Modifier.size(68.dp).clip(CircleShape).background(lerp(tone, scheme.onBackground, 0.16f)).clickable(onClick = onPlay), contentAlignment = Alignment.Center) {
+                            Icon(AppIcons.Play, contentDescription = "Lecture", tint = scheme.onBackground, modifier = Modifier.size(36.dp))
+                        }
                     }
                 }
             }
         }
+        Row(
+            Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 58.dp, end = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (onShare != null) HeroCircle(AppIcons.Share, "Partager", onClick = onShare)
+            HeroCircle(
+                if (followed) AppIcons.Favorite else AppIcons.FavoriteBorder,
+                if (followed) "Ne plus suivre" else "Suivre",
+                tint = if (followed) scheme.primary else Color.White,
+                onClick = onFollow,
+            )
+        }
     }
 }
+
+private fun String.withUnit(unit: String): String = if (any { it.isLetter() && it.isLowerCase() }) this else "$this $unit"
 
 @Composable
 internal fun LatestReleaseCard(
@@ -293,7 +307,6 @@ internal fun LatestReleaseCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(scheme.onBackground.copy(alpha = 0.08f))
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -301,7 +314,7 @@ internal fun LatestReleaseCard(
         Thumbnail(albumCover(album.id, album.thumbnail), 112.dp, shape = RoundedCornerShape(14.dp))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text("DERNIÈRE SORTIE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = scheme.primary)
+            Text("DERNIÈRE SORTIE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = scheme.onBackground)
             Text(album.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 if (album.explicit) ExplicitBadge()

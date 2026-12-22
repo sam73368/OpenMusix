@@ -95,7 +95,7 @@ fun LibraryScreen(
             LibraryCategory(LibrarySection.PLAYLISTS, AppIcons.PlaylistPlay, playlists.size),
             LibraryCategory(LibrarySection.ARTISTS, AppIcons.Person, data.artists.size),
             LibraryCategory(LibrarySection.ALBUMS, AppIcons.Album, data.albums.size),
-            LibraryCategory(LibrarySection.LIKED, AppIcons.FavoriteBorder, data.likedSongs.size),
+            LibraryCategory(LibrarySection.LIKED, AppIcons.Favorite, data.likedSongs.size),
             LibraryCategory(LibrarySection.DOWNLOADS, AppIcons.Offline, downloaded.size),
             LibraryCategory(LibrarySection.PLEX, AppIcons.Folder, plexIndex.tracks.size),
             LibraryCategory(LibrarySection.YOUTUBE, AppIcons.YouTube),
@@ -178,7 +178,7 @@ private fun SmartRow(onClick: () -> Unit) {
         Icon(AppIcons.LibraryMusic, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(28.dp))
         Spacer(Modifier.width(18.dp))
         Column(Modifier.weight(1f)) {
-            Text(LibrarySection.SMART.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(LibrarySection.SMART.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal)
             Text("Des playlists qui se remplissent toutes seules selon ta bibliothèque et tes écoutes", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
         Icon(AppIcons.NavigateNext, contentDescription = null, tint = scheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.padding(start = 8.dp).size(22.dp))
