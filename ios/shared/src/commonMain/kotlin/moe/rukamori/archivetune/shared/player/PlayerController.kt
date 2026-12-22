@@ -94,6 +94,9 @@ class PlayerController(
     private val _speed = MutableStateFlow(1f)
     val speed: StateFlow<Float> = _speed.asStateFlow()
 
+    private val _volume = MutableStateFlow(1f)
+    val volume: StateFlow<Float> = _volume.asStateFlow()
+
     private val _repeatMode = MutableStateFlow(RepeatMode.OFF)
     val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
 
@@ -102,6 +105,7 @@ class PlayerController(
     private var restoredPositionMs: Long? = null
     private var preloadedId: String? = null
     private var fadedGeneration = -1
+    private var endedGeneration = -1
     private var armedPlan: AutoMixPlan? = null
     private var armedId: String? = null
     private var shuffled = false
@@ -293,6 +297,26 @@ class PlayerController(
         engine.setPlaybackRate(rate)
     }
 
+    fun setVolume(value: Float) {
+        _volume.value = value.coerceIn(0f, 1f)
+        engine.setVolume(_volume.value)
+    }
+
+    fun setContinueWithRadio(enabled: Boolean) {
+        val current = currentSong ?: return
+        autoRadio = enabled && !current.id.isRadioMediaId() && !current.id.isOutsideYouTube()
+        updateNavigation()
+        maybeExtendQueue()
+    }
+
+    fun clearUpcoming() {
+        val played = _currentIndex.value + 1
+        if (_queue.value.size <= played) return
+        _queue.value = _queue.value.take(played)
+        preloadedId = null
+        updateNavigation()
+    }
+
     fun restore(
         songs: List<SongItem>,
         index: Int,
@@ -453,10 +477,27 @@ class PlayerController(
         positionMs: Long,
         durationMs: Long,
     ) {
-        _positionMs.value = positionMs
-        if (durationMs > 0) _durationMs.value = durationMs
+        val announced = announcedLengthMs(durationMs)
+        _positionMs.value = if (announced != null) positionMs.coerceAtMost(announced) else positionMs
+        if (durationMs > 0) _durationMs.value = announced ?: durationMs
+        if (announced != null && positionMs >= announced && _isPlaying.value && endedGeneration != loadGeneration) {
+            endedGeneration = loadGeneration
+            if (!hasFollowUp()) engine.pause()
+            onTrackEnded()
+            return
+        }
         prepareNext(positionMs, durationMs)
     }
+
+    private fun announcedLengthMs(engineMs: Long): Long? {
+        val song = currentSong ?: return null
+        if (song.id.isRadioMediaId() || song.id.isOutsideYouTube()) return null
+        val announced = (song.duration ?: 0) * 1000L
+        return announced.takeIf { it > 0 && engineMs > it * 3 / 2 }
+    }
+
+    private fun hasFollowUp(): Boolean =
+        _sleepAtSongEnd.value || _repeatMode.value != RepeatMode.OFF || autoRadio || _currentIndex.value < _queue.value.size - 1
 
     private fun prepareNext(
         positionMs: Long,
@@ -466,8 +507,7 @@ class PlayerController(
         val upcoming = _queue.value.getOrNull(_currentIndex.value + 1) ?: return
         if (_repeatMode.value == RepeatMode.ONE || _sleepAtSongEnd.value) return
         if (listOf(current.id, upcoming.id).any { it.isRadioMediaId() } || upcoming.id.isOutsideYouTube()) return
-        val announced = (current.duration ?: 0) * 1000L
-        val length = if (announced > 0 && durationMs > announced * 3 / 2) announced else durationMs
+        val length = announcedLengthMs(durationMs) ?: durationMs
         val remaining = length - positionMs
         if (length <= 0 || remaining <= 0) return
         val settings = options()

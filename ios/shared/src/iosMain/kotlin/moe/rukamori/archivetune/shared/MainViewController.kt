@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
@@ -41,7 +43,11 @@ import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.FileStorage
+import moe.rukamori.archivetune.shared.theme.AppFont
 import moe.rukamori.archivetune.shared.ui.ImageSharing
+import moe.rukamori.archivetune.shared.ui.TextSharing
+import moe.rukamori.archivetune.shared.ui.bundledFontFamily
+import moe.rukamori.archivetune.shared.ui.shareTextWithSystem
 import moe.rukamori.archivetune.shared.ui.player.SharedLyrics
 import moe.rukamori.archivetune.shared.ui.shareImageWithSystem
 import moe.rukamori.archivetune.shared.library.LibraryStore
@@ -84,6 +90,8 @@ fun MainViewController(
     video: VideoViewFactory,
 ): UIViewController {
     val scope = MainScope()
+    AppFont.family = bundledFontFamily("poppins") ?: FontFamily.Default
+    TextSharing.share = { text -> shareTextWithSystem(text) }
     LoopingVideo.content = { url, playing, modifier -> NativeLoopingVideo(video, url, playing, modifier) }
     GifLoader.decoder = { bytes -> SkiaGif(bytes) }
     val library = LibraryStore(UserDefaultsStorage())
@@ -209,5 +217,5 @@ fun MainViewController(
             delay(1000)
         }
     }
-    return ComposeUIViewController { App(player, platform, library, account, downloads, settings, radioFavorites, plex, scrobble, stats) }
+    return ComposeUIViewController(configure = { onFocusBehavior = OnFocusBehavior.DoNothing }) { App(player, platform, library, account, downloads, settings, radioFavorites, plex, scrobble, stats) }
 }

@@ -94,10 +94,18 @@ data class SavedPlaylist(
 )
 
 @Serializable
+data class FollowedArtist(
+    val id: String,
+    val name: String,
+    val thumbnail: String? = null,
+)
+
+@Serializable
 data class LibraryData(
     val likedSongs: List<SavedSong> = emptyList(),
     val albums: List<SavedAlbum> = emptyList(),
     val playlists: List<SavedPlaylist> = emptyList(),
+    val artists: List<FollowedArtist> = emptyList(),
     val history: List<SavedSong> = emptyList(),
     val searches: List<String> = emptyList(),
     val hiddenPlaylists: List<String> = emptyList(),
@@ -201,6 +209,15 @@ class LibraryStore(
                 data.copy(playlists = data.playlists.filterNot { it.id == playlist.id })
             } else {
                 data.copy(playlists = listOf(playlist.toSaved()) + data.playlists)
+            }
+        }
+
+    fun toggleArtist(artist: FollowedArtist) =
+        update { data ->
+            if (data.artists.any { it.id == artist.id }) {
+                data.copy(artists = data.artists.filterNot { it.id == artist.id })
+            } else {
+                data.copy(artists = listOf(artist) + data.artists)
             }
         }
 

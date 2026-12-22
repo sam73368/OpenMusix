@@ -9,6 +9,19 @@ package moe.rukamori.archivetune.shared.ui
 
 import moe.rukamori.archivetune.shared.covers.itemCover
 import moe.rukamori.archivetune.shared.covers.albumCover
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,6 +120,36 @@ fun formatDuration(ms: Long): String {
 }
 
 @Composable
+fun PlayingBars(
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+    color: Color = Color.White,
+) {
+    val levels =
+        if (animate) {
+            val transition = rememberInfiniteTransition()
+            listOf(420, 560, 490).map { duration ->
+                transition.animateFloat(0.25f, 1f, infiniteRepeatable(tween(duration, easing = LinearEasing), RepeatMode.Reverse))
+            }
+        } else {
+            emptyList()
+        }
+    Canvas(modifier.size(width = 18.dp, height = 18.dp)) {
+        val width = 4.dp.toPx()
+        val gap = (size.width - width * 3) / 2
+        repeat(3) { bar ->
+            val height = size.height * (levels.getOrNull(bar)?.value ?: 0.25f)
+            drawRoundRect(color, Offset(bar * (width + gap), size.height - height), Size(width, height), CornerRadius(width / 2))
+        }
+    }
+}
+
+@Composable
+fun ExplicitBadge(modifier: Modifier = Modifier) {
+    Icon(AppIcons.Explicit, contentDescription = "Explicite", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.size(18.dp).padding(end = 2.dp))
+}
+
+@Composable
 fun SongRow(
     song: SongItem,
     isCurrent: Boolean,
@@ -116,67 +159,69 @@ fun SongRow(
     showThumbnail: Boolean = true,
     onMore: (() -> Unit)? = null,
 ) = SwipeToQueue(song) {
+    val scheme = MaterialTheme.colorScheme
+    val menu = LocalSongMenu.current
+    val openMenu = onMore ?: menu?.let { { it(song) } }
+    val main = if (isCurrent) scheme.onPrimaryContainer else scheme.onSurface
+    val second = if (isCurrent) scheme.onPrimaryContainer.copy(alpha = 0.8f) else scheme.onSurfaceVariant
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .then(if (isCurrent) Modifier.background(scheme.primaryContainer) else Modifier)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .heightIn(min = 72.dp)
+                .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (index != null) {
-            Text(
-                text = index.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(32.dp),
-            )
+            Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                if (isCurrent) {
+                    PlayingBars(LocalSongPlaying.current, color = main)
+                } else {
+                    Text(index.toString(), style = MaterialTheme.typography.labelLarge, color = scheme.onSurface)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
         }
         if (showThumbnail) {
-            Thumbnail(albumCover(song.album?.id, song.thumbnail), 48.dp)
-            Spacer(Modifier.width(12.dp))
+            Box(contentAlignment = Alignment.Center) {
+                Thumbnail(albumCover(song.album?.id, song.thumbnail), 56.dp, shape = RoundedCornerShape(10.dp))
+                if (isCurrent && index == null) {
+                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+                        PlayingBars(LocalSongPlaying.current)
+                    }
+                }
+            }
+            Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(
                 text = song.title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.sp,
+                color = main,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (song.explicit) {
-                    Text(
-                        text = "E",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.background,
-                        modifier =
-                            Modifier
-                                .padding(end = 4.dp)
-                                .background(MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(2.dp))
-                                .padding(horizontal = 3.dp),
-                    )
-                }
+                if (song.explicit) ExplicitBadge()
                 Text(
-                    text = song.artists.joinToString { it.name },
+                    text = listOfNotNull(song.artists.joinToString { it.name }.takeIf { it.isNotBlank() }, song.viewCountText).joinToString(" • "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = second,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        song.duration?.let {
-            Text(
-                text = formatDuration(it * 1000L),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        if (onMore != null) {
-            IconButton(onClick = onMore) { Icon(AppIcons.More, contentDescription = "Plus") }
+        if (openMenu != null) {
+            IconButton(onClick = openMenu) { Icon(AppIcons.More, contentDescription = "Plus", tint = main, modifier = Modifier.size(22.dp)) }
+        } else {
+            Spacer(Modifier.width(12.dp))
         }
     }
 }
@@ -187,39 +232,59 @@ fun ItemCard(
     item: YTItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    size: Dp = 128.dp,
+    onPlay: (() -> Unit)? = null,
 ) {
     val isArtist = item is ArtistItem
     Column(
         modifier =
             modifier
-                .width(150.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick)
-                .padding(6.dp),
+                .padding(12.dp)
+                .width(size),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Thumbnail(
-            url = itemCover(item),
-            size = 138.dp,
-            shape = if (isArtist) CircleShape else RoundedCornerShape(10.dp),
-        )
+        Box {
+            Thumbnail(
+                url = itemCover(item),
+                size = size,
+                shape = if (isArtist) CircleShape else RoundedCornerShape(8.dp),
+            )
+            if (onPlay != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .clickable(onClick = onPlay),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(AppIcons.Play, contentDescription = "Lecture", tint = Color.White) }
+            }
+        }
         Spacer(Modifier.size(6.dp))
         Text(
             text = item.title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.sp,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         val subtitle = item.subtitleText()
         if (subtitle.isNotBlank() && !isArtist) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.explicit) ExplicitBadge()
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -228,13 +293,28 @@ fun ItemCard(
 fun SectionTitle(
     text: String,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    onClick: (() -> Unit)? = null,
 ) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-    )
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (onClick != null) Icon(AppIcons.Forward, contentDescription = "Tout voir", tint = MaterialTheme.colorScheme.onSurface)
+    }
 }
 
 @Composable
@@ -268,18 +348,18 @@ fun ScreenHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        modifier = modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
             IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = "Retour") }
+            Spacer(Modifier.width(4.dp))
         } else {
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(16.dp))
         }
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

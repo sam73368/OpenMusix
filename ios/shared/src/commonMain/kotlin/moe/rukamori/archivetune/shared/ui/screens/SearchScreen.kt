@@ -11,10 +11,12 @@ import moe.rukamori.archivetune.shared.covers.itemCover
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,13 +28,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,9 +50,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -86,8 +89,10 @@ import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.ErrorBox
 import moe.rukamori.archivetune.shared.ui.LoadingBox
+import moe.rukamori.archivetune.shared.ui.LocalBarsCompact
+import moe.rukamori.archivetune.shared.ui.LocalBarsHeight
 import moe.rukamori.archivetune.shared.ui.Navigator
-import moe.rukamori.archivetune.shared.ui.SectionTitle
+import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.SongRow
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 import moe.rukamori.archivetune.shared.ui.currentSongIdState
@@ -97,8 +102,8 @@ private enum class SearchTab(
     val label: String,
     val filter: SearchFilter?,
 ) {
-    ALL("Tout", null),
-    SONGS("Chansons", SearchFilter.FILTER_SONG),
+    ALL("Tous", null),
+    SONGS("Titres", SearchFilter.FILTER_SONG),
     ALBUMS("Albums", SearchFilter.FILTER_ALBUM),
     ARTISTS("Artistes", SearchFilter.FILTER_ARTIST),
     PLAYLISTS("Playlists", SearchFilter.FILTER_FEATURED_PLAYLIST),
@@ -136,7 +141,7 @@ private data class LiveSuggestions(
 
 private val ALL_FILTERS =
     listOf(
-        "Chansons" to SearchFilter.FILTER_SONG,
+        "Titres" to SearchFilter.FILTER_SONG,
         "Vidéos" to SearchFilter.FILTER_VIDEO,
         "Albums" to SearchFilter.FILTER_ALBUM,
         "Artistes" to SearchFilter.FILTER_ARTIST,
@@ -292,116 +297,217 @@ fun SearchScreen(
     }
 
     val typing = query.isNotBlank() && query != submitted
-    LazyColumn(contentPadding = contentPadding) {
-        item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                trailingIcon =
-                    if (query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = {
-                                query = ""
-                                submitted = ""
-                            }) { Icon(AppIcons.Close, contentDescription = "Effacer") }
-                        }
-                    } else {
-                        null
-                    },
-                placeholder = { Text("Chansons, albums, artistes…") },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submit(query) }),
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
-
-        if (query.isBlank() && submitted.isBlank() && libraryData.searches.isNotEmpty()) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recherches récentes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = library::clearSearches) { Text("Tout effacer") }
-                }
-            }
-            items(libraryData.searches.take(12), key = { "recent-$it" }) { recent ->
-                SuggestionRow(recent, icon = AppIcons.History, onClick = { submit(recent) }, onRemove = { library.removeSearch(recent) })
-            }
-        }
-
+    fun leave() {
+        focusManager.clearFocus()
         if (query.isBlank() && submitted.isBlank()) {
-            item(key = "explore") { SearchExplorePanel(navigator) }
+            navigator.goHome()
+        } else {
+            query = ""
+            submitted = ""
         }
+    }
 
-        if (typing) {
-            val matchingRecent = libraryData.searches.filter { it.contains(query.trim(), ignoreCase = true) && !it.equals(query.trim(), ignoreCase = true) }.take(3)
-            items(matchingRecent, key = { "hist-$it" }) { recent ->
-                SuggestionRow(recent, icon = AppIcons.History, onClick = { submit(recent) }, onRemove = { library.removeSearch(recent) })
-            }
-            items(live.queries.distinct().filterNot { suggestion -> matchingRecent.any { it.equals(suggestion, ignoreCase = true) } }, key = { "q-$it" }) { suggestion ->
-                SuggestionRow(suggestion, icon = AppIcons.Search, onClick = { submit(suggestion) })
-            }
-            items(live.items.distinctBy { it.id }, key = { "live-${it.id}" }) { item ->
-                if (item is SongItem) {
-                    SongRow(song = item, isCurrent = currentId == item.id, onClick = { onItemClick(item, live.items) })
-                } else {
-                    ResultRow(item = item, onClick = { onItemClick(item, live.items) })
-                }
-            }
-        }
-
-        if (submitted.isNotBlank() && !typing) {
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(tabs) { entry ->
-                        FilterChip(
-                            selected = tab == entry,
-                            onClick = { tab = entry },
-                            label = { Text(entry.label) },
-                        )
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            contentPadding = PaddingValues(top = contentPadding.calculateTopPadding() + 8.dp, bottom = contentPadding.calculateBottomPadding() + SEARCH_ROOM),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            if (query.isBlank() && submitted.isBlank() && libraryData.searches.isNotEmpty()) {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Recherches récentes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = library::clearSearches) { Text("Tout effacer") }
                     }
                 }
+                items(libraryData.searches.take(12), key = { "recent-$it" }) { recent ->
+                    SuggestionRow(recent, icon = AppIcons.History, onClick = { submit(recent) }, onFill = { query = recent }, onRemove = { library.removeSearch(recent) })
+                }
             }
-            val youtubeArtists =
+
+            if (query.isBlank() && submitted.isBlank()) {
+                item(key = "explore") { SearchExplorePanel(navigator) }
+            }
+
+            if (typing) {
+                val matchingRecent = libraryData.searches.filter { it.contains(query.trim(), ignoreCase = true) && !it.equals(query.trim(), ignoreCase = true) }.take(3)
+                items(matchingRecent, key = { "hist-$it" }) { recent ->
+                    SuggestionRow(recent, icon = AppIcons.History, onClick = { submit(recent) }, onRemove = { library.removeSearch(recent) })
+                }
+                val liveArtists = live.items.filterIsInstance<ArtistItem>().distinctBy { it.id }
+                val liveSongs = live.items.filterIsInstance<SongItem>().distinctBy { it.id }
+                val liveOthers = live.items.filterNot { it is ArtistItem || it is SongItem }.distinctBy { it.id }
+                if (liveArtists.isNotEmpty()) {
+                    item(key = "live-artists") {
+                        LiveLabel("Artistes")
+                        LazyRow(contentPadding = PaddingValues(horizontal = 10.dp)) {
+                            items(liveArtists, key = { it.id }) { artist -> ArtistBubble(artist, 72.dp) { navigator.open(artist) } }
+                        }
+                    }
+                }
+                if (liveSongs.isNotEmpty()) {
+                    item(key = "live-songs") { LiveLabel("Titres") }
+                    items(liveSongs, key = { "live-${it.id}" }) { song -> SongRow(song = song, isCurrent = currentId == song.id, onClick = { onItemClick(song, live.items) }) }
+                }
+                if (liveOthers.isNotEmpty()) {
+                    item(key = "live-others") { LiveLabel("Albums et playlists") }
+                    items(liveOthers, key = { "live-${it.id}" }) { item -> ResultRow(item = item, onClick = { onItemClick(item, live.items) }) }
+                }
+            }
+
+            if (submitted.isNotBlank() && !typing) {
+                item(key = "results-head") {
+                    val count =
+                        when (val current = state) {
+                            is SearchState.All -> current.results.sections.sumOf { it.items.size } + current.results.artists.size
+                            is SearchState.Items -> current.items.size
+                            else -> null
+                        }
+                    ResultsHead(submitted, count, if (tab == SearchTab.SOUNDCLOUD) "SoundCloud" else "YouTube Music", ::leave)
+                }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(tabs) { entry ->
+                            FilterChip(
+                                selected = tab == entry,
+                                onClick = { tab = entry },
+                                label = { Text(entry.label) },
+                                shape = CircleShape,
+                                border = null,
+                                colors =
+                                    FilterChipDefaults.filterChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                            )
+                        }
+                    }
+                }
+                val youtubeArtists =
+                    when (val current = state) {
+                        is SearchState.All -> current.results.artists.map { it.title } + listOfNotNull((current.results.hero as? ArtistItem)?.title)
+                        is SearchState.Items -> current.items.filterIsInstance<ArtistItem>().map { it.title }
+                        else -> emptyList()
+                    }.mapTo(HashSet()) { it.trim().lowercase() }
+                val plexNow = plexResult
+                if (plexNow != null && (state is SearchState.All || state is SearchState.Items)) {
+                    fun onYouTube(name: String?) = name != null && name.trim().lowercase() in youtubeArtists
+                    plexSearchSection(
+                        result =
+                            PlexSearchResult(
+                                artists = plexNow.artists.filterNot { onYouTube(it.title) },
+                                albums = plexNow.albums.filterNot { onYouTube(it.artist) },
+                                tracks = plexNow.tracks.filterNot { onYouTube(it.artist) },
+                            ),
+                        plex = plex,
+                        navigator = navigator,
+                        player = player,
+                        currentId = currentId,
+                    )
+                }
                 when (val current = state) {
-                    is SearchState.All -> current.results.artists.map { it.title } + listOfNotNull((current.results.hero as? ArtistItem)?.title)
-                    is SearchState.Items -> current.items.filterIsInstance<ArtistItem>().map { it.title }
-                    else -> emptyList()
-                }.mapTo(HashSet()) { it.trim().lowercase() }
-            val plexNow = plexResult
-            if (plexNow != null && (state is SearchState.All || state is SearchState.Items)) {
-                fun onYouTube(name: String?) = name != null && name.trim().lowercase() in youtubeArtists
-                plexSearchSection(
-                    result =
-                        PlexSearchResult(
-                            artists = plexNow.artists.filterNot { onYouTube(it.title) },
-                            albums = plexNow.albums.filterNot { onYouTube(it.artist) },
-                            tracks = plexNow.tracks.filterNot { onYouTube(it.artist) },
-                        ),
-                    plex = plex,
-                    navigator = navigator,
-                    player = player,
-                    currentId = currentId,
+                    SearchState.Idle -> Unit
+                    SearchState.Loading -> item { LoadingBox() }
+                    is SearchState.Error -> item { ErrorBox(current.message, onRetry = { retry++ }) }
+                    is SearchState.Items -> {
+                        if (current.items.isEmpty()) item { EmptyResults() }
+                        items(current.items.distinctBy { it.id }, key = { "i-${it.id}" }) { item ->
+                            ResultItem(item, currentId, onClick = { onItemClick(item, current.items) })
+                        }
+                    }
+                    is SearchState.OnSoundCloud -> soundCloudResults(current.results, submitted, navigator, player, currentId)
+                    is SearchState.All -> allResults(current.results, currentId, navigator, player, scope, ::onItemClick)
+                }
+            }
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = LocalBarsHeight.current + 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (typing && live.queries.isNotEmpty()) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(live.queries.distinct(), key = { it }) { suggestion -> SuggestionPill(suggestion, query.trim()) { submit(suggestion) } }
+                }
+            }
+            if (!LocalBarsCompact.current || typing) {
+                FloatingSearchRow(
+                    value = query,
+                    onValueChange = {
+                        query = it
+                        if (it.isEmpty()) submitted = ""
+                    },
+                    placeholder = "Titres, albums, artistes…",
+                    onBack = ::leave,
+                    onSubmit = { submit(query) },
+                    trailing = {
+                        if (query.isEmpty()) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).clickable { navigator.push(Screen.MusicRecognition) }, contentAlignment = Alignment.Center) {
+                                Icon(AppIcons.Mic, contentDescription = "Reconnaître une chanson", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    },
                 )
             }
-            when (val current = state) {
-                SearchState.Idle -> Unit
-                SearchState.Loading -> item { LoadingBox() }
-                is SearchState.Error -> item { ErrorBox(current.message, onRetry = { retry++ }) }
-                is SearchState.Items -> {
-                    if (current.items.isEmpty()) item { EmptyResults() }
-                    items(current.items.distinctBy { it.id }, key = { "i-${it.id}" }) { item ->
-                        ResultItem(item, currentId, onClick = { onItemClick(item, current.items) })
-                    }
-                }
-                is SearchState.OnSoundCloud -> soundCloudResults(current.results, submitted, navigator, player, currentId)
-                is SearchState.All -> allResults(current.results, currentId, navigator, player, scope, ::onItemClick)
-            }
         }
+    }
+}
+
+private val SEARCH_ROOM = 72.dp
+
+@Composable
+private fun LiveLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun SuggestionPill(
+    text: String,
+    typed: String,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val known = if (text.startsWith(typed, ignoreCase = true)) typed.length else 0
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = scheme.onSurfaceVariant)) { append(text.take(known)) }
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(text.drop(known)) }
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = scheme.onSurface,
+        maxLines = 1,
+        modifier = Modifier.clip(CircleShape).background(scheme.surfaceContainerHigh).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+    )
+}
+
+@Composable
+private fun ResultsHead(
+    query: String,
+    count: Int?,
+    source: String,
+    onBack: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(
+            Modifier.clip(CircleShape).background(scheme.surfaceContainerHigh).clickable(onClick = onBack).padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(AppIcons.Back, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Rechercher", style = MaterialTheme.typography.labelLarge)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(query, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(listOfNotNull(count?.let { "$it résultats" }, source).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
     }
 }
 
@@ -417,7 +523,18 @@ private fun LazyListScope.allResults(
         item { EmptyResults() }
         return
     }
+    if (results.artists.isNotEmpty()) {
+        item(key = "artists-title") { ResultTitle("Artistes", marked = false) }
+        item(key = "artists") {
+            LazyRow(contentPadding = PaddingValues(horizontal = 10.dp)) {
+                items(results.artists, key = { "artist-${it.id}" }) { artist ->
+                    ArtistBubble(artist) { navigator.open(artist) }
+                }
+            }
+        }
+    }
     results.hero?.let { hero ->
+        item(key = "best-title") { ResultTitle("Meilleurs Résultats") }
         item(key = "hero") {
             HeroCard(
                 item = hero,
@@ -427,22 +544,26 @@ private fun LazyListScope.allResults(
             )
         }
     }
-    if (results.artists.isNotEmpty()) {
-        item(key = "artists-title") { SectionTitle("Artistes") }
-        item(key = "artists") {
-            LazyRow(contentPadding = PaddingValues(horizontal = 10.dp)) {
-                items(results.artists, key = { "artist-${it.id}" }) { artist ->
-                    ArtistBubble(artist) { navigator.open(artist) }
-                }
-            }
-        }
-    }
     results.sections.forEachIndexed { index, section ->
-        item(key = "title-$index") { SectionTitle(section.title) }
+        item(key = "title-$index") { if (section.title != "Meilleurs résultats" || results.hero == null) ResultTitle(section.title) }
         val shown = if (section.title == "Meilleurs résultats") section.items else section.items.take(SECTION_PREVIEW)
         items(shown, key = { "s$index-${it.id}" }) { item ->
             ResultItem(item, currentId, onClick = { onItemClick(item, section.items) })
         }
+    }
+}
+
+@Composable
+private fun ResultTitle(
+    text: String,
+    marked: Boolean = true,
+) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (marked) {
+            Box(Modifier.width(3.dp).height(16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -470,7 +591,7 @@ private fun heroActions(
                 HeroAction("Lecture", AppIcons.Play) {
                     scope.launch { YouTube.album(item.browseId).getOrNull()?.songs?.let { player.playQueue(it, 0, title = item.title) } }
                 },
-                HeroAction("Aléatoire", AppIcons.Shuffle) {
+                HeroAction("Lecture Aléatoire", AppIcons.Shuffle) {
                     scope.launch { YouTube.album(item.browseId).getOrNull()?.songs?.let { player.playQueue(it.shuffled(), 0, title = item.title) } }
                 },
             )
@@ -479,20 +600,26 @@ private fun heroActions(
                 HeroAction("Lecture", AppIcons.Play) {
                     scope.launch { YouTube.playlistAllSongs(item.id).getOrNull()?.second?.let { player.playQueue(it, 0, title = item.title) } }
                 },
-                HeroAction("Aléatoire", AppIcons.Shuffle) {
+                HeroAction("Lecture Aléatoire", AppIcons.Shuffle) {
                     scope.launch { YouTube.playlistAllSongs(item.id).getOrNull()?.second?.let { player.playQueue(it.shuffled(), 0, title = item.title) } }
                 },
             )
         is ArtistItem ->
-            listOfNotNull(
-                item.radioEndpoint?.videoId?.let { videoId ->
-                    HeroAction("Radio", AppIcons.Radio) {
-                        player.playRadio(SongItem(id = videoId, title = item.title, artists = emptyList(), thumbnail = item.thumbnail.orEmpty()))
-                    }
+            listOf(
+                HeroAction("Lecture Aléatoire", AppIcons.Shuffle) {
+                    scope.launch { topSongs(item).takeIf { it.isNotEmpty() }?.let { player.playQueue(it.shuffled(), 0, title = item.title) } }
+                },
+                HeroAction("Radio", AppIcons.Radio) {
+                    scope.launch { topSongs(item).firstOrNull()?.let(player::playRadio) }
                 },
             )
         else -> emptyList()
     }
+
+private suspend fun topSongs(artist: ArtistItem): List<SongItem> =
+    YouTube.artist(artist.id).getOrNull()?.sections?.firstNotNullOfOrNull { section ->
+        section.items.filterIsInstance<SongItem>().takeIf { it.isNotEmpty() }
+    }.orEmpty()
 
 private fun typeLabel(item: YTItem): String? =
     when (item) {
@@ -585,15 +712,16 @@ private fun HeroCard(
 @Composable
 private fun ArtistBubble(
     artist: ArtistItem,
+    size: Dp = 84.dp,
     onClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier.width(96.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Thumbnail(artist.thumbnail, 84.dp, shape = CircleShape)
+        Thumbnail(artist.thumbnail, size, shape = CircleShape)
         Spacer(Modifier.height(6.dp))
-        Text(artist.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(artist.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -602,6 +730,7 @@ private fun SuggestionRow(
     text: String,
     icon: ImageVector,
     onClick: () -> Unit,
+    onFill: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
 ) {
     Row(
@@ -611,6 +740,9 @@ private fun SuggestionRow(
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(16.dp))
         Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(vertical = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (onFill != null) {
+            IconButton(onClick = onFill) { Icon(AppIcons.FillQuery, contentDescription = "Modifier", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         if (onRemove != null) {
             IconButton(onClick = onRemove) { Icon(AppIcons.Close, contentDescription = "Retirer", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

@@ -7995,3 +7995,18 @@ Work Log:
 - Left alone: songs stuck at 0:00 and "Playback confirmation required" (YouTube blocks GitHub's network); one return to the launcher during onboarding, seen once and not reproduced.
 - Nothing compiled locally.
 Stage Summary: version 20.1, notes in release-notes/20.1.md.
+
+---
+Task ID: IOS-ANDROID-LOOK-20.6
+Agent: Claude (Samy's fork)
+Task: Make the iPhone screens nearly identical to the APK, from Samy's screenshots of both.
+Work Log:
+- `ui/Icons.kt` is generated from the Android drawables, Poppins is bundled (`Fonts/poppins.ttf`, bold is synthesised by Skia), `theme/AppTypography.kt` copies the Android sizes.
+- `App.kt` lays pages edge to edge under floating bars (`ui/BottomBars.kt`); a page reads its room from `LocalBarsHeight`. `imePadding` needs `OnFocusBehavior.DoNothing` in `MainViewController.kt`.
+- The default look is `ocean_blue` on black, what the APK shows on Samy's phone. `withAndroidLook()` moves installs that kept the old default, once.
+- Home (`HomeShelves.kt`), library (`LibraryScreen.kt`, `LibraryListScreen.kt`), settings (`SettingsScreen.kt`, `SettingsPageScreen.kt`, `SettingsRows.kt`), search, album, playlist and artist pages (`CollectionHero.kt`), player, lyrics and queue (`ui/player/ImmersivePlayer.kt`) are redrawn. Lyrics and queue are the same for every player design.
+- `PlayerController`: a file longer than 1.5 times the announced duration (AVPlayer doubles some of them) ends at the announced length. `AudioEngine.setVolume` is the volume inside the app, the crossfade multiplies by it.
+- `withoutRepeats` drops the second copy of an edition in "Autres versions".
+- Not copied from Android: queue reordering and lock, the output device name in the player.
+- Tests: `AndroidLookTest`, additions to `PlayerControllerTest`, and `ScreenPicturesTest`, which draws 13 screens with live content into `ios/shared/build/screens` (print or upload that folder from a branch to look at them; the fonts of the home shelves and lyrics differ from a real iPhone). Nothing compiled locally.
+Stage Summary: version 20.6, notes in release-notes/20.6.md.

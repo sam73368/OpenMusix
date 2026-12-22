@@ -8,8 +8,34 @@
 package moe.rukamori.archivetune.shared
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.shared.platform.LocalPlatform
+import moe.rukamori.archivetune.shared.theme.AppShapes
+import moe.rukamori.archivetune.shared.theme.appTypography
+import moe.rukamori.archivetune.shared.ui.Bars
+import moe.rukamori.archivetune.shared.ui.BarsFade
+import moe.rukamori.archivetune.shared.ui.BarsState
+import moe.rukamori.archivetune.shared.ui.BottomBars
+import moe.rukamori.archivetune.shared.ui.LocalBarsCompact
+import moe.rukamori.archivetune.shared.ui.LocalBarsHeight
+import moe.rukamori.archivetune.shared.ui.LocalSongMenu
+import moe.rukamori.archivetune.shared.ui.LocalSongPlaying
+import moe.rukamori.archivetune.shared.ui.SongMenuSheet
+import moe.rukamori.archivetune.shared.ui.screens.LibraryListScreen
+import moe.rukamori.archivetune.shared.ui.screens.SettingsPageScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,12 +46,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +57,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
@@ -73,13 +94,10 @@ import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.SigningExpiryBanner
 import moe.rukamori.archivetune.shared.ui.rememberSigningStatus
-import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.Tab
 import moe.rukamori.archivetune.shared.ui.player.FullPlayer
-import moe.rukamori.archivetune.shared.ui.player.MiniPlayer
 import moe.rukamori.archivetune.shared.ui.screens.AccountScreen
 import moe.rukamori.archivetune.shared.ui.screens.ThemeScreen
 import moe.rukamori.archivetune.shared.ui.screens.CoverPickerScreen
@@ -142,7 +160,7 @@ fun App(
             .components { add(KtorNetworkFetcherFactory(httpClient = { HttpClient { install(UserAgent) { agent = RadioDirectory.USER_AGENT } } })) }
             .build()
     }
-    CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account, LocalDownloads provides downloads, LocalSettings provides settings, LocalRadioFavorites provides radioFavorites, LocalPlex provides plex, LocalScrobble provides scrobble, LocalStats provides stats) {
+    CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account, LocalDownloads provides downloads, LocalSettings provides settings, LocalRadioFavorites provides radioFavorites, LocalPlex provides plex, LocalScrobble provides scrobble, LocalStats provides stats, LocalPlatform provides platform) {
         val appSettings by settings.settings.collectAsState()
         LaunchedEffect(Unit) {
             if (settings.current.randomThemeOnStartup) {
@@ -175,9 +193,15 @@ fun App(
         val scaledDensity = remember(density, appSettings.uiScale) { Density(density.density * appSettings.uiScale, density.fontScale) }
         val swipePlayer = player.takeIf { appSettings.swipeToQueue }
         CompositionLocalProvider(LocalDensity provides scaledDensity, LocalSwipePlayer provides swipePlayer) {
-        MaterialTheme(colorScheme = animateScheme(colorScheme)) {
+        MaterialTheme(colorScheme = animateScheme(colorScheme), typography = remember { appTypography() }, shapes = AppShapes) {
             val navigator = remember { Navigator(Tab.entries.firstOrNull { it.name == settings.current.startTab } ?: Tab.HOME) }
             var playerExpanded by remember { mutableStateOf(false) }
+            var menuSong by remember { mutableStateOf<SongItem?>(null) }
+            val bars = remember { BarsState() }
+            val queueNow by player.queue.collectAsState()
+            val indexNow by player.currentIndex.collectAsState()
+            val songPlaying by player.isPlaying.collectAsState()
+            val song = queueNow.getOrNull(indexNow)
             val signingStatus = rememberSigningStatus(platform)
             LaunchedEffect(Unit) {
                 val session = ListenTogether.shared ?: return@LaunchedEffect
@@ -191,66 +215,115 @@ fun App(
 
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Box(Modifier.fillMaxSize()) {
-                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                        SigningExpiryBanner(signingStatus, platform)
-                        Box(
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
+                    val screenNow = navigator.current
+                    val underStatusBar = screenNow.goesUnderStatusBar(navigator.tab.value)
+                    val insets = WindowInsets.safeDrawing.asPaddingValues()
+                    val topInset = insets.calculateTopPadding()
+                    val homeInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                    val showNav = screenNow == null
+                    val hasSong = song != null && screenNow != Screen.CarMode
+                    val compact = bars.compact && hasSong && screenNow.allowsCompactBars()
+                    val fullBars = homeInset + Bars.NavBottom + (if (hasSong) Bars.MiniHeight + Bars.MiniGap else 0.dp) + (if (showNav) Bars.NavHeight else 0.dp)
+                    val barsHeight by animateDpAsState(
+                        when {
+                            typing -> 0.dp
+                            compact -> homeInset + Bars.NavBottom + Bars.CompactHeight + Bars.MiniGap
+                            else -> fullBars
+                        },
+                    )
+                    LaunchedEffect(screenNow, navigator.tab.value) { bars.reset() }
+                    CompositionLocalProvider(
+                        LocalSongMenu provides { menuSong = it },
+                        LocalSongPlaying provides songPlaying,
+                        LocalBarsHeight provides barsHeight,
+                        LocalBarsCompact provides compact,
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .imePadding()
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                         ) {
-                            val padding = PaddingValues(bottom = 8.dp)
-                            when (val screen = navigator.current) {
-                                is Screen.Album -> AlbumScreen(screen, navigator, player, padding)
-                                is Screen.Artist -> ArtistScreen(screen, navigator, player, padding)
-                                is Screen.Playlist -> PlaylistScreen(screen, navigator, player, platform, padding)
-                                is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
-                                Screen.Settings -> SettingsScreen(navigator, padding, signingStatus, platform)
-                                Screen.Account -> AccountScreen(navigator, padding)
-                                Screen.NewReleases -> NewReleasesScreen(navigator, player, padding)
-                                Screen.Stats -> StatsScreen(navigator, player, padding)
-                                Screen.Themes -> ThemeScreen(navigator, padding)
-                                Screen.Equalizer -> EqualizerScreen(navigator, padding)
-                                Screen.Backup -> BackupScreen(navigator, platform, padding)
-                                Screen.Alarms -> AlarmsScreen(navigator, platform, padding)
-                                Screen.ListenTogether -> ListenTogetherScreen(navigator, platform, padding)
-                                Screen.Discord -> DiscordScreen(navigator, padding)
-                                Screen.MusicRecognition -> MusicRecognitionScreen(navigator, player, platform, padding)
-                                Screen.Moods -> MoodsScreen(navigator, padding)
-                                Screen.LyricsSettings -> LyricsSettingsScreen(navigator, padding)
-                                Screen.YearInMusic -> YearInMusicScreen(navigator, player, padding)
-                                Screen.PlayerLook -> PlayerLookScreen(navigator, padding)
-                                Screen.PlaybackSettings -> PlaybackSettingsScreen(navigator, padding)
-                                is Screen.SoundCloudList -> SoundCloudListScreen(screen, navigator, player, padding)
-                                Screen.PlexSongs -> PlexSongsScreen(navigator, player, padding)
-                                Screen.LastFmDashboard -> LastFmDashboardScreen(navigator, player, padding)
-                                Screen.SponsorBlock -> SponsorBlockScreen(navigator, padding)
-                                Screen.CarMode -> CarModeScreen(navigator, player, platform)
-                                is Screen.Browse -> BrowseScreen(screen, navigator, player, padding)
-                                is Screen.Podcast -> PodcastScreen(screen, navigator, player, padding)
-                                is Screen.AlarmEditor -> AlarmEditorScreen(screen, navigator, platform, padding)
-                                is Screen.CoverPicker -> CoverPickerScreen(screen, navigator, platform, padding)
-                                is Screen.SmartPlaylist -> SmartPlaylistScreen(screen, navigator, player, padding)
-                                is Screen.SmartPlaylistEditor -> SmartPlaylistEditorScreen(screen, navigator, padding)
-                                is Screen.PlexArtist -> PlexArtistScreen(screen, navigator, padding)
-                                is Screen.PlexPlaylist -> PlexPlaylistScreen(screen, navigator, player, padding)
-                                is Screen.PlexAlbum -> PlexAlbumScreen(screen, navigator, player, padding)
-                                null ->
-                                    when (navigator.tab.value) {
-                                        Tab.HOME -> HomeScreen(navigator, player, padding)
-                                        Tab.SEARCH -> SearchScreen(navigator, player, padding)
-                                        Tab.LIBRARY -> LibraryScreen(navigator, player, padding, signingStatus, platform)
-                                        Tab.RADIO -> RadioScreen(player, padding)
-                                    }
+                            SigningExpiryBanner(signingStatus, platform, Modifier.padding(top = topInset))
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .nestedScroll(bars.connection)
+                                        .padding(top = if (underStatusBar) 0.dp else topInset),
+                            ) {
+                                val padding = PaddingValues(top = if (underStatusBar) topInset else 0.dp, bottom = (if (typing) 0.dp else fullBars) + 16.dp)
+                                when (val screen = navigator.current) {
+                                    is Screen.Album -> AlbumScreen(screen, navigator, player, padding)
+                                    is Screen.Artist -> ArtistScreen(screen, navigator, player, padding)
+                                    is Screen.Playlist -> PlaylistScreen(screen, navigator, player, platform, padding)
+                                    is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
+                                    Screen.Settings -> SettingsScreen(navigator, padding, platform)
+                                    is Screen.SettingsSection -> SettingsPageScreen(screen.page, navigator, padding, signingStatus, platform)
+                                    is Screen.LibraryList -> LibraryListScreen(screen.section, navigator, player, padding, platform)
+                                    Screen.Account -> AccountScreen(navigator, padding)
+                                    Screen.NewReleases -> NewReleasesScreen(navigator, player, padding)
+                                    Screen.Stats -> StatsScreen(navigator, player, padding)
+                                    Screen.Themes -> ThemeScreen(navigator, padding)
+                                    Screen.Equalizer -> EqualizerScreen(navigator, padding)
+                                    Screen.Backup -> BackupScreen(navigator, platform, padding)
+                                    Screen.Alarms -> AlarmsScreen(navigator, platform, padding)
+                                    Screen.ListenTogether -> ListenTogetherScreen(navigator, platform, padding)
+                                    Screen.Discord -> DiscordScreen(navigator, padding)
+                                    Screen.MusicRecognition -> MusicRecognitionScreen(navigator, player, platform, padding)
+                                    Screen.Moods -> MoodsScreen(navigator, padding)
+                                    Screen.LyricsSettings -> LyricsSettingsScreen(navigator, padding)
+                                    Screen.YearInMusic -> YearInMusicScreen(navigator, player, padding)
+                                    Screen.PlayerLook -> PlayerLookScreen(navigator, padding)
+                                    Screen.PlaybackSettings -> PlaybackSettingsScreen(navigator, padding)
+                                    is Screen.SoundCloudList -> SoundCloudListScreen(screen, navigator, player, padding)
+                                    Screen.PlexSongs -> PlexSongsScreen(navigator, player, padding)
+                                    Screen.LastFmDashboard -> LastFmDashboardScreen(navigator, player, padding)
+                                    Screen.SponsorBlock -> SponsorBlockScreen(navigator, padding)
+                                    Screen.CarMode -> CarModeScreen(navigator, player, platform)
+                                    is Screen.Browse -> BrowseScreen(screen, navigator, player, padding)
+                                    is Screen.Podcast -> PodcastScreen(screen, navigator, player, padding)
+                                    is Screen.AlarmEditor -> AlarmEditorScreen(screen, navigator, platform, padding)
+                                    is Screen.CoverPicker -> CoverPickerScreen(screen, navigator, platform, padding)
+                                    is Screen.SmartPlaylist -> SmartPlaylistScreen(screen, navigator, player, padding)
+                                    is Screen.SmartPlaylistEditor -> SmartPlaylistEditorScreen(screen, navigator, padding)
+                                    is Screen.PlexArtist -> PlexArtistScreen(screen, navigator, padding)
+                                    is Screen.PlexPlaylist -> PlexPlaylistScreen(screen, navigator, player, padding)
+                                    is Screen.PlexAlbum -> PlexAlbumScreen(screen, navigator, player, padding)
+                                    null ->
+                                        when (navigator.tab.value) {
+                                            Tab.HOME -> HomeScreen(navigator, player, padding)
+                                            Tab.SEARCH -> SearchScreen(navigator, player, padding)
+                                            Tab.LIBRARY -> LibraryScreen(navigator, player, padding)
+                                            Tab.RADIO -> RadioScreen(player, padding)
+                                        }
+                                }
                             }
                         }
-                        if (navigator.current != Screen.CarMode) MiniPlayer(player = player, onExpand = { playerExpanded = true })
-                        NavigationBar {
-                            TabItem(navigator, Tab.HOME, "Accueil") { Icon(AppIcons.Home, contentDescription = null) }
-                            TabItem(navigator, Tab.SEARCH, "Recherche") { Icon(AppIcons.Search, contentDescription = null) }
-                            TabItem(navigator, Tab.LIBRARY, "Bibliothèque") { Icon(AppIcons.Library, contentDescription = null) }
-                            TabItem(navigator, Tab.RADIO, "Radio") { Icon(AppIcons.Radio, contentDescription = null) }
-                        }
+                    }
+                    if (underStatusBar && screenNow.fadesUnderStatusBar()) {
+                        val shade = MaterialTheme.colorScheme.background
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(topInset + 12.dp)
+                                .background(Brush.verticalGradient(0f to shade.copy(alpha = 0.92f), 0.7f to shade.copy(alpha = 0.7f), 1f to shade.copy(alpha = 0f))),
+                        )
+                    }
+                    if (!typing && screenNow != Screen.CarMode) {
+                        if (hasSong || showNav) BarsFade(barsHeight + 20.dp, Modifier.align(Alignment.BottomCenter))
+                        BottomBars(
+                            navigator = navigator,
+                            player = player,
+                            showNav = showNav,
+                            compact = compact,
+                            hasSong = hasSong,
+                            swipeEnabled = appSettings.swipePlayer,
+                            onExpand = { playerExpanded = true },
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = homeInset),
+                        )
                     }
 
                     AnimatedVisibility(
@@ -270,6 +343,22 @@ fun App(
                                 playerExpanded = false
                                 navigator.push(Screen.CarMode)
                             },
+                            onOpen = {
+                                playerExpanded = false
+                                navigator.push(it)
+                            },
+                            onSongMenu = { menuSong = it },
+                        )
+                    }
+                    menuSong?.let { chosen ->
+                        SongMenuSheet(
+                            song = chosen,
+                            player = player,
+                            onOpen = {
+                                playerExpanded = false
+                                navigator.push(it)
+                            },
+                            onDismiss = { menuSong = null },
                         )
                     }
                 }
@@ -279,17 +368,13 @@ fun App(
     }
 }
 
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.TabItem(
-    navigator: Navigator,
-    tab: Tab,
-    label: String,
-    icon: @Composable () -> Unit,
-) {
-    NavigationBarItem(
-        selected = navigator.tab.value == tab,
-        onClick = { navigator.selectTab(tab) },
-        icon = icon,
-        label = { Text(label) },
-    )
-}
+private fun Screen?.goesUnderStatusBar(tab: Tab): Boolean =
+    when (this) {
+        null -> tab == Tab.HOME || tab == Tab.LIBRARY || tab == Tab.SEARCH
+        is Screen.Album, is Screen.Artist, is Screen.Playlist, Screen.Settings, is Screen.SettingsSection -> true
+        else -> false
+    }
+
+private fun Screen?.fadesUnderStatusBar(): Boolean = this !is Screen.Album && this !is Screen.Artist && this !is Screen.Playlist
+
+private fun Screen?.allowsCompactBars(): Boolean = this == null || this == Screen.Settings || this is Screen.LibraryList

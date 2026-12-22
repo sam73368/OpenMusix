@@ -97,7 +97,7 @@ class DownloadStoreTest {
     fun settingsPersist() {
         val storage = InMemoryStorage()
         SettingsStore(storage).update { it.copy(radioWhenQueueEnds = false) }
-        assertEquals(AppSettings(radioWhenQueueEnds = false), SettingsStore(storage).current)
+        assertEquals(SettingsStore(InMemoryStorage()).current.copy(radioWhenQueueEnds = false), SettingsStore(storage).current)
     }
 
     @Test

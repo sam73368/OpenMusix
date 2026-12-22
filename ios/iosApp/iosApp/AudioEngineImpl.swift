@@ -33,6 +33,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     private var currentTrack: PlayerTrack?
     private var nowPlaying: [String: Any] = [:]
     private var artworkTask: URLSessionDataTask?
+    private var masterVolume: Float = 1
     private var playbackRate: Float = 1.0
     private var equalizer = EqualizerProcessor()
     private var outgoingEqualizer = EqualizerProcessor()
@@ -130,7 +131,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         guard takeArmedMix() != nil else { return }
         outgoingTapTask?.cancel()
         outgoing.replaceCurrentItem(with: nil)
-        outgoing.volume = 1
+        outgoing.volume = masterVolume
     }
 
     private func takeArmedMix() -> ArmedMix? {
@@ -181,8 +182,8 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             guard let self else { return }
             let progress = min(1, Date().timeIntervalSince(started) / seconds)
-            self.outgoing.volume = Float(cos(progress * .pi / 2))
-            self.player.volume = Float(sin(progress * .pi / 2))
+            self.outgoing.volume = Float(cos(progress * .pi / 2)) * self.masterVolume
+            self.player.volume = Float(sin(progress * .pi / 2)) * self.masterVolume
             if let plan {
                 let cutoffs = AutoMixRide.shared.cutoffs(plan: plan, progress: progress)
                 self.outgoingEqualizer.setCutoffs(lowPass: cutoffs.outgoingLowPassHz, highPass: cutoffs.outgoingHighPassHz)
@@ -198,8 +199,8 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         fadeTimer = nil
         outgoing.pause()
         outgoing.replaceCurrentItem(with: nil)
-        outgoing.volume = 1
-        player.volume = 1
+        outgoing.volume = masterVolume
+        player.volume = masterVolume
         equalizer.openCutoffs()
         outgoingEqualizer.openCutoffs()
         if mixRate != 1 {
@@ -306,6 +307,13 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         player.replaceCurrentItem(with: nil)
         currentTrack = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    func setVolume(volume: Float) {
+        masterVolume = volume
+        guard fadeTimer == nil else { return }
+        player.volume = volume
+        if armed == nil { outgoing.volume = volume }
     }
 
     func setPlaybackRate(rate: Float) {

@@ -233,6 +233,33 @@ class PlayerControllerTest {
     }
 
     @Test
+    fun doubledFileLengthIsIgnored() {
+        player.playQueue(songs("a", "b"))
+        progress(100_000, 400_000)
+        assertEquals(200_000L, player.durationMs.value)
+        progress(200_100, 400_000)
+        assertEquals("load b", engine.calls.last())
+        assertEquals(1, player.currentIndex.value)
+    }
+
+    @Test
+    fun doubledFileStopsWhenNothingFollows() {
+        val quiet = PlayerController(engine, CoroutineScope(Dispatchers.Unconfined), radioWhenQueueEnds = { false }, options = { options })
+        quiet.playQueue(songs("a"))
+        quiet.onPlaybackStateChanged(isPlaying = true, isBuffering = false)
+        quiet.onProgress(200_100, 400_000)
+        assertEquals(200_000L, quiet.positionMs.value)
+        assertEquals("load a", engine.calls.first())
+    }
+
+    @Test
+    fun clearUpcomingKeepsTheCurrentSong() {
+        player.playQueue(songs("a", "b", "c"), 1)
+        player.clearUpcoming()
+        assertEquals(listOf("a", "b"), player.queue.value.map { it.id })
+    }
+
+    @Test
     fun podcastsResumeAtTheirOwnSpeed() {
         val store = PodcastStore(InMemoryStorage())
         val episode = SongItem(id = "ep", title = "ep", artists = listOf(Artist("Émission", "MPSP1")), duration = 1800, thumbnail = "", isPodcast = true)
