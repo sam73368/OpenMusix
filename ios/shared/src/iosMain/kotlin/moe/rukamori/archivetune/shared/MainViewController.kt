@@ -29,6 +29,7 @@ import moe.rukamori.archivetune.shared.discord.DiscordStore
 import moe.rukamori.archivetune.shared.shazam.MusicRecognitionStore
 import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
 import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
+import moe.rukamori.archivetune.shared.backup.AutoBackup
 import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
@@ -36,28 +37,36 @@ import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
 import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
+import moe.rukamori.archivetune.shared.library.FileStorage
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.plex.PlexStore
+import moe.rukamori.archivetune.shared.plex.PlexSync
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.settings.SettingsStore
+import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
 import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.GifLoader
+import moe.rukamori.archivetune.shared.ui.LoopingVideo
+import moe.rukamori.archivetune.shared.ui.NativeLoopingVideo
 import moe.rukamori.archivetune.shared.ui.SkiaGif
+import moe.rukamori.archivetune.shared.ui.VideoViewFactory
 import platform.UIKit.UIViewController
 
 /**
  * Entry point used by the Swift app:
- * `MainViewControllerKt.MainViewController(engine: engine, platform: platform)`.
+ * `MainViewControllerKt.MainViewController(engine: engine, platform: platform, video: video)`.
  * [engine] is the Swift AVPlayer-based [AudioEngine]; [platform] the Swift [PlatformServices].
  */
 fun MainViewController(
     engine: AudioEngine,
     platform: PlatformServices,
+    video: VideoViewFactory,
 ): UIViewController {
     val scope = MainScope()
+    LoopingVideo.content = { url, playing, modifier -> NativeLoopingVideo(video, url, playing, modifier) }
     GifLoader.decoder = { bytes -> SkiaGif(bytes) }
     val library = LibraryStore(UserDefaultsStorage())
     val account = AccountStore(platform, scope)
@@ -65,6 +74,7 @@ fun MainViewController(
     val settings = SettingsStore(UserDefaultsStorage())
     val radioFavorites = RadioFavoritesStore(UserDefaultsStorage())
     val plex = PlexStore(platform, UserDefaultsStorage(), scope)
+    PlexSync.shared = PlexSync(plex, FileStorage(), scope).also { it.start() }
     val player =
         PlayerController(
             engine,
@@ -81,10 +91,12 @@ fun MainViewController(
     SmartPlaylistStore.shared = SmartPlaylistStore(UserDefaultsStorage())
     EqualizerStore.shared = EqualizerStore(UserDefaultsStorage())
     Backup.storage = UserDefaultsStorage()
+    AutoBackup.shared = AutoBackup(platform, UserDefaultsStorage()).also { it.start(scope) }
     AlarmStore.shared = AlarmStore(UserDefaultsStorage())
     MusicRecognitionStore.shared = MusicRecognitionStore(UserDefaultsStorage())
     LyricsExtras.shared = LyricsExtras(platform)
     ListenTogether.shared = ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also { it.start() }
+    SponsorBlock.start(scope, player, settings)
     val discord = DiscordStore(platform, UserDefaultsStorage(), scope).also { DiscordStore.shared = it }
     scope.launch {
         EqualizerStore.shared.settings.collect { current ->

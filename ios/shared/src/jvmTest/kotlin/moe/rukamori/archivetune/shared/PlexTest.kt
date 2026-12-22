@@ -13,6 +13,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.platform.NoPlatformServices
+import moe.rukamori.archivetune.shared.plex.PlexTrack
+import moe.rukamori.archivetune.shared.plex.PlexSync
+import moe.rukamori.archivetune.shared.plex.PlexIndex
 import moe.rukamori.archivetune.shared.plex.PlexApi
 import moe.rukamori.archivetune.shared.plex.PlexServerInfo
 import moe.rukamori.archivetune.shared.plex.PlexState
@@ -52,5 +55,28 @@ class PlexTest {
         val song = store.toSongItem(track)
         assertTrue(song.id.isPlexId())
         assertEquals("plex:7", song.id)
+    }
+
+    @Test
+    fun plexIndexIsRefreshedTwiceADay() {
+        val server = PlexServerInfo("Maison", "http://192.168.1.2:32400", "jeton", listOf("1"))
+        val hour = 3_600_000L
+        val index = PlexIndex("Maison", 100 * hour)
+        assertEquals(false, PlexSync.isDue(index, server, 111 * hour))
+        assertEquals(true, PlexSync.isDue(index, server, 113 * hour))
+        assertEquals(true, PlexSync.isDue(index, server.copy(name = "Autre"), 101 * hour))
+    }
+
+    @Test
+    fun plexSongsAreFilteredWithoutAccents() {
+        fun track(
+            key: String,
+            title: String,
+            artist: String,
+        ) = PlexTrack(key, title, artist, "L'Album du peuple", "9", null, 1, 1000, null)
+        val tracks = listOf(track("1", "Les deux minutes", "François Pérusse"), track("2", "Autre", "Zaz"))
+        assertEquals(listOf("1"), PlexSync.filter(tracks, "perusse MINUTES").map { it.ratingKey })
+        assertEquals(2, PlexSync.filter(tracks, " ").size)
+        assertEquals(0, PlexSync.filter(tracks, "introuvable").size)
     }
 }

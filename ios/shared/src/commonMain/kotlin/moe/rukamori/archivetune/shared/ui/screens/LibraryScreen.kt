@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +44,7 @@ import moe.rukamori.archivetune.shared.download.DownloadState
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.library.SavedSong
+import moe.rukamori.archivetune.shared.library.visiblePlaylists
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -80,6 +82,9 @@ fun LibraryScreen(
     val library = LocalLibrary.current
     val data by library.data.collectAsState()
     var section by rememberSaveable { mutableStateOf(LibrarySection.LIKED) }
+    var tagId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showHidden by rememberSaveable { mutableStateOf(false) }
+    var exportMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val currentId = player.currentSongIdState()
     val downloads = LocalDownloads.current
     val downloadedSongs by downloads.songs.collectAsState()
@@ -114,7 +119,16 @@ fun LibraryScreen(
             LibrarySection.PLEX -> item { PlexLibrary(navigator) }
             LibrarySection.STATS -> item { StatsContent(navigator, player) }
             LibrarySection.SMART -> smartPlaylistList(navigator)
-            LibrarySection.LIKED ->
+            LibrarySection.LIKED -> {
+                if (data.likedSongs.isNotEmpty()) {
+                    item {
+                        TextButton(
+                            onClick = { exportCsv(platform, "Favoris", data.likedSongs.map { it.toSongItem() }) { exportMessage = it } },
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        ) { Text("Exporter en CSV") }
+                    }
+                }
+                exportMessage?.let { text -> item { Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) } }
                 songSection(
                     songs = data.likedSongs,
                     currentId = currentId,
@@ -122,6 +136,7 @@ fun LibraryScreen(
                     empty = "Touche le cœur dans le lecteur pour garder une chanson ici.",
                     player = player,
                 )
+            }
             LibrarySection.DOWNLOADS -> {
                 val active = downloadStates.count { it.value !is DownloadState.Failed }
                 val failed = downloadStates.count { it.value is DownloadState.Failed }
@@ -179,7 +194,26 @@ fun LibraryScreen(
                 if (data.playlists.isEmpty()) {
                     item { EmptyText("Ajoute une playlist depuis sa page pour la retrouver ici.") }
                 }
-                items(data.playlists, key = { "playlist-${it.id}" }) { playlist ->
+                if (data.playlistTags.isNotEmpty() || data.hiddenPlaylists.isNotEmpty()) {
+                    item {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(data.playlistTags, key = { it.id }) { tag ->
+                                FilterChip(
+                                    selected = tagId == tag.id,
+                                    onClick = { tagId = if (tagId == tag.id) null else tag.id },
+                                    label = { Text(tag.name) },
+                                    leadingIcon = { TagDot(tag.color) },
+                                )
+                            }
+                            if (data.hiddenPlaylists.isNotEmpty()) {
+                                item {
+                                    FilterChip(selected = showHidden, onClick = { showHidden = !showHidden }, label = { Text("Masquées (${data.hiddenPlaylists.size})") })
+                                }
+                            }
+                        }
+                    }
+                }
+                items(visiblePlaylists(data, tagId, showHidden), key = { "playlist-${it.id}" }) { playlist ->
                     CollectionRow(
                         thumbnail = playlist.thumbnail,
                         title = playlist.title,

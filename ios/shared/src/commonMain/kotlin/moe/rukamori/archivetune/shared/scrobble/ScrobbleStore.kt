@@ -26,6 +26,7 @@ import kotlin.coroutines.cancellation.CancellationException
 enum class ScrobbleService {
     LASTFM,
     LISTENBRAINZ,
+    LIBREFM,
 }
 
 @Serializable
@@ -41,6 +42,8 @@ data class ScrobbleSettings(
     val lastFmEnabled: Boolean = true,
     val listenBrainzUser: String? = null,
     val listenBrainzEnabled: Boolean = true,
+    val libreFmUser: String? = null,
+    val libreFmEnabled: Boolean = true,
     val pending: List<PendingScrobble> = emptyList(),
     val scrobbledCount: Int = 0,
 )
@@ -61,8 +64,9 @@ class ScrobbleStore(
     private val platform: PlatformServices,
     private val storage: KeyValueStorage,
     private val scope: CoroutineScope,
-    private val lastFm: LastFmApi = LastFmApi(),
+    val lastFm: LastFmApi = LastFmApi(),
     private val listenBrainz: ListenBrainzApi = ListenBrainzApi(),
+    private val libreFm: LastFmApi = LastFmApi(endpoint = LastFmApi.LIBREFM_ENDPOINT, name = "Libre.fm"),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -91,6 +95,41 @@ class ScrobbleStore(
 
     private val listenBrainzToken: String?
         get() = platform.readSecret(LISTENBRAINZ_TOKEN_KEY)?.takeIf { _settings.value.listenBrainzUser != null }
+
+    private val libreFmSession: String?
+        get() = platform.readSecret(LIBREFM_SESSION_KEY)?.takeIf { _settings.value.libreFmUser != null }
+
+    fun signInLibreFm(
+        username: String,
+        password: String,
+    ) {
+        if (username.isBlank() || password.isBlank()) return
+        scope.launch {
+            _busy.value = true
+            runCatching { libreFm.tokenSession(username.trim(), password) }
+                .onSuccess { (name, key) ->
+                    platform.writeSecret(LIBREFM_SESSION_KEY, key)
+                    update { it.copy(libreFmUser = name, libreFmEnabled = true) }
+                    _message.value = "Connecté à Libre.fm comme $name."
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    _message.value =
+                        if ((error as? ScrobbleException)?.code == 4) {
+                            "Nom d'utilisateur ou mot de passe Libre.fm incorrect."
+                        } else {
+                            "Connexion Libre.fm impossible : ${error.message}"
+                        }
+                }
+            _busy.value = false
+        }
+    }
+
+    fun signOutLibreFm() {
+        platform.writeSecret(LIBREFM_SESSION_KEY, null)
+        update { settings -> settings.copy(libreFmUser = null, pending = settings.pending.filterNot { it.service == ScrobbleService.LIBREFM }) }
+    }
+
+    fun setLibreFmEnabled(enabled: Boolean) = update { it.copy(libreFmEnabled = enabled) }
 
     fun clearMessage() {
         _message.value = null
@@ -158,6 +197,7 @@ class ScrobbleStore(
         return buildList {
             if (settings.lastFmEnabled) lastFmSession?.let { add(ScrobbleService.LASTFM to it) }
             if (settings.listenBrainzEnabled) listenBrainzToken?.let { add(ScrobbleService.LISTENBRAINZ to it) }
+            if (settings.libreFmEnabled) libreFmSession?.let { add(ScrobbleService.LIBREFM to it) }
         }
     }
 
@@ -171,6 +211,7 @@ class ScrobbleStore(
                     when (service) {
                         ScrobbleService.LASTFM -> lastFm.nowPlaying(secret, track)
                         ScrobbleService.LISTENBRAINZ -> listenBrainz.submit(secret, track, null)
+                        ScrobbleService.LIBREFM -> libreFm.nowPlaying(secret, track)
                     }
                 }.onFailure { if (it is CancellationException) throw it }
             }
@@ -199,6 +240,7 @@ class ScrobbleStore(
                 when (item.service) {
                     ScrobbleService.LASTFM -> lastFm.scrobble(secret, item.track, item.timestampSec)
                     ScrobbleService.LISTENBRAINZ -> listenBrainz.submit(secret, item.track, item.timestampSec)
+                    ScrobbleService.LIBREFM -> libreFm.scrobble(secret, item.track, item.timestampSec)
                 }
             }
         result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
@@ -212,6 +254,7 @@ class ScrobbleStore(
                 when (item.service) {
                     ScrobbleService.LASTFM -> "Last.fm a refusé la session. Reconnecte-toi dans les réglages."
                     ScrobbleService.LISTENBRAINZ -> "ListenBrainz a refusé le jeton. Reconnecte-toi dans les réglages."
+                    ScrobbleService.LIBREFM -> "Libre.fm a refusé la session. Reconnecte-toi dans les réglages."
                 }
             return false
         }
@@ -239,7 +282,7 @@ class ScrobbleStore(
     ): Boolean {
         val code = (error as? ScrobbleException)?.code ?: return false
         return when (service) {
-            ScrobbleService.LASTFM -> code == 4 || code == 9 || code == 10 || code == 26
+            ScrobbleService.LASTFM, ScrobbleService.LIBREFM -> code == 4 || code == 9 || code == 10 || code == 26
             ScrobbleService.LISTENBRAINZ -> code == 401
         }
     }
@@ -247,6 +290,7 @@ class ScrobbleStore(
     companion object {
         const val KEY = "openmusix.scrobble.v1"
         const val LASTFM_SESSION_KEY = "openmusix.lastfm.session"
+        const val LIBREFM_SESSION_KEY = "openmusix.librefm.session"
         const val LISTENBRAINZ_TOKEN_KEY = "openmusix.listenbrainz.token"
         const val MAX_PENDING = 500
         const val FLUSH_BATCH = 50

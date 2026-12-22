@@ -158,7 +158,7 @@ fun AccountScreen(
                 AppIcons.History,
                 AccentViolet,
                 scrobble.lastFmUser != null,
-            ) { navigator.push(Screen.Settings) },
+            ) { navigator.push(if (scrobble.lastFmUser != null) Screen.LastFmDashboard else Screen.Settings) },
             HubItem(
                 "Comptes connectés",
                 "ListenBrainz",

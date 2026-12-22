@@ -102,6 +102,10 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         }
     }
 
+    func keepScreenAwake(enabled: Bool) {
+        DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = enabled }
+    }
+
     func pickAvatar(callback: AvatarCallback) {
         DispatchQueue.main.async {
             CoverImagePicker.presentAvatar { base64 in
@@ -136,6 +140,20 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
             BackupFiles.pick { content, error in
                 callback.onDone(content: content, error: error)
             }
+        }
+    }
+
+    func pickBackupFolder(callback: BackupCallback) {
+        DispatchQueue.main.async {
+            BackupFiles.pickFolder { name, error in
+                callback.onDone(content: name, error: error)
+            }
+        }
+    }
+
+    func writeToBackupFolder(fileName: String, content: String, callback: BackupCallback) {
+        BackupFiles.writeToFolder(fileName: fileName, content: content) { error in
+            callback.onDone(content: error == nil ? fileName : nil, error: error)
         }
     }
 

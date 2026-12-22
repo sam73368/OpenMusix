@@ -41,6 +41,8 @@ interface PlatformServices : SongFiles {
 
     fun applyInterfaceStyle(style: Int)
 
+    fun keepScreenAwake(enabled: Boolean)
+
     fun pickCoverImage(callback: CoverImageCallback)
 
     fun coverDirectoryUrl(): String?
@@ -56,6 +58,14 @@ interface PlatformServices : SongFiles {
     )
 
     fun importBackup(callback: BackupCallback)
+
+    fun pickBackupFolder(callback: BackupCallback)
+
+    fun writeToBackupFolder(
+        fileName: String,
+        content: String,
+        callback: BackupCallback,
+    )
 
     fun alarmsSupported(): Boolean
 
@@ -176,6 +186,8 @@ object NoPlatformServices : PlatformServices {
 
     override fun applyInterfaceStyle(style: Int) = Unit
 
+    override fun keepScreenAwake(enabled: Boolean) = Unit
+
     override fun pickCoverImage(callback: CoverImageCallback) = callback.onPicked(null)
 
     override fun coverDirectoryUrl(): String? = null
@@ -191,6 +203,14 @@ object NoPlatformServices : PlatformServices {
     ) = callback.onDone(null, "Sauvegarde indisponible")
 
     override fun importBackup(callback: BackupCallback) = callback.onDone(null, "Restauration indisponible")
+
+    override fun pickBackupFolder(callback: BackupCallback) = callback.onDone(null, "Choix de dossier indisponible")
+
+    override fun writeToBackupFolder(
+        fileName: String,
+        content: String,
+        callback: BackupCallback,
+    ) = callback.onDone(null, "Sauvegarde indisponible")
 
     override fun alarmsSupported(): Boolean = false
 

@@ -48,7 +48,7 @@ struct ComposeView: UIViewControllerRepresentable {
     // Spelled out: the shared Kotlin framework exports its own `Context` model, which would
     // shadow SwiftUI's `Context` typealias here.
     func makeUIViewController(context: UIViewControllerRepresentableContext<ComposeView>) -> UIViewController {
-        MainViewControllerKt.MainViewController(engine: engine, platform: platform)
+        MainViewControllerKt.MainViewController(engine: engine, platform: platform, video: LoopingVideoFactory())
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: UIViewControllerRepresentableContext<ComposeView>) {}

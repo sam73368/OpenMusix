@@ -15,6 +15,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
+import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
+import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlockCategory
 
 @Serializable
 data class AppSettings(
@@ -33,6 +35,10 @@ data class AppSettings(
     val aiModel: String = "",
     val aiEndpoint: String = "",
     val translationLanguage: String = "French",
+    val canvas: Boolean = false,
+    val sponsorBlock: Boolean = true,
+    val sponsorCategories: List<String> = SponsorBlockCategory.entries.map { it.apiValue },
+    val sponsorApiUrl: String = SponsorBlock.DEFAULT_API_URL,
 )
 
 class SettingsStore(
