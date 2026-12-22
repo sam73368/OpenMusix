@@ -684,7 +684,6 @@
     <string name="custom_font">Fuente personalizada</string>
     <string name="custom_font_desc">Elige una fuente .ttf</string>
     <string name="custom_font_invalid">Elige una fuente .ttf</string>
-    <string name="player_background_style_v8_v9_desc">No disponible con los estilos de reproductor V8 y V9</string>
     <string name="haptics">Vibración</string>
     <string name="haptics_desc">Habilitar la retroalimentación háptica en elementos interactivos</string>
     <string name="lyrics_mode">Modo de letras</string>

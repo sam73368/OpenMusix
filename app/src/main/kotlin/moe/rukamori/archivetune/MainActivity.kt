@@ -2059,11 +2059,12 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(useDarkTheme, playerBottomSheetState.isExpanded, playerBackground, playerDesignStyle, aodModeEnabled) {
                         if (aodModeEnabled) return@LaunchedEffect
                         val isDarkStatusBar =
-                            // The Apple Music player draws its own dark background whatever the theme.
+                            // These players draw their own dark background whatever the theme.
                             if (playerBottomSheetState.isExpanded &&
                                 (
                                     playerBackground != PlayerBackgroundStyle.DEFAULT ||
-                                        playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC
+                                        playerDesignStyle == PlayerDesignStyle.APPLE_MUSIC ||
+                                        playerDesignStyle == PlayerDesignStyle.V7
                                 )
                             ) {
                                 true

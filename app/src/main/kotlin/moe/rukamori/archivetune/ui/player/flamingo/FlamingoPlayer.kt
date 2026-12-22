@@ -2408,12 +2408,13 @@ private fun Modifier.flamingoAlbumHeight(minControlsHeight: Dp): Modifier =
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 
-/** Bounds the square cover by the height too, so it never runs under the status bar or the title. */
+/** Bounds the square cover by the height too, centered, so it never runs under the status bar or the title. */
 private fun Modifier.fitSquare(): Modifier =
     layout { measurable, constraints ->
         val side = minOf(constraints.maxWidth, constraints.maxHeight)
         val placeable = measurable.measure(Constraints(maxWidth = side, maxHeight = side))
-        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width
+        layout(width, placeable.height) { placeable.place((width - placeable.width) / 2, 0) }
     }
 
 @Composable
@@ -4186,7 +4187,13 @@ private fun FlamingoPlayerControl(
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (playbackState == Player.STATE_BUFFERING && isPlayingLambda()) {
+                                val showBuffering = playbackState == Player.STATE_BUFFERING && isPlayingLambda()
+                                // The pause icon shrinks to fit inside the ring.
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (showBuffering) 0.55f else 1f,
+                                    label = "bufferingIconScale",
+                                )
+                                if (showBuffering) {
                                     PlaybackBufferingIndicator(
                                         color = Color.White,
                                         modifier = Modifier.fillMaxSize(),
@@ -4194,6 +4201,11 @@ private fun FlamingoPlayerControl(
                                 }
                                 AnimatedContent(
                                     targetState = isPlayingLambda(),
+                                    modifier =
+                                        Modifier.graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        },
                                     transitionSpec = {
                                         (scaleIn(initialScale = 0.3f) + fadeIn()).togetherWith(
                                             scaleOut(

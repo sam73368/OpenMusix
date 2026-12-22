@@ -723,7 +723,7 @@
     <string name="discord_url_source_custom">URL personnalisée</string>
     <string name="total_label">total</string>
     <string name="list_view">Affichage sous forme de liste</string>
-    <string name="player_background_style_v8_v9_desc">Non disponible avec les styles de lecteur V8 et V9</string>
+    <string name="player_design_option_unavailable">Non disponible avec le lecteur choisi</string>
     <string name="account_integrations_summary">Discord, Last.fm, Libre.fm, ListenBrainz</string>
     <string name="lyrics_mode">Mode paroles</string>
     <string name="all_artists_filter">Tous les artistes</string>

@@ -27,6 +27,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -1144,6 +1145,7 @@ private fun AppleMusicTrackHeader(
                 color = foregroundColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(),
             )
             Text(
                 text = artistText,
@@ -1151,6 +1153,7 @@ private fun AppleMusicTrackHeader(
                 color = foregroundColor.copy(alpha = 0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(),
             )
         }
 
@@ -1163,8 +1166,6 @@ private fun AppleMusicTrackHeader(
             onClick = onDismissClick,
         )
 
-        Spacer(modifier = Modifier.width(4.dp))
-
         AppleMusicHeaderIconButton(
             iconRes = if (isLiked) R.drawable.player_favorite else R.drawable.player_favorite_border,
             contentDescription = stringResource(
@@ -1173,8 +1174,6 @@ private fun AppleMusicTrackHeader(
             foregroundColor = foregroundColor,
             onClick = onToggleLike,
         )
-
-        Spacer(modifier = Modifier.width(4.dp))
 
         AppleMusicHeaderIconButton(
             iconRes = R.drawable.player_more_horiz,
