@@ -47,7 +47,10 @@ import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.plex.LocalPlex
 import moe.rukamori.archivetune.shared.plex.PlexStore
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.UserAgent
 import moe.rukamori.archivetune.shared.radio.LocalRadioFavorites
+import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.ui.screens.PlexAlbumScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlexArtistScreen
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
@@ -134,7 +137,8 @@ fun App(
     setSingletonImageLoaderFactory { context ->
         ImageLoader
             .Builder(context)
-            .components { add(KtorNetworkFetcherFactory()) }
+            // Wikimedia, where many radio logos are, refuses pictures to a client without a name.
+            .components { add(KtorNetworkFetcherFactory(httpClient = { HttpClient { install(UserAgent) { agent = RadioDirectory.USER_AGENT } } })) }
             .build()
     }
     CompositionLocalProvider(LocalLibrary provides library, LocalAccount provides account, LocalDownloads provides downloads, LocalSettings provides settings, LocalRadioFavorites provides radioFavorites, LocalPlex provides plex, LocalScrobble provides scrobble, LocalStats provides stats) {

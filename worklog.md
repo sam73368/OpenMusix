@@ -7885,6 +7885,18 @@ Work Log:
 Stage Summary: version 18.0. Not compiled locally; start-up gain not measured on a real TV.
 
 ---
+Task ID: RADIO-LOGOS-SEARCH
+Agent: Claude (Samy's fork)
+Task: Radio tab: missing logos, poor search, better page (Android, TV, iOS).
+Work Log:
+- `RadioSearch.kt` (same file on both platforms): folding, frequencies, typos, synonyms, ranking, duplicate removal, place aliases, genre filters, logo rules, picture size probe.
+- `RadioLogos`: known logos (curated list has 54 checked addresses) + discovery chain, remembered on the device. Wikimedia pictures were refused because of the default User-Agent.
+- Canadian directory (about 1,700 stations) indexed on the device; province sections use it with aliases ("QC", city names); US states filtered by whole word (Kansas/Arkansas).
+- `RadioScreen`: favorites and recent stations as cards (rows for favorites on TV, for the heart), genre chips, colored tile when there is no logo.
+- The ranking and the logo chain were checked with a script against the live directory and TuneIn. Nothing compiled locally. Tests in `RadioSearchTest` on both sides.
+Stage Summary: version 18.9, notes in release-notes/18.9.md.
+
+---
 Task ID: TV-CACHE-BUDGET
 Agent: Claude (Samy's fork)
 Task: TVs became slow everywhere, home screen included, until the song and image caches were turned off.

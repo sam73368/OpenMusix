@@ -49,7 +49,9 @@ import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.plex.PlexStore
 import moe.rukamori.archivetune.shared.plex.PlexSync
+import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
+import moe.rukamori.archivetune.shared.radio.RadioLogos
 import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
 import moe.rukamori.archivetune.shared.player.AudioEngine
@@ -84,6 +86,8 @@ fun MainViewController(
     val downloads = DownloadStore(platform, UserDefaultsStorage())
     val settings = SettingsStore(UserDefaultsStorage())
     val radioFavorites = RadioFavoritesStore(UserDefaultsStorage())
+    RadioDirectory.storage = FileStorage()
+    RadioLogos.shared = RadioLogos(FileStorage())
     val plex = PlexStore(platform, UserDefaultsStorage(), scope)
     PlexSync.shared = PlexSync(plex, FileStorage(), scope).also { it.start() }
     val autoMix = AutoMix(SongAnalyzer(engine, scope, FileStorage()))

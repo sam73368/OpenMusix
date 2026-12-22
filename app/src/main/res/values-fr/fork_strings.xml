@@ -194,7 +194,7 @@
     <string name="about_inspired_by_archivetune">Grandement inspiré d\'ArchiveTune · équipe d\'origine</string>
     <string name="radio_tab">Radio</string>
     <string name="radio_live">EN DIRECT</string>
-    <string name="radio_search_hint">Chercher une station au Canada ou aux États-Unis</string>
+    <string name="radio_search_hint">Nom, fréquence, ville ou style</string>
     <string name="radio_search_results">Résultats</string>
     <string name="radio_no_results">Aucune station trouvée</string>
     <string name="radio_loading_failed">Impossible de charger l\'annuaire des stations</string>
@@ -207,5 +207,8 @@
     <string name="radio_area_canada">Canada</string>
     <string name="radio_area_usa">États-Unis</string>
     <string name="radio_expand_section">Afficher les stations</string>
+    <string name="radio_genre_all">Tout</string>
+    <string name="radio_recents">Écoutées récemment</string>
+    <string name="radio_browse">Parcourir les stations</string>
     <string name="radio_collapse_section">Masquer les stations</string>
 </resources>

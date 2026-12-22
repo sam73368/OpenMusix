@@ -10,6 +10,7 @@ package moe.rukamori.archivetune.shared
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
+import moe.rukamori.archivetune.shared.radio.RadioSearch
 import moe.rukamori.archivetune.shared.radio.RadioStations
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.radio.toFavorite
@@ -32,8 +33,8 @@ class RadioTest {
 
     @Test
     fun foldsAccentsAndPunctuation() {
-        assertEquals("energie 94.3", RadioDirectory.fold("Énergie 94,3"))
-        assertEquals("ici premiere", RadioDirectory.fold("ICI Première!"))
+        assertEquals("energie 94.3", RadioSearch.fold("Énergie 94,3"))
+        assertEquals("ici premiere", RadioSearch.fold("ICI Première!"))
     }
 
     @Test

@@ -6,13 +6,18 @@
 package moe.rukamori.archivetune.radio
 
 import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import moe.rukamori.archivetune.App
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import timber.log.Timber
+import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
-import java.text.Normalizer
 import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -34,6 +39,7 @@ import java.util.concurrent.TimeUnit
 object RadioStreamResolver {
     private const val TAG = "Radio"
     private const val RESOLUTION_TTL_MS = 20 * 60 * 1000L
+    private const val INDEX_TTL_MS = 3 * 24 * 60 * 60 * 1000L
     private const val USER_AGENT = "OpenMusix/1.0 (Android; live radio)"
 
     private val directoryHosts =
@@ -75,6 +81,10 @@ object RadioStreamResolver {
             .callTimeout(6, TimeUnit.SECONDS)
             .build()
     }
+
+    private val canadaLock = Any()
+
+    @Volatile private var canada: List<DirectoryStation>? = null
 
     private data class Resolution(
         val url: String,
@@ -154,11 +164,8 @@ object RadioStreamResolver {
         station: RadioStation,
         results: List<DirectoryStation>,
     ): DirectoryStation? {
-        val wanted = fold(station.directoryQuery ?: station.name).split(' ').filter { it.isNotBlank() }
-        return results.firstOrNull { result ->
-            val name = fold(result.name)
-            wanted.all { token -> name.contains(token) }
-        }
+        val wanted = station.directoryQuery ?: station.name
+        return results.firstOrNull { RadioSearch.sameStation(wanted, it.name) }
     }
 
     private fun resolveDirectoryUuid(uuid: String): String? =
@@ -201,17 +208,69 @@ object RadioStreamResolver {
         return directoryGet(path)?.let(::parseStations).orEmpty()
     }
 
-    /** Search of the Radio tab: Canada first, then the United States. */
-    fun searchNorthAmerica(
-        query: String,
-        limit: Int = 40,
-    ): List<DirectoryStation> {
-        val seen = HashSet<String>()
-        return (search(query, limit, "CA") + search(query, limit, "US")).filter { seen.add(it.uuid) }
+    /**
+     * Every working Canadian station of the directory, kept on the device for [INDEX_TTL_MS]. It makes the
+     * search instant and tolerant to typos, and gives the curated stations their logos. Empty when the
+     * directory cannot be reached and no earlier copy exists. Blocking.
+     */
+    fun canadaIndex(): List<DirectoryStation> {
+        canada?.let { return it }
+        synchronized(canadaLock) {
+            canada?.let { return it }
+            val file = File(App.instance.cacheDir, "radio_directory_ca.json")
+            val fresh = file.exists() && System.currentTimeMillis() - file.lastModified() < INDEX_TTL_MS
+            val stored = if (fresh) readIndex(file) else emptyList()
+            if (stored.isNotEmpty()) return stored.also { canada = it }
+            val body = directoryGet("/json/stations/search?countrycode=CA&hidebroken=true&order=clickcount&reverse=true&limit=4000")
+            val downloaded = body?.let(::parseStations).orEmpty()
+            if (downloaded.isNotEmpty()) {
+                runCatching { file.writeText(body.orEmpty()) }
+                return downloaded.also { canada = it }
+            }
+            // An old list beats no list; not kept in memory, so the next call tries the network again.
+            return readIndex(file)
+        }
     }
 
-    /** The most listened stations of the Radio Browser directory located in Québec. */
-    fun quebecStations(limit: Int = 150): List<DirectoryStation> = regionStations(RadioRegion.QUEBEC_MORE, limit)
+    /** The Canadian stations already on the device: never waits for the network. */
+    fun canadaIndexIfReady(): List<DirectoryStation> = canada.orEmpty()
+
+    private fun readIndex(file: File): List<DirectoryStation> =
+        runCatching { if (file.exists()) parseStations(file.readText()) else emptyList() }.getOrDefault(emptyList())
+
+    /**
+     * Directory stations that may match [query], from anywhere in the world, unranked: [RadioSearch.rank]
+     * does the sorting. Null when the directory did not answer at all.
+     */
+    suspend fun searchCandidates(query: String): List<DirectoryStation>? =
+        coroutineScope {
+            val order = "&hidebroken=true&order=clickcount&reverse=true"
+            val names = RadioSearch.directoryNames(query)
+            val paths =
+                buildList {
+                    names.forEach { name ->
+                        add("/json/stations/search?name=${name.urlEncode()}&countrycode=US$order&limit=60")
+                        add("/json/stations/search?name=${name.urlEncode()}$order&limit=60")
+                        if (canada == null) add("/json/stations/search?name=${name.urlEncode()}&countrycode=CA$order&limit=100")
+                    }
+                    RadioSearch.directoryTags(query).forEach { tag ->
+                        add("/json/stations/search?tag=${tag.urlEncode()}&countrycode=US$order&limit=40")
+                    }
+                }
+            val answers = paths.map { path -> async(Dispatchers.IO) { directoryGet(path)?.let(::parseStations) } }.awaitAll()
+            if (answers.all { it == null }) null else answers.filterNotNull().flatten().distinctBy { it.uuid }
+        }
+
+    /** The most listened stations of one kind in a country that is not indexed on the device. */
+    fun genreStations(
+        genre: RadioGenre,
+        countryCode: String,
+        limit: Int = 100,
+    ): List<DirectoryStation>? =
+        directoryGet(
+            "/json/stations/search?tag=${genre.directoryTag.urlEncode()}&countrycode=$countryCode&hidebroken=true" +
+                "&order=clickcount&reverse=true&limit=$limit",
+        )?.let(::parseStations)
 
     /**
      * The most listened stations of the directory for a section of the Radio tab:
@@ -222,17 +281,30 @@ object RadioStreamResolver {
         limit: Int = 100,
     ): List<DirectoryStation> {
         val country = region.area.countryCode
+        if (country == "CA") {
+            val index = canadaIndex()
+            if (index.isNotEmpty()) {
+                return index
+                    .filter { station ->
+                        region.directoryTop || region.directoryStates.any { RadioPlaces.matches(station.city ?: station.name, it) }
+                    }.distinctBy { RadioSearch.identity(it.name) }
+                    .take(if (region == RadioRegion.QUEBEC_MORE) 300 else limit)
+            }
+        }
         val base = "&countrycode=$country&hidebroken=true&order=clickcount&reverse=true&limit=$limit"
-        val seen = HashSet<String>()
-        val lists =
+        val stations =
             if (region.directoryTop) {
-                listOf(directoryGet("/json/stations/search?$base")?.let(::parseStations).orEmpty())
+                directoryGet("/json/stations/search?$base")?.let(::parseStations).orEmpty()
             } else {
-                region.directoryStates.map { state ->
-                    directoryGet("/json/stations/search?state=${state.urlEncode()}$base")?.let(::parseStations).orEmpty()
+                region.directoryStates.flatMap { state ->
+                    // The directory looks for a piece of text: "Kansas" also returns Arkansas.
+                    directoryGet("/json/stations/search?state=${state.urlEncode()}$base")
+                        ?.let(::parseStations)
+                        .orEmpty()
+                        .filter { RadioPlaces.matches(it.city.orEmpty(), state) }
                 }
             }
-        return lists.flatten().filter { seen.add(it.uuid) }
+        return stations.distinctBy { it.uuid }.distinctBy { RadioSearch.identity(it.name) }
     }
 
     private fun directoryGet(path: String): String? {
@@ -270,18 +342,12 @@ object RadioStreamResolver {
                     tags = item.optString("tags").takeIf { it.isNotBlank() },
                     codec = item.optString("codec").takeIf { it.isNotBlank() },
                     bitrate = item.optInt("bitrate", 0),
+                    homepage = item.optString("homepage").takeIf { it.startsWith("http") },
+                    countryCode = item.optString("countrycode").uppercase(Locale.ROOT),
+                    popularity = item.optInt("votes", 0) + item.optInt("clickcount", 0) * 5,
                 )
             }
         }.getOrDefault(emptyList())
-
-    private fun fold(value: String): String =
-        Normalizer
-            .normalize(value, Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
-            .lowercase(Locale.ROOT)
-            .replace(',', '.')
-            .replace(Regex("[^a-z0-9.]+"), " ")
-            .trim()
 
     private fun String.urlEncode(): String = URLEncoder.encode(this, "UTF-8")
 }
