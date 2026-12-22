@@ -72,6 +72,9 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
+            implementation(compose.desktop.currentOs)
+            implementation("org.jetbrains.compose.ui:ui-test:1.12.1")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
         }
     }
 }

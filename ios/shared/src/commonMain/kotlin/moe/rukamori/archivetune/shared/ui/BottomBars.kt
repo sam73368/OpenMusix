@@ -235,6 +235,7 @@ fun MiniPlayer(
     val index by player.currentIndex.collectAsState()
     val isPlaying by player.isPlaying.collectAsState()
     val isBuffering by player.isBuffering.collectAsState()
+    val error by player.error.collectAsState()
     val song = queue.getOrNull(index) ?: return
     val scheme = MaterialTheme.colorScheme
     val threshold = with(LocalDensity.current) { 56.dp.toPx() }
@@ -278,9 +279,9 @@ fun MiniPlayer(
             Column {
                 Text(shown.title, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, maxLines = 1, modifier = Modifier.basicMarquee())
                 Text(
-                    shown.artists.joinToString { it.name },
+                    if (error != null && shown.id == song.id) "Lecture impossible" else shown.artists.joinToString { it.name },
                     style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
+                    color = if (error != null && shown.id == song.id) scheme.error else scheme.onSurfaceVariant,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(),
                 )

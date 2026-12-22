@@ -1,0 +1,212 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared
+
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.InternalTestApi
+import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.runBlocking
+import moe.rukamori.archivetune.innertube.SearchFilter
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.AlbumItem
+import moe.rukamori.archivetune.shared.automix.AutoMixPlan
+import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.platform.ArtworkPixelsCallback
+import moe.rukamori.archivetune.shared.platform.NoPlatformServices
+import moe.rukamori.archivetune.shared.platform.PlatformServices
+import moe.rukamori.archivetune.shared.player.AudioEngine
+import moe.rukamori.archivetune.shared.player.AudioEngineListener
+import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.player.PlayerTrack
+import moe.rukamori.archivetune.shared.theme.AppFont
+import java.awt.Image
+import java.awt.image.BufferedImage
+import java.io.File
+import java.net.URI
+import javax.imageio.ImageIO
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+
+/**
+ * Draws the main screens at the size of an iPhone 15 with live YouTube Music content, so that a
+ * change of look can be compared with Android's screenshots. Pictures land in build/screens.
+ */
+@OptIn(ExperimentalTestApi::class, InternalTestApi::class)
+class ScreenPicturesTest {
+    private class SilentEngine : AudioEngine {
+        private var listener: AudioEngineListener? = null
+
+        override fun setListener(listener: AudioEngineListener) {
+            this.listener = listener
+        }
+
+        override fun load(
+            track: PlayerTrack,
+            autoplay: Boolean,
+        ) {
+            listener?.onPlaybackStateChanged(isPlaying = true, isBuffering = false)
+            listener?.onProgress(POSITION_MS, track.durationMs)
+        }
+
+        override fun play() = Unit
+
+        override fun pause() = Unit
+
+        override fun seekTo(positionMs: Long) = Unit
+
+        override fun stop() = Unit
+
+        override fun setPlaybackRate(rate: Float) = Unit
+
+        override fun preload(track: PlayerTrack) = Unit
+
+        override fun fadeIntoNextLoad(seconds: Float) = Unit
+
+        override fun armMix(
+            track: PlayerTrack,
+            plan: AutoMixPlan,
+        ): Boolean = false
+
+        override fun setEqualizer(
+            enabled: Boolean,
+            gainsDb: FloatArray,
+            preampDb: Float,
+            bassBoostDb: Float,
+            balance: Float,
+        ) = Unit
+
+        override fun setQueueNavigation(
+            hasNext: Boolean,
+            hasPrevious: Boolean,
+        ) = Unit
+    }
+
+    private object Platform : PlatformServices by NoPlatformServices {
+        override fun loadArtworkPixels(
+            url: String,
+            callback: ArtworkPixelsCallback,
+        ) {
+            val picture = runCatching { ImageIO.read(URI(url).toURL()) }.getOrNull() ?: return callback.onPixels(null)
+            val small = BufferedImage(SAMPLE, SAMPLE, BufferedImage.TYPE_INT_ARGB)
+            small.createGraphics().drawImage(picture, 0, 0, SAMPLE, SAMPLE, null)
+            callback.onPixels(small.getRGB(0, 0, SAMPLE, SAMPLE, null, 0, SAMPLE))
+        }
+    }
+
+    private val folder = File("build/screens").apply { mkdirs() }
+    private val pictures = mutableListOf<BufferedImage>()
+
+    private fun SkikoComposeUiTest.settle(steps: Int) =
+        repeat(steps) {
+            mainClock.advanceTimeBy(STEP_MS)
+            Thread.sleep(STEP_MS)
+        }
+
+    private fun SkikoComposeUiTest.picture(
+        name: String,
+        steps: Int = 80,
+        go: () -> Unit = {},
+    ) {
+        runCatching(go).onFailure { println("screen $name: ${it.message?.lineSequence()?.firstOrNull()}") }
+        settle(steps)
+        val drawn = captureToImage().toAwtImage()
+        val flat = BufferedImage(drawn.width, drawn.height, BufferedImage.TYPE_INT_RGB)
+        flat.createGraphics().drawImage(drawn, 0, 0, null)
+        ImageIO.write(flat, "png", File(folder, "${pictures.size.toString().padStart(2, '0')}-$name.png"))
+        pictures += flat
+    }
+
+    private fun SkikoComposeUiTest.tapText(text: String) = onAllNodesWithText(text).onFirst().performClick()
+
+    private fun SkikoComposeUiTest.tapTab(text: String) = onAllNodesWithText(text).onLast().performClick()
+
+    private fun SkikoComposeUiTest.tapButton(label: String) = onAllNodesWithContentDescription(label).onLast().performClick()
+
+    private fun writeSheet() {
+        val rows = (pictures.size + COLUMNS - 1) / COLUMNS
+        val sheet = BufferedImage(COLUMNS * WIDTH, rows * HEIGHT, BufferedImage.TYPE_INT_RGB)
+        val canvas = sheet.createGraphics()
+        pictures.forEachIndexed { index, picture ->
+            val small = picture.getScaledInstance(WIDTH - GAP, HEIGHT - GAP, Image.SCALE_AREA_AVERAGING)
+            canvas.drawImage(small, index % COLUMNS * WIDTH, index / COLUMNS * HEIGHT, null)
+        }
+        ImageIO.write(sheet, "jpg", File(folder, "sheet.jpg"))
+    }
+
+    @Test
+    fun drawsTheMainScreens() {
+        AppFont.family = FontFamily(Font(File("../iosApp/iosApp/Fonts/poppins.ttf")))
+        val songs =
+            runBlocking {
+                val album = YouTube.search("Bigflo et Oli La vie de rêve", SearchFilter.FILTER_ALBUM).getOrThrow().items.filterIsInstance<AlbumItem>().first()
+                YouTube.album(album.browseId).getOrThrow().songs
+            }
+        val library = LibraryStore(InMemoryStorage())
+        songs.take(8).forEach(library::recordPlay)
+        val player = PlayerController(SilentEngine(), MainScope())
+        SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 10.minutes, Density(2f)).runTest {
+            mainClock.autoAdvance = false
+            setContent { App(player = player, platform = Platform, library = library) }
+            picture("accueil", steps = 160)
+            picture("reglages") { tapButton("Paramètres") }
+            picture("apparence", steps = 30) { tapText("Apparence") }
+            tapBack()
+            tapBack()
+            picture("bibliotheque", steps = 40) { tapTab("Bibliothèque") }
+            picture("radio", steps = 60) { tapTab("Radio") }
+            picture("recherche", steps = 60) { tapTab("Recherche") }
+            picture("resultats", steps = 160) {
+                onNode(hasSetTextAction()).performTextInput("Bigflo & Oli")
+                onNode(hasSetTextAction()).performImeAction()
+            }
+            picture("artiste", steps = 160) { onAllNodesWithText("Bigflo & Oli")[1].performClick() }
+            picture("album", steps = 160) { tapText("La vie de rêve") }
+            picture("album-en-lecture", steps = 60) { runOnUiThread { player.playQueue(songs, 1, "La vie de rêve") } }
+            picture("lecteur", steps = 100) { onAllNodesWithText(songs[1].title).onLast().performClick() }
+            picture("paroles", steps = 160) { tapButton("Paroles") }
+            picture("file", steps = 60) {
+                tapButton("Fermer les paroles")
+                settle(20)
+                tapButton("File d'attente")
+            }
+        }
+        writeSheet()
+        assertTrue(pictures.isNotEmpty())
+    }
+
+    private fun SkikoComposeUiTest.tapBack() {
+        runCatching { tapButton("Retour") }.onFailure { println("no back button") }
+        settle(15)
+    }
+
+    private companion object {
+        const val WIDTH = 393
+        const val HEIGHT = 852
+        const val COLUMNS = 6
+        const val GAP = 8
+        const val SAMPLE = 48
+        const val STEP_MS = 50L
+        const val POSITION_MS = 42_000L
+    }
+}

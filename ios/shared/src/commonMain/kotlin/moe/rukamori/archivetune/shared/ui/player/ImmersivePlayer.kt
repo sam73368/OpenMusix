@@ -111,7 +111,7 @@ internal fun ImmersiveBackdrop(
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.22f),
+                        0f to Color.Black.copy(alpha = 0.45f),
                         0.18f to Color.Transparent,
                         0.40f to palette.bottom.copy(alpha = 0f),
                         0.60f to palette.bottom.copy(alpha = 0.18f),
