@@ -115,7 +115,7 @@ fun SongRow(
     index: Int? = null,
     showThumbnail: Boolean = true,
     onMore: (() -> Unit)? = null,
-) {
+) = SwipeToQueue(song) {
     Row(
         modifier =
             modifier

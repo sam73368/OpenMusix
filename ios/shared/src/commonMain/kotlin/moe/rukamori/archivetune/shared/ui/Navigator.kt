@@ -67,6 +67,8 @@ sealed interface Screen {
 
     data object PlexSongs : Screen
 
+    data object PlaybackSettings : Screen
+
     data class Browse(
         val browseId: String,
         val params: String?,
@@ -114,8 +116,10 @@ sealed interface Screen {
 }
 
 /** Minimal per-tab back stack (each tab keeps its own history, like the Android app). */
-class Navigator {
-    var tab = mutableStateOf(Tab.HOME)
+class Navigator(
+    startTab: Tab = Tab.HOME,
+) {
+    var tab = mutableStateOf(startTab)
         private set
 
     private val stacks: Map<Tab, MutableList<Screen>> = Tab.entries.associateWith { mutableStateListOf() }
