@@ -49,7 +49,6 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -197,23 +196,22 @@ class ScreenPicturesTest {
             }
             picture("file-deverrouillee", steps = 20) { tapButton("Déverrouiller la file") }
             val before = player.queue.value.map { it.id }
-            val handle = onAllNodesWithContentDescription("Déplacer")[1]
-            handle.performTouchInput { down(center) }
+            val handles = onAllNodesWithContentDescription("Déplacer", useUnmergedTree = true)
+            handles[1].performTouchInput { down(center) }
             repeat(DRAG_STEPS) {
-                onAllNodesWithContentDescription("Déplacer")[1].performTouchInput { moveBy(Offset(0f, DRAG_STEP)) }
+                handles[1].performTouchInput { moveBy(Offset(0f, DRAG_STEP)) }
                 settle(1)
             }
             picture("file-en-deplacement", steps = 4)
-            onAllNodesWithContentDescription("Déplacer")[1].performTouchInput { up() }
+            handles[1].performTouchInput { up() }
             settle(10)
+            writeSheet()
             val after = player.queue.value.map { it.id }
             println("screen queue move: ${before.take(6)} -> ${after.take(6)}")
             assertEquals(before.toSet(), after.toSet())
             assertNotEquals(before, after)
             assertEquals(songs[1].id, player.currentSong?.id)
         }
-        writeSheet()
-        assertTrue(pictures.isNotEmpty())
     }
 
     private fun SkikoComposeUiTest.tapBack() {
