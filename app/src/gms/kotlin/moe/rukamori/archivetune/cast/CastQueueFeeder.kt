@@ -164,7 +164,7 @@ internal class CastQueueFeeder(
 
     fun drainBacklog(): Pair<List<MediaItem>, List<MediaItem>> {
         val before = prepends.toList().asReversed().flatten()
-        val after = inserts.filter { it.index == null }.flatMap { it.items }
+        val after = inserts.flatMap { it.items }
         cancel()
         return before to after
     }
@@ -269,7 +269,7 @@ internal class CastQueueForwardingPlayer(
         startIndex: Int,
         startPositionMs: Long,
     ): Boolean {
-        if (!isRemoteActive() || items.size <= CastQueuePlan.PREVIOUS_ITEMS + CastQueuePlan.NEXT_ITEMS + 1) {
+        if (!isRemoteActive() || items.isEmpty()) {
             feeder.cancel()
             return false
         }
@@ -303,67 +303,81 @@ internal class CastQueueForwardingPlayer(
     }
 
     override fun setMediaItem(mediaItem: MediaItem) {
-        feeder.cancel()
-        super.setMediaItem(mediaItem)
+        if (!windowed(listOf(mediaItem), 0, C.TIME_UNSET)) super.setMediaItem(mediaItem)
     }
 
     override fun setMediaItem(
         mediaItem: MediaItem,
         resetPosition: Boolean,
     ) {
-        feeder.cancel()
-        super.setMediaItem(mediaItem, resetPosition)
+        val startPosition = if (resetPosition) C.TIME_UNSET else currentPosition
+        if (!windowed(listOf(mediaItem), 0, startPosition)) super.setMediaItem(mediaItem, resetPosition)
     }
 
     override fun setMediaItem(
         mediaItem: MediaItem,
         startPositionMs: Long,
     ) {
-        feeder.cancel()
-        super.setMediaItem(mediaItem, startPositionMs)
+        if (!windowed(listOf(mediaItem), 0, startPositionMs)) super.setMediaItem(mediaItem, startPositionMs)
     }
+
+    override fun addMediaItem(mediaItem: MediaItem) = addMediaItems(listOf(mediaItem))
+
+    override fun addMediaItem(
+        index: Int,
+        mediaItem: MediaItem,
+    ) = addMediaItems(index, listOf(mediaItem))
 
     override fun addMediaItems(mediaItems: List<MediaItem>) {
         if (!isRemoteActive()) {
             super.addMediaItems(mediaItems)
             return
         }
+        if (mediaItems.isEmpty()) return
         if (feeder.isFeeding) {
             feeder.enqueue(null, mediaItems)
             return
         }
-        if (mediaItems.size <= CastQueuePlan.CHUNK_SIZE) {
-            super.addMediaItems(mediaItems)
+        if (mediaItemCount == 0) {
+            Timber.tag("Cast").i("Receiver queue is empty, loading %d added songs", mediaItems.size)
+            windowed(mediaItems, 0, C.TIME_UNSET)
             return
         }
         val countBefore = mediaItemCount
-        super.addMediaItems(mediaItems.subList(0, CastQueuePlan.CHUNK_SIZE).toList())
-        startAppending(null, mediaItems.subList(CastQueuePlan.CHUNK_SIZE, mediaItems.size).toList(), countBefore)
+        val first = mediaItems.take(CastQueuePlan.CHUNK_SIZE)
+        super.addMediaItems(first)
+        startAppending(null, mediaItems.drop(first.size), countBefore + first.size)
     }
 
     override fun addMediaItems(
         index: Int,
         mediaItems: List<MediaItem>,
     ) {
-        if (!isRemoteActive() || mediaItems.size <= CastQueuePlan.CHUNK_SIZE) {
+        if (!isRemoteActive()) {
             super.addMediaItems(index, mediaItems)
             return
         }
+        if (mediaItems.isEmpty()) return
         if (feeder.isFeeding) {
-            super.addMediaItems(index, mediaItems.subList(0, CastQueuePlan.CHUNK_SIZE).toList())
-            feeder.enqueue(index + CastQueuePlan.CHUNK_SIZE, mediaItems.subList(CastQueuePlan.CHUNK_SIZE, mediaItems.size).toList())
+            feeder.enqueue(index, mediaItems)
+            return
+        }
+        if (mediaItemCount == 0) {
+            Timber.tag("Cast").i("Receiver queue is empty, loading %d added songs", mediaItems.size)
+            windowed(mediaItems, 0, C.TIME_UNSET)
             return
         }
         val countBefore = mediaItemCount
-        super.addMediaItems(index, mediaItems.subList(0, CastQueuePlan.CHUNK_SIZE).toList())
-        startAppending(index + CastQueuePlan.CHUNK_SIZE, mediaItems.subList(CastQueuePlan.CHUNK_SIZE, mediaItems.size).toList(), countBefore)
+        val first = mediaItems.take(CastQueuePlan.CHUNK_SIZE)
+        super.addMediaItems(index, first)
+        startAppending(index + first.size, mediaItems.drop(first.size), countBefore + first.size)
     }
 
     private fun startAppending(
         index: Int?,
         rest: List<MediaItem>,
-        countBeforeFirstChunk: Int,
+        expectedCount: Int,
     ) {
-        feeder.startAppending(wrappedPlayer, countBeforeFirstChunk + CastQueuePlan.CHUNK_SIZE, index, rest)
+        feeder.startAppending(wrappedPlayer, expectedCount, index, rest)
     }
 }

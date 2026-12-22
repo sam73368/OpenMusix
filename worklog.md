@@ -7943,3 +7943,13 @@ Work Log:
 - The macOS steps moved to `.github/workflows/ios_app.yml`, which takes the runner as an input. `build_ios.yml` calls it with `macos-26`, then with `macos-26-intel` only when no runner picked the first call up (its `started` output stays empty).
 - 17.9 was released without an IPA for that reason. Nothing compiled locally.
 Stage Summary: part of 19.4.
+
+---
+Task ID: CAST-QUEUE-RELIABILITY
+Agent: Claude (Samy's fork)
+Task: While casting, a new album after the queue ended put only 2 songs in the queue; make casting as reliable as possible.
+Work Log:
+- Cause: `MusicService.playQueue` sets the tapped song, then `addMediaItems(0, before)` + `addMediaItems(after)` once the album loads. `RemoteCastPlayer.addMediaItemsInternal` returns without doing anything while `getMediaStatus()` is null (receiver idle after the queue finished, or the new load not acknowledged yet), so the adds were lost.
+- `CastQueueForwardingPlayer`: every load while casting goes through `CastQueuePlan` + `CastQueueFeeder` (load confirmation and retries even for 1 song), adds during feeding are queued with their index, adds on an empty receiver queue load the songs, single `addMediaItem` overloads routed too; `drainBacklog` returns index inserts as well.
+- Nothing compiled locally.
+Stage Summary: version 19.6, notes in release-notes/19.6.md.
