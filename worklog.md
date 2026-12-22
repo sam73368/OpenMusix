@@ -7883,3 +7883,16 @@ Work Log:
 - BotGuard: the WebView package loads on a background thread, and the pre-warm waits 20 s on TV and no longer blocks the auth-state collector.
 - iOS: no change. Its library already shows failed downloads, it has no "clear queue", and its UI is in French.
 Stage Summary: version 18.0. Not compiled locally; start-up gain not measured on a real TV.
+
+---
+Task ID: TV-CACHE-BUDGET
+Agent: Claude (Samy's fork)
+Task: TVs became slow everywhere, home screen included, until the song and image caches were turned off.
+Work Log:
+- Finding, from the code (no device log): defaults were 1 GB songs + 512 MB images + 512 MB video on every device, songs in `filesDir`, which Android never reclaims. No check of the free space. Smart Trimmer itself only runs once per service start or setting change.
+- `storage/CacheBudget.kt`: smaller TV defaults (256/128/128 MB) and, on TV only, a free-space reserve (15 % of the volume, 500 MB to 2 GB). `SafeLruCacheEvictor` takes a dynamic limit, refreshed every 30 s and ignored while the index loads. `MusicService` trims once, 20 s after start.
+- Song cache off (0): no write sink and no preload; files used to be written, then evicted at once.
+- Preload skips a file larger than a quarter of the cache limit.
+- iOS: no song cache and Coil's default image cache, nothing to port.
+- Tests: `CacheBudgetTest`, `SafeLruCacheEvictorTest`. Nothing compiled locally.
+Stage Summary: version 18.1, notes in release-notes/18.1.md.
