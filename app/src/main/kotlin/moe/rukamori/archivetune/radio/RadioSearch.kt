@@ -511,13 +511,20 @@ object RadioLogoRules {
     fun tuneInUrl(encodedQuery: String): String =
         "https://opml.radiotime.com/Search.ashx?query=$encodedQuery&types=station&formats=mp3,aac,hls&render=json"
 
-    private val callSign = Regex("[ckw][a-z]{3}")
+    private val callSign = Regex("c[bf-ky][a-z]{2}|[kw][a-z]{3}")
+
+    /** Starts that no word has, so the sign is believed even in lower case. */
+    private val obviousSign = Regex("c[bfgjk][a-z]{2}")
 
     /** The picture TuneIn shows for a station without one. */
     private const val NO_LOGO = "/s0q."
     private val quoted = Regex("[\"“]([^\"”]{3,})[\"”]")
     private val stationId = Regex("/(s[0-9]+)")
     private val frequency = Regex("(8[7-9]|9[0-9]|10[0-8])\\.[0-9]")
+
+    /** The call signs in [name]. "Calm" and "Kiss" are words: most signs must be in capitals to count. */
+    private fun callSigns(name: String): List<String> =
+        RadioSearch.tokens(name).filter { obviousSign.matches(it) || (callSign.matches(it) && it.uppercase() in name) }
 
     /**
      * The other names of a directory entry such as `CKGF 102.3 "Juice FM" Grand Forks, BC`: its nickname
@@ -531,7 +538,7 @@ object RadioLogoRules {
                 if (number == null || number in RadioSearch.tokens(text)) text else "$text $number"
             }
         val short = name.split(" - ", " | ", "(", "[", "\"", ", ").first().trim()
-        return listOfNotNull(nickname, short.takeIf { it.length >= 3 }, words.firstOrNull { callSign.matches(it) }?.uppercase())
+        return listOfNotNull(nickname, short.takeIf { it.length >= 3 }, callSigns(name).firstOrNull()?.uppercase())
     }
 
     fun tuneInQueries(vararg names: String): List<String> = names.flatMap(::variants).distinctBy { RadioSearch.fold(it) }.take(4)
@@ -547,11 +554,11 @@ object RadioLogoRules {
         val real = results.filterNot { NO_LOGO in it.second }.map { (text, logo) -> text.substringBefore(" - Not Supported") to logo }
         val precise = names.flatMap(::variants).filter { isPrecise(it) }
         val full = (names + precise).map { RadioSearch.identity(it) }
-        val signs = names.flatMap { RadioSearch.tokens(it) }.filter { callSign.matches(it) }
+        val signs = names.flatMap(::callSigns)
         val match =
             real.firstOrNull { (text, _) -> RadioSearch.identity(text) in full }
                 ?: real.firstOrNull { (text, _) ->
-                    val otherSign = signs.isNotEmpty() && RadioSearch.tokens(text).any { callSign.matches(it) && it !in signs }
+                    val otherSign = signs.isNotEmpty() && callSigns(text).any { it !in signs }
                     !otherSign && (names.filter { isPrecise(it) } + precise).any { RadioSearch.sameStation(it, text) }
                 }
         return match?.second?.let(::larger)
@@ -589,14 +596,14 @@ object RadioLogoRules {
     /** Has a call sign, a frequency, or at least two words of its own. */
     private fun isPrecise(name: String): Boolean {
         val words = RadioSearch.identity(name).split(' ').filter { it.isNotEmpty() }
-        return words.size >= 2 || RadioSearch.tokens(name).any { callSign.matches(it) || frequency.matches(it) }
+        return words.size >= 2 || callSigns(name).isNotEmpty() || RadioSearch.tokens(name).any { frequency.matches(it) }
     }
 
     /** Shown while there is no logo: the frequency when the name has one, else the call sign or initials. */
     fun initials(name: String): String {
         val words = RadioSearch.tokens(name)
         words.firstOrNull { frequency.matches(it) }?.let { return it.replace('.', ',') }
-        words.firstOrNull { callSign.matches(it) }?.let { return it.uppercase() }
+        callSigns(name).firstOrNull()?.let { return it.uppercase() }
         val useful = RadioSearch.wantedTokens(name)
         return when {
             useful.isEmpty() -> "FM"

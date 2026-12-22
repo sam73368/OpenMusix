@@ -92,6 +92,7 @@ class RadioSearchTest {
             RadioLogoRules.pick(listOf("CKOI", "CKOI 96,9"), listOf("Nova 96.9" to other, "96.9 CKOI - Not Supported" to image)),
         )
         assertNull(RadioLogoRules.pick(listOf("Calm Radio - Opera"), listOf("Calm" to other)))
+        assertNull(RadioLogoRules.pick(listOf("Kiss Radio - Jazz"), listOf("Kiss" to other)))
         assertNull(RadioLogoRules.pick(listOf("CKOI"), listOf("CKOI" to "http://cdn-radiotime-logos.tunein.com/s0q.png")))
         assertTrue("Juice FM 102.3" in RadioLogoRules.tuneInQueries("CKGF 102.3 \"Juice FM\" Grand Forks, BC"))
         assertEquals("s24774", RadioLogoRules.tuneInId(image))
