@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.player.spatialflow
 
+import androidx.compose.ui.res.stringResource
 import moe.rukamori.archivetune.ui.theme.isAppInDarkTheme
 import android.graphics.Bitmap
 import android.os.Build
@@ -245,9 +246,7 @@ internal fun SplitLikeDislikeChip(
 ) {
     val backgroundColor = contentColor.copy(alpha = if (isDark) 0.08f else 0.06f)
     val displayLikesText =
-        remember(likesCount) {
-            likesCount.ifBlank { "Like" }
-        }
+        likesCount.ifBlank { stringResource(R.string.action_like) }
 
     Row(
         modifier =
@@ -272,7 +271,7 @@ internal fun SplitLikeDislikeChip(
                     painterResource(
                         id = if (isLiked) R.drawable.spatialflow_ic_thumbup else R.drawable.spatialflow_ic_outline_thumbup,
                     ),
-                contentDescription = "Like",
+                contentDescription = stringResource(R.string.action_like),
                 tint = if (isLiked) accentColor else contentColor.copy(alpha = 0.8f),
                 modifier = Modifier.size(18.dp),
             )
@@ -307,7 +306,7 @@ internal fun SplitLikeDislikeChip(
                     painterResource(
                         id = if (isDisliked) R.drawable.spatialflow_ic_thumbdown else R.drawable.spatialflow_ic_outline_thumbdown,
                     ),
-                contentDescription = "Dislike",
+                contentDescription = stringResource(R.string.player_dislike),
                 tint = if (isDisliked) accentColor else contentColor.copy(alpha = 0.8f),
                 modifier = Modifier.size(18.dp),
             )
@@ -529,7 +528,7 @@ internal fun LyricsMetadataFooter(
 
         if (!selectedProvider.isNullOrBlank()) {
             Text(
-                text = "Lyrics by $selectedProvider",
+                text = stringResource(R.string.lyrics_by_provider, selectedProvider.orEmpty()),
                 style = metaStyle,
                 maxLines = 1,
             )

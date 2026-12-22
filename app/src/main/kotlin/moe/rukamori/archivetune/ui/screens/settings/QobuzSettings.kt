@@ -353,7 +353,7 @@ fun QobuzSettings(navController: NavController, scrollTo: String? = null) {
                 OutlinedTextField(
                     value = editLabel,
                     onValueChange = { editLabel = it },
-                    label = { Text("Account") },
+                    label = { Text(stringResource(R.string.account)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -361,7 +361,7 @@ fun QobuzSettings(navController: NavController, scrollTo: String? = null) {
                 OutlinedTextField(
                     value = editUserId,
                     onValueChange = { editUserId = it },
-                    label = { Text("User ID") },
+                    label = { Text(stringResource(R.string.source_user_id)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -391,11 +391,11 @@ fun QobuzSettings(navController: NavController, scrollTo: String? = null) {
                     onToggleReveal = { revealAppSecret = !revealAppSecret },
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("Status", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.source_status), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(2.dp))
                 Text(statusLabel, style = MaterialTheme.typography.bodyMedium, color = statusColor)
                 Spacer(Modifier.height(10.dp))
-                Text("Subscription", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.source_subscription), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = token.subscription.ifBlank { stringResource(R.string.qobuz_token_status_unknown) },
@@ -443,13 +443,13 @@ fun QobuzSettings(navController: NavController, scrollTo: String? = null) {
                             modifier = Modifier.align(Alignment.CenterHorizontally),
                         )
                         Spacer(Modifier.height(16.dp))
-                        Text("Instance URL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.source_instance_url), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Text(instance, style = MaterialTheme.typography.bodyMedium)
                         val status = healthStatus[instance]
                         if (status != null) {
                             Spacer(Modifier.height(12.dp))
-                            Text("Status", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.source_status), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(2.dp))
                             Text(labelFor(status, healthLatency[instance]), style = MaterialTheme.typography.bodyMedium)
                         }

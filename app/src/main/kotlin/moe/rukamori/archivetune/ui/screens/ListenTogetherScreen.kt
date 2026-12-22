@@ -773,7 +773,7 @@ private fun ConnectionStatusCard(
                             modifier = Modifier.padding(vertical = 12.dp)
                         ) {
                             Text(
-                                text = "Reconnect",
+                                text = stringResource(R.string.listen_together_reconnect),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )

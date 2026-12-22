@@ -183,22 +183,22 @@ fun ListenTogetherSettings(
                 is ListenTogetherEvent.RoomCreated -> {
                 }
                 is ListenTogetherEvent.JoinApproved -> {
-                    Toast.makeText(context, "Joined room: ${event.roomCode}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.listen_together_toast_joined, event.roomCode), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.JoinRejected -> {
-                    Toast.makeText(context, "Join rejected: ${event.reason}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.listen_together_toast_rejected, event.reason), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.JoinRequestReceived -> {
-                    Toast.makeText(context, "${event.username} wants to join", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.listen_together_join_request_notification, event.username), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.Kicked -> {
-                    Toast.makeText(context, "Kicked: ${event.reason}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.listen_together_toast_kicked, event.reason), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.ConnectionError -> {
-                    Toast.makeText(context, "Connection error: ${event.error}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.listen_together_toast_connection_error, event.error), Toast.LENGTH_SHORT).show()
                 }
                 is ListenTogetherEvent.ServerError -> {
-                    Toast.makeText(context, "Error: ${event.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.listen_together_toast_error, event.message), Toast.LENGTH_SHORT).show()
                 }
                 else -> {}
             }
@@ -401,7 +401,7 @@ fun ListenTogetherSettings(
         moe.rukamori.archivetune.ui.component.AvatarBottomSheet(
             avatarOptions = avatarOptions,
             selectedAvatarIndex = avatarIndex,
-            title = "Choose Avatar",
+            title = stringResource(R.string.listen_together_choose_avatar),
             onAvatarSelected = { index ->
                 avatarIndex = index
                 showAvatarPicker = false

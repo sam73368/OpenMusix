@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_user_id">ID utilisateur</string>
+    <string name="source_country">Pays</string>
+    <string name="source_access_token">Jeton d\'accès</string>
+    <string name="source_status">État</string>
+    <string name="source_subscription">Abonnement</string>
+    <string name="source_instance_url">Adresse de l\'instance</string>
+    <string name="listen_together_toast_joined">Salon rejoint : %1$s</string>
+    <string name="listen_together_toast_rejected">Demande refusée : %1$s</string>
+    <string name="listen_together_toast_kicked">Exclu du salon : %1$s</string>
+    <string name="listen_together_toast_connection_error">Erreur de connexion : %1$s</string>
+    <string name="listen_together_toast_error">Erreur : %1$s</string>
+    <string name="listen_together_choose_avatar">Choisir un avatar</string>
+    <string name="listen_together_reconnect">Se reconnecter</string>
+    <string name="new_releases_unavailable">Les nouveautés sont indisponibles pour le moment</string>
+    <string name="new_releases_unavailable_desc">OpenMusix n\'a pas pu charger cette section de YouTube Music. Réessaie plus tard.</string>
+    <string name="telegram_bot_not_found">Bot introuvable. Touche pour revenir.</string>
+    <string name="eq_native_desc">Égaliseur graphique à 15 bandes (±8 dB), appliqué à toutes les chansons.</string>
+    <string name="eq_clarity">Clarté Studio Master</string>
+    <string name="eq_clarity_desc">Retire les grondements et le son étouffé, ajoute de la présence et de l’air, recentre les basses et ajoute de légères harmoniques.</string>
+    <string name="eq_clarity_preset">Préréglage de clarté</string>
+    <string name="eq_atmos_bypass">Ignorer le Dolby Atmos</string>
+    <string name="eq_atmos_bypass_desc">Désactive l\'effet de clarté pendant la lecture d\'un contenu Atmos.</string>
+    <string name="import_preparing">Préparation de l\'importation…</string>
+    <string name="import_progress">Importation : %1$d/%2$d\nÉchecs : %3$d</string>
+    <string name="import_syncing">Synchronisation avec YouTube Music…</string>
+    <string name="import_creating_remote">Création de la playlist sur YouTube Music…</string>
+    <string name="import_complete">Importation terminée</string>
+    <string name="import_total">Total traité : %1$d</string>
+    <string name="import_success">Importées : %1$d</string>
+    <string name="import_failed_count">Échecs : %1$d</string>
+    <string name="import_failed_items">Chansons non importées :</string>
+    <string name="player_dislike">Je n\'aime pas</string>
+    <string name="lyrics_by_provider">Paroles : %1$s</string>
+    <string name="player_playing_from">Lecture depuis</string>
+    <string name="drag_to_reorder">Glisser pour réorganiser</string>
+    <string name="synced_lyrics_suffix">Paroles synchronisées</string>
+    <string name="close_lyrics">Fermer les paroles</string>
+    <string name="open_lyrics">Ouvrir les paroles</string>
+    <string name="lyrics_unavailable_title">Aucune parole trouvée</string>
+    <string name="lyrics_unavailable_desc">Les paroles de cette chanson ne sont pas encore disponibles.</string>
+    <string name="lyrics_interlude">Interlude</string>
+    <string name="downloading_percent">Téléchargement %1$d %%</string>
+    <string name="sleep_timer_active_end">Active : arrêt à la fin de la chanson</string>
+    <string name="sleep_timer_hours">Durée (%1$d h)</string>
+    <string name="sleep_timer_stop_end">Arrêter à la fin de la chanson</string>
+    <string name="sleep_timer_select_duration">Choisir la durée</string>
+    <string name="sleep_timer_set">Régler</string>
+    <string name="download_failed_notification_title">Échec du téléchargement</string>
+    <plurals name="downloads_failed_count">
+        <item quantity="one">%1$d chanson n\'a pas pu être téléchargée</item>
+        <item quantity="many">%1$d chansons n\'ont pas pu être téléchargées</item>
+        <item quantity="other">%1$d chansons n\'ont pas pu être téléchargées</item>
+    </plurals>
+</resources>
