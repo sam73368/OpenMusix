@@ -126,6 +126,7 @@ data class LtSettings(
     val autoApproveJoins: Boolean = false,
     val autoApproveSuggestions: Boolean = true,
     val avatar: String? = null,
+    val chatNotifications: Boolean = true,
 )
 
 data class LtTypingUser(
@@ -200,6 +201,12 @@ class ListenTogether(
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
+    private val _openRequested = MutableStateFlow(false)
+    val openRequested: StateFlow<Boolean> = _openRequested.asStateFlow()
+
+    var notifier: LtNotifier? = null
+    private var roomVisible = false
+
     val inRoom: Boolean
         get() = _room.value != null
 
@@ -234,6 +241,58 @@ class ListenTogether(
         val next = transform(_settings.value)
         _settings.value = next
         storage.set(KEY, LtCodec.json.encodeToString(LtSettings.serializer(), next))
+    }
+
+    fun setRoomVisible(visible: Boolean) {
+        roomVisible = visible
+        if (visible) notifier?.cancel(LtNotifications.PREFIX)
+    }
+
+    fun openHandled() {
+        _openRequested.value = false
+    }
+
+    private fun notify(notification: LtNotification) {
+        val target = notifier ?: return
+        if (roomVisible && target.inForeground()) return
+        target.show(notification)
+    }
+
+    fun onNotificationAction(
+        action: String,
+        kind: LtNoticeKind,
+        target: String,
+        text: String?,
+    ) {
+        when (action) {
+            LtNotifications.OPEN -> _openRequested.value = true
+            LtNotifications.REPLY -> {
+                val reply = text?.trim().orEmpty()
+                if (reply.isEmpty()) return
+                if (inRoom && chatSupported && socket != null) {
+                    sendChat(reply)
+                } else {
+                    notifier?.show(
+                        LtNotification(
+                            LtNotifications.CHAT_PREFIX + "failed",
+                            LtNoticeKind.CHAT,
+                            LtNotifications.TITLE,
+                            "Réponse non envoyée. Ouvre l'application pour te reconnecter.",
+                        ),
+                    )
+                }
+            }
+            LtNotifications.APPROVE, LtNotifications.REJECT -> {
+                val approve = action == LtNotifications.APPROVE
+                if (kind == LtNoticeKind.JOIN) {
+                    if (_joinRequests.value.none { it.userId == target }) return
+                    if (approve) approveJoin(target) else rejectJoin(target)
+                } else {
+                    val suggestion = _suggestions.value.firstOrNull { it.suggestionId == target } ?: return
+                    if (approve) approveSuggestion(suggestion) else rejectSuggestion(suggestion)
+                }
+            }
+        }
     }
 
     fun dismissNotice() {
@@ -283,11 +342,13 @@ class ListenTogether(
 
     fun approveJoin(userId: String) {
         _joinRequests.value = _joinRequests.value.filterNot { it.userId == userId }
+        notifier?.cancel(LtNotifications.joinId(userId))
         send(LtCodec.encode(LtTypes.APPROVE_JOIN, UserIdPayload.serializer(), UserIdPayload(userId)))
     }
 
     fun rejectJoin(userId: String) {
         _joinRequests.value = _joinRequests.value.filterNot { it.userId == userId }
+        notifier?.cancel(LtNotifications.joinId(userId))
         send(LtCodec.encode(LtTypes.REJECT_JOIN, UserIdPayload.serializer(), UserIdPayload(userId, "Refusé par l'hôte")))
     }
 
@@ -305,12 +366,14 @@ class ListenTogether(
 
     fun approveSuggestion(suggestion: SuggestionReceivedPayload) {
         _suggestions.value = _suggestions.value.filterNot { it.suggestionId == suggestion.suggestionId }
+        notifier?.cancel(LtNotifications.suggestionId(suggestion.suggestionId))
         send(LtCodec.encode(LtTypes.APPROVE_SUGGESTION, SuggestionIdPayload.serializer(), SuggestionIdPayload(suggestion.suggestionId)))
         player.playNow(suggestion.trackInfo.copy(suggestedBy = suggestion.fromUsername))
     }
 
     fun rejectSuggestion(suggestion: SuggestionReceivedPayload) {
         _suggestions.value = _suggestions.value.filterNot { it.suggestionId == suggestion.suggestionId }
+        notifier?.cancel(LtNotifications.suggestionId(suggestion.suggestionId))
         send(LtCodec.encode(LtTypes.REJECT_SUGGESTION, SuggestionIdPayload.serializer(), SuggestionIdPayload(suggestion.suggestionId)))
     }
 
@@ -455,6 +518,7 @@ class ListenTogether(
 
     private fun prepareSession(username: String) {
         resetRoom()
+        notifier?.prepare()
         sessionToken = null
         roomCode = null
         updateSettings { it.copy(username = username.trim()) }
@@ -538,6 +602,7 @@ class ListenTogether(
     }
 
     private fun resetRoom() {
+        if (inRoom) notifier?.cancel(LtNotifications.PREFIX)
         _room.value = null
         _role.value = LtRole.NONE
         _userId.value = null
@@ -594,6 +659,7 @@ class ListenTogether(
                     approveJoin(payload.userId)
                 } else {
                     _joinRequests.value = _joinRequests.value.filterNot { it.userId == payload.userId } + payload
+                    notify(LtNotifications.forJoin(payload))
                 }
             }
             LtTypes.JOIN_APPROVED -> {
@@ -709,6 +775,7 @@ class ListenTogether(
                     system("${payload.fromUsername} a proposé « ${payload.trackInfo.title} ».")
                 } else {
                     _suggestions.value = _suggestions.value + payload
+                    notify(LtNotifications.forSuggestion(payload))
                 }
             }
             LtTypes.SUGGESTION_APPROVED -> {
@@ -727,15 +794,17 @@ class ListenTogether(
                 }
                 val chat = LtCodec.unwrapChat(raw)
                 _typing.value = _typing.value.filterNot { it.userId == raw.userId }
-                if (chat.userId != _userId.value && LtCodec.isMentioned(chat.message, _settings.value.username)) {
+                val mine = chat.userId == _userId.value
+                val mentioned = !mine && LtCodec.isMentioned(chat.message, _settings.value.username)
+                if (mentioned) {
                     _notice.value = "${chat.username} t'a mentionné dans la discussion."
                 }
-                addChat(
+                val entry =
                     LtChatEntry(
                         ++chatCounter,
                         chat.username,
                         chat.message,
-                        mine = chat.userId == _userId.value,
+                        mine = mine,
                         replyTo = chat.replyTo,
                         sharedTrack = chat.sharedTrack,
                         gifUrl = chat.gifUrl,
@@ -743,8 +812,9 @@ class ListenTogether(
                         gifHeight = chat.gifHeight,
                         userId = chat.userId,
                         timestamp = chat.timestamp,
-                    ),
-                )
+                    )
+                addChat(entry)
+                if (!mine && inRoom && _settings.value.chatNotifications) notify(LtNotifications.forChat(entry, mentioned))
             }
             LtTypes.ERROR -> {
                 val payload = LtCodec.payload(message, ErrorPayload.serializer()) ?: return

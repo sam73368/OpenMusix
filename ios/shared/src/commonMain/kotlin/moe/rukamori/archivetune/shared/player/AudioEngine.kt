@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.player
 
+import moe.rukamori.archivetune.shared.automix.AutoMixPlan
+
 /** What the platform player needs to know about a track. */
 data class PlayerTrack(
     val id: String,
@@ -47,6 +49,18 @@ interface AudioEngine {
 
     fun fadeIntoNextLoad(seconds: Float)
 
+    fun analyze(
+        track: PlayerTrack,
+        sink: AudioSampleSink,
+    ) = sink.onFinished("Analyse indisponible")
+
+    fun armMix(
+        track: PlayerTrack,
+        plan: AutoMixPlan,
+    ): Boolean = false
+
+    fun disarmMix() = Unit
+
     fun setEqualizer(
         enabled: Boolean,
         gainsDb: FloatArray,
@@ -62,6 +76,12 @@ interface AudioEngine {
     )
 }
 
+interface AudioSampleSink {
+    fun onSamples(samples: FloatArray)
+
+    fun onFinished(error: String?)
+}
+
 /** Events reported by the platform engine (on the main thread). */
 interface AudioEngineListener {
     fun onPlaybackStateChanged(
@@ -75,6 +95,8 @@ interface AudioEngineListener {
     )
 
     fun onTrackEnded()
+
+    fun onMixPoint()
 
     fun onError(message: String)
 

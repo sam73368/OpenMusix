@@ -157,6 +157,26 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         }
     }
 
+    func prepareRoomNotifications(listener: RoomNotificationListener) {
+        RoomNotifications.shared.attach(listener)
+    }
+
+    func requestNotificationPermission() {
+        RoomNotifications.shared.requestPermission()
+    }
+
+    func showRoomNotification(id: String, kind: String, title: String, body: String, target: String) {
+        RoomNotifications.shared.show(id: id, kind: kind, title: title, body: body, target: target)
+    }
+
+    func cancelRoomNotifications(idPrefix: String) {
+        RoomNotifications.shared.cancel(prefix: idPrefix)
+    }
+
+    func isInForeground() -> Bool {
+        UIApplication.shared.applicationState == .active
+    }
+
     func alarmsSupported() -> Bool {
         MusicAlarms.supported
     }

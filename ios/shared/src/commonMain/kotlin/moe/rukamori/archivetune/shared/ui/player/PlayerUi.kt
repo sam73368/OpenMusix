@@ -181,6 +181,7 @@ fun FullPlayer(
     val downloadStates by downloads.states.collectAsState()
 
     val repeatMode by player.repeatMode.collectAsState()
+    val smartPicks by player.smartPicks.collectAsState()
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     var swiped by remember { mutableFloatStateOf(0f) }
     val swipeState = rememberDraggableState { swiped += it }
@@ -278,7 +279,17 @@ fun FullPlayer(
                         LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                             itemsIndexed(queue, key = { i, item -> "$i-${item.id}" }) { i, item ->
                                 CompositionLocalProvider(LocalSwipePlayer provides null) {
-                                    SongRow(song = item, isCurrent = i == index, onClick = { player.playIndex(i) })
+                                    Column {
+                                        SongRow(song = item, isCurrent = i == index, onClick = { player.playIndex(i) })
+                                        if (item.id in smartPicks) {
+                                            Text(
+                                                "✦ Smart Shuffle",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(start = 76.dp, bottom = 4.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

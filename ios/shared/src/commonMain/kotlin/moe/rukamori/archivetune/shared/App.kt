@@ -60,6 +60,7 @@ import moe.rukamori.archivetune.shared.ui.screens.RadioScreen
 import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.ui.screens.SettingsScreen
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.listentogether.ListenTogether
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.platform.NoPlatformServices
@@ -171,6 +172,15 @@ fun App(
             val navigator = remember { Navigator(Tab.entries.firstOrNull { it.name == settings.current.startTab } ?: Tab.HOME) }
             var playerExpanded by remember { mutableStateOf(false) }
             val signingStatus = rememberSigningStatus(platform)
+            LaunchedEffect(Unit) {
+                val session = ListenTogether.shared ?: return@LaunchedEffect
+                session.openRequested.collect { requested ->
+                    if (!requested) return@collect
+                    playerExpanded = false
+                    if (navigator.current != Screen.ListenTogether) navigator.push(Screen.ListenTogether)
+                    session.openHandled()
+                }
+            }
 
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Box(Modifier.fillMaxSize()) {

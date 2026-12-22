@@ -25,10 +25,13 @@ import moe.rukamori.archivetune.shared.catalog.NewReleasesLoader
 import moe.rukamori.archivetune.shared.catalog.SharedCatalog
 import moe.rukamori.archivetune.shared.alarm.AlarmStore
 import moe.rukamori.archivetune.shared.listentogether.ListenTogether
+import moe.rukamori.archivetune.shared.listentogether.PlatformLtNotifier
 import moe.rukamori.archivetune.shared.discord.DiscordStore
 import moe.rukamori.archivetune.shared.shazam.MusicRecognitionStore
 import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
 import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
+import moe.rukamori.archivetune.shared.automix.AutoMix
+import moe.rukamori.archivetune.shared.automix.SongAnalyzer
 import moe.rukamori.archivetune.shared.backup.AutoBackup
 import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
@@ -83,6 +86,7 @@ fun MainViewController(
     val radioFavorites = RadioFavoritesStore(UserDefaultsStorage())
     val plex = PlexStore(platform, UserDefaultsStorage(), scope)
     PlexSync.shared = PlexSync(plex, FileStorage(), scope).also { it.start() }
+    val autoMix = AutoMix(SongAnalyzer(engine, scope, FileStorage()))
     val player =
         PlayerController(
             engine,
@@ -93,8 +97,16 @@ fun MainViewController(
             options = {
                 val current = settings.current
                 val guest = ListenTogether.shared?.role?.value == LtRole.GUEST
-                PlayerOptions(if (guest) 0 else current.crossfadeSeconds, current.preloadNext, current.skipOnError, current.permanentShuffle && !guest)
+                PlayerOptions(
+                    crossfadeSeconds = if (guest) 0 else current.crossfadeSeconds,
+                    preloadNext = current.preloadNext,
+                    skipOnError = current.skipOnError,
+                    permanentShuffle = current.permanentShuffle && !guest,
+                    autoMix = current.autoMix && !guest,
+                    smartShuffleEvery = if (current.smartShuffle && !guest) current.smartShuffleEvery else 0,
+                )
             },
+            mixPlan = autoMix::plan,
         )
     val queueStore = QueueStore(FileStorage())
     if (settings.current.keepQueue) {
@@ -114,8 +126,18 @@ fun MainViewController(
     LyricsExtras.shared = LyricsExtras(platform)
     SharedLyrics.storage = FileStorage()
     ImageSharing.share = ::shareImageWithSystem
-    ListenTogether.shared = ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also { it.start() }
+    ListenTogether.shared =
+        ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also {
+            PlatformLtNotifier(platform).attach(it)
+            it.start()
+        }
     SponsorBlock.start(scope, player, settings)
+    autoMix.start(
+        scope,
+        player,
+        mixing = { settings.current.autoMix && ListenTogether.shared?.role?.value != LtRole.GUEST },
+        skippingSilence = { settings.current.skipSilence && ListenTogether.shared?.role?.value == LtRole.NONE },
+    )
     val discord = DiscordStore(platform, UserDefaultsStorage(), scope).also { DiscordStore.shared = it }
     scope.launch {
         EqualizerStore.shared.settings.collect { current ->

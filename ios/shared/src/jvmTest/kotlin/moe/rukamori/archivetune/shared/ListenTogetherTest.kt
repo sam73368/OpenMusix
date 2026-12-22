@@ -22,6 +22,10 @@ import moe.rukamori.archivetune.shared.listentogether.ListenTogether
 import moe.rukamori.archivetune.shared.listentogether.LtCodec
 import moe.rukamori.archivetune.shared.listentogether.LtConnection
 import moe.rukamori.archivetune.shared.listentogether.LtConnector
+import moe.rukamori.archivetune.shared.listentogether.LtNoticeKind
+import moe.rukamori.archivetune.shared.listentogether.LtNotification
+import moe.rukamori.archivetune.shared.listentogether.LtNotifications
+import moe.rukamori.archivetune.shared.listentogether.LtNotifier
 import moe.rukamori.archivetune.shared.listentogether.LtPlayer
 import moe.rukamori.archivetune.shared.listentogether.LtProto
 import moe.rukamori.archivetune.shared.listentogether.LtRole
@@ -249,6 +253,61 @@ class ListenTogetherTest {
         lt.handle("""{"type":"kicked","payload":{"reason":"bye"}}""")
         assertNull(lt.room.value)
         assertNotNull(lt.notice.value)
+    }
+
+    private class FakeNotifier : LtNotifier {
+        val shown = mutableListOf<LtNotification>()
+        val cancelled = mutableListOf<String>()
+        var foreground = false
+
+        override fun prepare() = Unit
+
+        override fun show(notification: LtNotification) {
+            shown += notification
+        }
+
+        override fun cancel(idPrefix: String) {
+            cancelled += idPrefix
+        }
+
+        override fun inForeground(): Boolean = foreground
+    }
+
+    @Test
+    fun messagesNotifyUnlessTheRoomIsOnScreen() {
+        val connection = FakeConnection()
+        val lt = guest(connection)
+        val notifier = FakeNotifier().also { lt.notifier = it }
+        lt.handle("""{"type":"chat","payload":{"user_id":"h","username":"Samy","message":"Salut","timestamp":2}}""")
+        assertEquals("Samy" to "Salut", notifier.shown.single().let { it.title to it.body })
+        lt.handle("""{"type":"chat","payload":{"user_id":"g","username":"Léa","message":"moi","timestamp":3}}""")
+        assertEquals(1, notifier.shown.size)
+        notifier.foreground = true
+        lt.setRoomVisible(true)
+        lt.handle("""{"type":"chat","payload":{"user_id":"h","username":"Samy","message":"Encore","timestamp":4}}""")
+        assertEquals(1, notifier.shown.size)
+        lt.setRoomVisible(false)
+        lt.updateSettings { it.copy(chatNotifications = false) }
+        lt.handle("""{"type":"chat","payload":{"user_id":"h","username":"Samy","message":"Muet","timestamp":5}}""")
+        assertEquals(1, notifier.shown.size)
+        lt.onNotificationAction(LtNotifications.REPLY, LtNoticeKind.CHAT, "", " Bien reçu ")
+        assertEquals("Bien reçu", connection.last("chat").payload!!.jsonObject["message"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun joinRequestsAreAnsweredFromTheNotification() {
+        val connection = FakeConnection()
+        val lt = session(FakePlayer(), connection)
+        val notifier = FakeNotifier().also { lt.notifier = it }
+        lt.createRoom("Samy")
+        lt.handle("""{"type":"room_created","payload":{"room_code":"ABCD12","user_id":"h","session_token":"t"}}""")
+        lt.handle("""{"type":"join_request","payload":{"user_id":"g","username":"Léa"}}""")
+        val notification = notifier.shown.single()
+        assertEquals(LtNoticeKind.JOIN, notification.kind)
+        lt.onNotificationAction(LtNotifications.APPROVE, notification.kind, notification.target, null)
+        assertEquals("g", connection.last("approve_join").payload!!.jsonObject["user_id"]?.jsonPrimitive?.content)
+        assertTrue(lt.joinRequests.value.isEmpty())
+        assertTrue(LtNotifications.joinId("g") in notifier.cancelled)
     }
 
     private fun guest(

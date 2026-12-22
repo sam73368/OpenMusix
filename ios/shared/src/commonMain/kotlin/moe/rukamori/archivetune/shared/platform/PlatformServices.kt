@@ -67,6 +67,22 @@ interface PlatformServices : SongFiles {
         callback: BackupCallback,
     )
 
+    fun prepareRoomNotifications(listener: RoomNotificationListener) = Unit
+
+    fun requestNotificationPermission() = Unit
+
+    fun showRoomNotification(
+        id: String,
+        kind: String,
+        title: String,
+        body: String,
+        target: String,
+    ) = Unit
+
+    fun cancelRoomNotifications(idPrefix: String) = Unit
+
+    fun isInForeground(): Boolean = true
+
     fun alarmsSupported(): Boolean
 
     fun scheduleAlarm(
@@ -110,6 +126,15 @@ interface DiscordLoginCallback {
     fun onFinished(
         redirectUrl: String?,
         error: String?,
+    )
+}
+
+interface RoomNotificationListener {
+    fun onAction(
+        action: String,
+        kind: String,
+        target: String,
+        text: String?,
     )
 }
 
