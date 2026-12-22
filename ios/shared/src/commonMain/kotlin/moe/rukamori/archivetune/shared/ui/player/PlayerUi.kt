@@ -268,6 +268,7 @@ fun FullPlayer(
                         LyricsView(
                             song = song,
                             positionMs = position,
+                            isPlaying = isPlaying,
                             onSeek = player::seekTo,
                             modifier = Modifier.weight(1f),
                         )

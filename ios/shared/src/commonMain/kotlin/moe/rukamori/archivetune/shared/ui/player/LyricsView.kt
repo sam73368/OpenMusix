@@ -23,12 +23,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,19 +41,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.ai.AiException
+import moe.rukamori.archivetune.shared.library.KeyValueStorage
 import moe.rukamori.archivetune.shared.lyrics.LrcParser
+import moe.rukamori.archivetune.shared.lyrics.LyricWord
 import moe.rukamori.archivetune.shared.lyrics.Lyrics
 import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
 import moe.rukamori.archivetune.shared.lyrics.LyricsRepository
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 
 object SharedLyrics {
-    val repository: LyricsRepository by lazy { LyricsRepository() }
+    var storage: KeyValueStorage? = null
+    val repository: LyricsRepository by lazy { LyricsRepository(storage = storage) }
 }
 
 private sealed interface LyricsUiState {
@@ -70,14 +83,17 @@ private fun Lyrics.textLines(): List<String> =
 fun LyricsView(
     song: SongItem?,
     positionMs: Long,
+    isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settingsStore = LocalSettings.current
     val settings by settingsStore.settings.collectAsState()
     var state by remember(song?.id) { mutableStateOf<LyricsUiState>(LyricsUiState.Loading) }
-    LaunchedEffect(song?.id) {
-        state = LyricsUiState.Loaded(song?.let { SharedLyrics.repository.lyricsFor(it) })
+    var attempt by remember(song?.id) { mutableIntStateOf(0) }
+    LaunchedEffect(song?.id, attempt) {
+        state = LyricsUiState.Loading
+        state = LyricsUiState.Loaded(song?.let { SharedLyrics.repository.lyricsFor(it, settings.lyricsWordByWord) })
     }
     val lyrics = (state as? LyricsUiState.Loaded)?.lyrics
     val lines = remember(lyrics) { lyrics?.textLines().orEmpty() }
@@ -107,7 +123,7 @@ fun LyricsView(
     }
 
     Column(modifier.fillMaxSize()) {
-        if (lines.isNotEmpty()) {
+        if (state is LyricsUiState.Loaded) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -123,6 +139,13 @@ fun LyricsView(
                     selected = settings.lyricsTranslate,
                     onClick = { settingsStore.update { it.copy(lyricsTranslate = !it.lyricsTranslate) } },
                     label = { Text(if (translating) "Traduction…" else "Traduction") },
+                )
+                AssistChip(
+                    onClick = {
+                        song?.let { SharedLyrics.repository.forget(it) }
+                        attempt++
+                    },
+                    label = { Text("Chercher à nouveau") },
                 )
             }
             translateError?.let {
@@ -143,7 +166,7 @@ fun LyricsView(
                         null -> CenteredNote("Aucune parole trouvée pour cette chanson.")
                         Lyrics.Instrumental -> CenteredNote("Instrumental")
                         is Lyrics.Plain -> PlainLyrics(lines, romanized, translated)
-                        is Lyrics.Synced -> SyncedLyrics(loaded, romanized, translated, positionMs, onSeek)
+                        is Lyrics.Synced -> SyncedLyrics(loaded, romanized, translated, positionMs, isPlaying, onSeek)
                     }
             }
         }
@@ -196,8 +219,30 @@ private fun SyncedLyrics(
     romanized: List<String?>,
     translated: List<String>,
     positionMs: Long,
+    isPlaying: Boolean,
     onSeek: (Long) -> Unit,
 ) {
+    val settings by LocalSettings.current.settings.collectAsState()
+    val base = MaterialTheme.typography.headlineSmall
+    val style =
+        base.copy(
+            fontSize = base.fontSize * settings.lyricsTextScale,
+            lineHeight = base.lineHeight * settings.lyricsTextScale,
+            textAlign = if (settings.lyricsCentered) TextAlign.Center else TextAlign.Start,
+        )
+    val wordByWord = settings.lyricsWordByWord && lyrics.hasWords
+    val clock = remember { mutableLongStateOf(positionMs) }
+    LaunchedEffect(positionMs, isPlaying, wordByWord) {
+        clock.longValue = positionMs
+        if (!isPlaying || !wordByWord) return@LaunchedEffect
+        var start = -1L
+        while (true) {
+            withFrameMillis { now ->
+                if (start < 0) start = now
+                clock.longValue = positionMs + (now - start).coerceAtMost(MAX_AHEAD_MS)
+            }
+        }
+    }
     val listState = rememberLazyListState()
     val currentIndex = LrcParser.currentLineIndex(lyrics.lines, positionMs + 250)
     LaunchedEffect(currentIndex) {
@@ -219,18 +264,49 @@ private fun SyncedLyrics(
                     .clickable { onSeek(line.timeMs) }
                     .padding(vertical = 8.dp),
             ) {
-                Text(
-                    text = line.text.ifBlank { "♪" },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                    color = color,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                val words = line.words
+                if (active && wordByWord && words != null) {
+                    WordLine(words, clock, style)
+                } else {
+                    Text(
+                        text = line.text.ifBlank { "♪" },
+                        style = style,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                        color = color,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 ExtraLine(romanized.getOrNull(i), if (active) 0.95f else 0.6f)
                 ExtraLine(translated.getOrNull(i), if (active) 0.85f else 0.5f)
             }
         }
     }
+}
+
+private const val MAX_AHEAD_MS = 700L
+
+@Composable
+private fun WordLine(
+    words: List<LyricWord>,
+    clock: LongState,
+    style: TextStyle,
+) {
+    val sung = MaterialTheme.colorScheme.primary
+    val waiting = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val now = clock.longValue
+    Text(
+        text =
+            buildAnnotatedString {
+                words.forEach { word ->
+                    val length = (word.endMs - word.startMs).coerceAtLeast(1L)
+                    val progress = ((now - word.startMs).toFloat() / length).coerceIn(0f, 1f)
+                    withStyle(SpanStyle(color = lerp(waiting, sung, progress))) { append(word.text) }
+                }
+            },
+        style = style,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

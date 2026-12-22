@@ -53,13 +53,28 @@ fun LyricsSettingsScreen(
         item { ScreenHeader(title = "Paroles", onBack = navigator::back) }
         item {
             Text(
-                "Les paroles viennent de LrcLib, SimpMusic, BetterLyrics, KuGou et YouTube Music.",
+                "Les paroles viennent de LrcLib, lrc.red, BiniLyrics, BetterLyrics, SimpMusic, KuGou et YouTube Music.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
         item { SettingsSection("Affichage") }
+        item {
+            SwitchRow("Mot à mot", "Allume chaque mot quand il est chanté, si la chanson le permet.", settings.lyricsWordByWord) { value ->
+                store.update { it.copy(lyricsWordByWord = value) }
+            }
+        }
+        item {
+            SwitchRow("Centrer les paroles", "Sinon, elles sont alignées à gauche.", settings.lyricsCentered) { value ->
+                store.update { it.copy(lyricsCentered = value) }
+            }
+        }
+        item {
+            ChoiceChips("Taille du texte", listOf(0.8f to "Petite", 1f to "Normale", 1.25f to "Grande", 1.5f to "Très grande"), settings.lyricsTextScale) { value ->
+                store.update { it.copy(lyricsTextScale = value) }
+            }
+        }
         item {
             SwitchRow(
                 title = "Romanisation",

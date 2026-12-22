@@ -7845,3 +7845,15 @@ Work Log:
 - Listen-together guests never fade or shuffle on their own. Skip on error stays on by default on iOS, as before.
 - `PlayerControllerTest`. Nothing compiled locally. Not ported: Automix, smart crossfade, skip silence, audio offload, smart shuffle, video playback, alternative player designs and Liquid Glass options.
 Stage Summary: version 17.4, notes in release-notes/17.4.md.
+
+---
+Task ID: IOS-WORD-LYRICS
+Agent: Claude (Samy's fork)
+Task: Word-synced lyrics on iOS.
+Work Log:
+- `LyricLine.words`, read from TTML spans (same spacing rules as Android's `TTMLParser`) and enhanced LRC. A line whose spans do not cover its whole text stays line-synced.
+- `WordLyricsSources.kt` ports lrc.red and BiniLyrics; BetterLyrics gains its Portato endpoint. They run beside the usual chain, 7 s at most each, and must agree with its text (`LyricsRepository.choose`).
+- `LyricsView` interpolates the position between the player's half-second updates, only while word lyrics play.
+- Synced lyrics stored one file per song through `FileStorage`; refresh chip, text size and alignment settings.
+- Tests in `LyricsProvidersTest`. Nothing compiled locally; the live services were not reached from the sandbox. Not ported: YouLyPlus, Unison, PaxSenix, Megalobiz, Genius, Musixmatch and account-based providers.
+Stage Summary: version 17.9, notes in release-notes/17.9.md.

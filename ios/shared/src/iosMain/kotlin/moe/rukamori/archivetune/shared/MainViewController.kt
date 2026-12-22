@@ -38,6 +38,7 @@ import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.FileStorage
+import moe.rukamori.archivetune.shared.ui.player.SharedLyrics
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.platform.PlatformServices
@@ -107,6 +108,7 @@ fun MainViewController(
     AlarmStore.shared = AlarmStore(UserDefaultsStorage())
     MusicRecognitionStore.shared = MusicRecognitionStore(UserDefaultsStorage())
     LyricsExtras.shared = LyricsExtras(platform)
+    SharedLyrics.storage = FileStorage()
     ListenTogether.shared = ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also { it.start() }
     SponsorBlock.start(scope, player, settings)
     val discord = DiscordStore(platform, UserDefaultsStorage(), scope).also { DiscordStore.shared = it }
