@@ -7823,3 +7823,13 @@ Work Log:
 - `backup/AutoBackup.kt`: counterpart of Android's Google Drive sync (which is a folder picked through the system). iOS folder picker + security-scoped bookmark in `BackupFiles.swift`, runs while the app is open.
 - `PlaylistToolsTest`. Nothing compiled locally. Not ported: custom scrobble endpoint and delay settings, tag colour choice, app icon chooser (Android has a single icon in this repo).
 Stage Summary: version 16.9, notes in release-notes/16.9.md.
+
+---
+Task ID: IOS-PLEX-SYNC
+Agent: Claude (Samy's fork)
+Task: iOS counterpart of Android's Plex library sync.
+Work Log:
+- `plex/PlexSync.kt`: pages through every music section (500 tracks a page), keeps the index in a file (`FileStorage`, Application Support/OpenMusixData), refreshes every 12 h like Android, cleared on sign-out.
+- `PlexSongsScreen`: filter without accents, play and shuffle (queue capped at 500), opened from the Plex library section.
+- Tests in `PlexTest`. Nothing compiled locally. Not ported: Plex songs merged into the liked songs, albums and smart playlists.
+Stage Summary: version 16.9, notes in release-notes/16.9.md.

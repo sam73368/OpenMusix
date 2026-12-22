@@ -37,10 +37,12 @@ import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
 import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
+import moe.rukamori.archivetune.shared.library.FileStorage
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.plex.PlexStore
+import moe.rukamori.archivetune.shared.plex.PlexSync
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
@@ -72,6 +74,7 @@ fun MainViewController(
     val settings = SettingsStore(UserDefaultsStorage())
     val radioFavorites = RadioFavoritesStore(UserDefaultsStorage())
     val plex = PlexStore(platform, UserDefaultsStorage(), scope)
+    PlexSync.shared = PlexSync(plex, FileStorage(), scope).also { it.start() }
     val player =
         PlayerController(
             engine,

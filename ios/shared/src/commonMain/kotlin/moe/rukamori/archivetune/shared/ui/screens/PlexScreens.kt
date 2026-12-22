@@ -157,6 +157,7 @@ fun PlexLibrary(navigator: Navigator) {
     Column {
         PlexAccountCard()
         if (state is PlexState.Connected) {
+            PlexSyncRow(navigator)
             val (artists, error, retry) = rememberPlexLoad("plex-artists") { plex.api.artists(it) }
             when {
                 error != null -> ErrorBox(error, onRetry = retry)

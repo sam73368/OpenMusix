@@ -72,6 +72,7 @@ data class PlexAlbum(
     val thumb: String?,
 )
 
+@Serializable
 data class PlexTrack(
     val ratingKey: String,
     val title: String,
@@ -250,6 +251,33 @@ class PlexApi(
         )
     }
 
+    suspend fun allTracks(
+        server: PlexServerInfo,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): List<PlexTrack> {
+        val tracks = LinkedHashMap<String, PlexTrack>()
+        var expected = 0
+        server.sectionKeys.forEach { section ->
+            var start = 0
+            var sectionTotal = 0
+            do {
+                val url = "${server.baseUri}/library/sections/${section.encodeURLParameter()}/all?type=10&X-Plex-Container-Start=$start&X-Plex-Container-Size=$PAGE_SIZE"
+                val page = getJson(url, server.token)
+                val items = metadataList(page)
+                if (start == 0) {
+                    sectionTotal = totalSize(page) ?: items.size
+                    expected += sectionTotal
+                }
+                items.mapNotNull(::parseTrack).forEach { tracks[it.ratingKey] = it }
+                start += items.size
+                onProgress(tracks.size, expected)
+            } while (items.isNotEmpty() && start < sectionTotal)
+        }
+        return tracks.values.sortedWith(compareBy({ it.artist.lowercase() }, { it.album?.lowercase().orEmpty() }, { it.index ?: 0 }))
+    }
+
+    private fun totalSize(element: JsonElement): Int? = ((element as? JsonObject)?.get("MediaContainer") as? JsonObject)?.int("totalSize")
+
     private fun metadataList(
         element: JsonElement,
         key: String = "Metadata",
@@ -260,6 +288,7 @@ class PlexApi(
 
     companion object {
         const val PRODUCT = "OpenMusix"
+        private const val PAGE_SIZE = 500
         private const val PLEX_TV = "https://plex.tv"
 
         fun thumbUrl(

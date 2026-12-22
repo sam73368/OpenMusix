@@ -102,6 +102,7 @@ import moe.rukamori.archivetune.shared.ui.screens.YearInMusicScreen
 import moe.rukamori.archivetune.shared.ui.screens.BrowseScreen
 import moe.rukamori.archivetune.shared.ui.screens.CarModeScreen
 import moe.rukamori.archivetune.shared.ui.screens.LastFmDashboardScreen
+import moe.rukamori.archivetune.shared.ui.screens.PlexSongsScreen
 import moe.rukamori.archivetune.shared.ui.screens.SponsorBlockScreen
 import moe.rukamori.archivetune.shared.ui.screens.PodcastScreen
 import moe.rukamori.archivetune.shared.ui.screens.NewReleasesScreen
@@ -192,6 +193,7 @@ fun App(
                                 Screen.Moods -> MoodsScreen(navigator, padding)
                                 Screen.LyricsSettings -> LyricsSettingsScreen(navigator, padding)
                                 Screen.YearInMusic -> YearInMusicScreen(navigator, player, padding)
+                                Screen.PlexSongs -> PlexSongsScreen(navigator, player, padding)
                                 Screen.LastFmDashboard -> LastFmDashboardScreen(navigator, player, padding)
                                 Screen.SponsorBlock -> SponsorBlockScreen(navigator, padding)
                                 Screen.CarMode -> CarModeScreen(navigator, player, platform)

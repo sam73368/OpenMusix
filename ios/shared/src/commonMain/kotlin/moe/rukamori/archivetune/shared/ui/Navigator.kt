@@ -65,6 +65,8 @@ sealed interface Screen {
 
     data object LastFmDashboard : Screen
 
+    data object PlexSongs : Screen
+
     data class Browse(
         val browseId: String,
         val params: String?,
