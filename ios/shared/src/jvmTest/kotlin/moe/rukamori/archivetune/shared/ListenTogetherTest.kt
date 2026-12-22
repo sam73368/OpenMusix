@@ -14,18 +14,23 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import moe.rukamori.archivetune.shared.listentogether.ChatControlEvent
 import moe.rukamori.archivetune.shared.listentogether.ChatMessagePayload
 import moe.rukamori.archivetune.shared.listentogether.CreateRoomPayload
+import moe.rukamori.archivetune.shared.listentogether.GiphyApi
 import moe.rukamori.archivetune.shared.listentogether.ListenTogether
 import moe.rukamori.archivetune.shared.listentogether.LtCodec
 import moe.rukamori.archivetune.shared.listentogether.LtConnection
 import moe.rukamori.archivetune.shared.listentogether.LtConnector
 import moe.rukamori.archivetune.shared.listentogether.LtPlayer
+import moe.rukamori.archivetune.shared.listentogether.LtProto
 import moe.rukamori.archivetune.shared.listentogether.LtRole
 import moe.rukamori.archivetune.shared.listentogether.LtTypes
 import moe.rukamori.archivetune.shared.listentogether.PlaybackActionPayload
 import moe.rukamori.archivetune.shared.listentogether.RepliedMessage
+import moe.rukamori.archivetune.shared.listentogether.SharedGif
 import moe.rukamori.archivetune.shared.listentogether.TrackInfo
+import moe.rukamori.archivetune.shared.util.Inflate
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -230,5 +235,106 @@ class ListenTogetherTest {
         lt.handle("""{"type":"kicked","payload":{"reason":"bye"}}""")
         assertNull(lt.room.value)
         assertNotNull(lt.notice.value)
+    }
+
+    private fun guest(
+        connection: FakeConnection,
+        name: String = "Léa",
+    ): ListenTogether {
+        val lt = session(FakePlayer(), connection)
+        lt.joinRoom("ABCD", name)
+        lt.handle("""{"type":"join_approved","payload":{"room_code":"ABCD","user_id":"g","session_token":"t","state":{"room_code":"ABCD","host_id":"h","users":[],"is_playing":false,"position":0,"last_update":1}}}""")
+        return lt
+    }
+
+    private fun chat(
+        user: String,
+        name: String,
+        message: String,
+        at: Long,
+    ) = LtCodec.encode(LtTypes.CHAT, ChatMessagePayload.serializer(), ChatMessagePayload(user, name, message, at))
+
+    @Test
+    fun reactionsPinsEditsAndDeletesFollowAndroidRules() {
+        val connection = FakeConnection()
+        val lt = guest(connection)
+        lt.handle(chat("h", "Samy", "Salut", 10L))
+        lt.handle(chat("g", "Léa", "Allo", 11L))
+        lt.toggleReaction(lt.chat.value.first { it.timestamp == 10L }, "🔥")
+        assertEquals(listOf("Léa"), lt.chat.value.first { it.timestamp == 10L }.reactions["🔥"])
+        val sent = connection.last("chat").payload!!.jsonObject["message"]!!.jsonPrimitive.content
+        assertEquals("react", LtCodec.controlOf(sent)?.action)
+        lt.toggleReaction(lt.chat.value.first { it.timestamp == 10L }, "🔥")
+        assertTrue(lt.chat.value.first { it.timestamp == 10L }.reactions.isEmpty())
+        lt.handle(chat("h", "Samy", LtCodec.control(ChatControlEvent("pin", 11L, "g")), 12L))
+        assertTrue(lt.chat.value.first { it.timestamp == 11L }.pinned)
+        lt.handle(chat("x", "Intrus", LtCodec.control(ChatControlEvent("edit", 10L, "h", text = "Faux")), 13L))
+        assertEquals("Salut", lt.chat.value.first { it.timestamp == 10L }.text)
+        lt.handle(chat("x", "Intrus", LtCodec.control(ChatControlEvent("delete", 10L, "h")), 14L))
+        assertTrue(!lt.chat.value.first { it.timestamp == 10L }.deleted)
+        lt.handle(chat("h", "Samy", LtCodec.control(ChatControlEvent("delete", 11L, "g")), 15L))
+        assertTrue(lt.chat.value.first { it.timestamp == 11L }.deleted)
+    }
+
+    @Test
+    fun typingExpiresAndGifRoundTrips() {
+        val connection = FakeConnection()
+        val lt = guest(connection)
+        lt.handle(chat("h", "Samy", LtCodec.control(ChatControlEvent("typing")), 1L))
+        assertEquals(listOf("Samy"), lt.typing.value.map { it.username })
+        clock += 5_000L
+        lt.tick()
+        assertTrue(lt.typing.value.isEmpty())
+        lt.sendGif(SharedGif("https://media.giphy.com/a.gif", 200, 100), "haha")
+        val sent = connection.last("chat").payload!!.jsonObject["message"]!!.jsonPrimitive.content
+        lt.handle(chat("g", "Léa", sent, 2L))
+        val entry = lt.chat.value.last()
+        assertEquals("https://media.giphy.com/a.gif", entry.gifUrl)
+        assertEquals(200, entry.gifWidth)
+        assertEquals("haha", entry.text)
+        lt.handle(chat("h", "Samy", LtCodec.avatar("AQID"), 3L))
+        assertEquals(listOf<Byte>(1, 2, 3), lt.avatars.value["h"]?.toList())
+    }
+
+    @Test
+    fun protobufMatchesTheAndroidWireFormat() {
+        val create = LtProto.encode(LtCodec.encode(LtTypes.CREATE_ROOM, CreateRoomPayload.serializer(), CreateRoomPayload("Samy")))!!
+        val expected = byteArrayOf(0x0a, 11) + "create_room".encodeToByteArray() + byteArrayOf(0x12, 6, 0x0a, 4) + "Samy".encodeToByteArray()
+        assertEquals(expected.toList(), create.toList())
+        assertNull(LtProto.encode(LtCodec.encode(LtTypes.CHAT)))
+        val action = PlaybackActionPayload("play", position = 300_000L, queue = listOf(track("a"), track("b")), volume = 0.5f)
+        val decoded = LtCodec.decode(LtProto.decode(LtProto.encode(LtCodec.encode(LtTypes.PLAYBACK_ACTION, PlaybackActionPayload.serializer(), action))!!)!!)!!
+        assertEquals(action, LtCodec.payload(decoded, PlaybackActionPayload.serializer()))
+    }
+
+    @Test
+    fun compressedProtobufIsRead() {
+        val body = byteArrayOf(0x0a, 100) + ByteArray(100) { 'A'.code.toByte() } + byteArrayOf(0x12, 1, 'g'.code.toByte(), 0x1a, 1, 't'.code.toByte())
+        val zipped = java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(body) } }.toByteArray()
+        val envelope = byteArrayOf(0x0a, 13) + "join_approved".encodeToByteArray() + byteArrayOf(0x12, zipped.size.toByte()) + zipped + byteArrayOf(0x18, 1)
+        assertTrue(zipped.size < 128)
+        val message = LtCodec.decode(LtProto.decode(envelope)!!)!!
+        assertEquals("A".repeat(100), message.payload!!.jsonObject["room_code"]?.jsonPrimitive?.content)
+        assertNull(LtProto.decode(byteArrayOf(0x0a, 50, 1)))
+    }
+
+    @Test
+    fun inflateReadsWhatTheJvmCompresses() {
+        val random = kotlin.random.Random(7)
+        val samples = listOf(ByteArray(5_000) { random.nextInt().toByte() }, ByteArray(60_000) { ('a'.code + random.nextInt(6)).toByte() }, "Bigflo & Oli ".repeat(3_000).encodeToByteArray())
+        samples.forEach { sample ->
+            val zipped = java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(sample) } }.toByteArray()
+            assertTrue(sample.contentEquals(Inflate.gunzip(zipped, 1_000_000)!!))
+            assertNull(Inflate.gunzip(zipped, 100))
+        }
+    }
+
+    @Test
+    fun giphyAnswerIsParsed() {
+        val body = """{"data":[{"id":"1","title":"Chat","images":{"fixed_height":{"url":"https://g/1.gif","width":"300","height":"200"},"fixed_height_still":{"url":"https://g/1s.gif"}}},{"id":"2","images":{}}],"pagination":{"total_count":50,"count":2,"offset":0}}"""
+        val page = GiphyApi.parse(body, 0)
+        assertEquals(SharedGif("https://g/1.gif", 300, 200), page.items.single().shared)
+        assertEquals("https://g/1s.gif", page.items.single().preview)
+        assertEquals(2, page.nextOffset)
     }
 }

@@ -27,6 +27,12 @@ data class AppSettings(
     val darkMode: String = "ON",
     val pureBlack: Boolean = false,
     val randomThemeOnStartup: Boolean = false,
+    val lyricsRomanize: Boolean = false,
+    val lyricsTranslate: Boolean = false,
+    val aiProvider: String = "NONE",
+    val aiModel: String = "",
+    val aiEndpoint: String = "",
+    val translationLanguage: String = "French",
 )
 
 class SettingsStore(

@@ -13,11 +13,22 @@ final class CoverImagePicker: NSObject, PHPickerViewControllerDelegate {
     private static var active: CoverImagePicker?
     private let completion: (String?) -> Void
 
-    private init(completion: @escaping (String?) -> Void) {
+    private let convert: (UIImage) -> String?
+
+    private init(convert: @escaping (UIImage) -> String?, completion: @escaping (String?) -> Void) {
+        self.convert = convert
         self.completion = completion
     }
 
+    static func presentAvatar(completion: @escaping (String?) -> Void) {
+        present(convert: { avatar($0) }, completion: completion)
+    }
+
     static func present(completion: @escaping (String?) -> Void) {
+        present(convert: { save($0) }, completion: completion)
+    }
+
+    private static func present(convert: @escaping (UIImage) -> String?, completion: @escaping (String?) -> Void) {
         guard let presenter = topViewController() else {
             completion(nil)
             return
@@ -26,7 +37,7 @@ final class CoverImagePicker: NSObject, PHPickerViewControllerDelegate {
         configuration.filter = .images
         configuration.selectionLimit = 1
         let picker = PHPickerViewController(configuration: configuration)
-        let handler = CoverImagePicker(completion: completion)
+        let handler = CoverImagePicker(convert: convert, completion: completion)
         active = handler
         picker.delegate = handler
         presenter.present(picker, animated: true)
@@ -39,14 +50,27 @@ final class CoverImagePicker: NSObject, PHPickerViewControllerDelegate {
             return
         }
         provider.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
-            let url = (object as? UIImage).flatMap { CoverImagePicker.save($0) }
-            DispatchQueue.main.async { self?.finish(url) }
+            guard let self else { return }
+            let result = (object as? UIImage).flatMap { self.convert($0) }
+            DispatchQueue.main.async { self.finish(result) }
         }
     }
 
     private func finish(_ url: String?) {
         completion(url)
         CoverImagePicker.active = nil
+    }
+
+    private static func avatar(_ image: UIImage) -> String? {
+        let side: CGFloat = 192
+        let scale = side / min(image.size.width, image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let square = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
+        }
+        return square.jpegData(compressionQuality: 0.7)?.base64EncodedString()
     }
 
     private static func save(_ image: UIImage) -> String? {
@@ -72,7 +96,7 @@ final class CoverImagePicker: NSObject, PHPickerViewControllerDelegate {
         }
     }
 
-    private static func topViewController() -> UIViewController? {
+    static func topViewController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.first?.windows.first
         var top = window?.rootViewController

@@ -27,6 +27,7 @@ import moe.rukamori.archivetune.shared.alarm.AlarmStore
 import moe.rukamori.archivetune.shared.listentogether.ListenTogether
 import moe.rukamori.archivetune.shared.discord.DiscordStore
 import moe.rukamori.archivetune.shared.shazam.MusicRecognitionStore
+import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
 import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
 import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
@@ -43,6 +44,8 @@ import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.ui.GifLoader
+import moe.rukamori.archivetune.shared.ui.SkiaGif
 import platform.UIKit.UIViewController
 
 /**
@@ -55,6 +58,7 @@ fun MainViewController(
     platform: PlatformServices,
 ): UIViewController {
     val scope = MainScope()
+    GifLoader.decoder = { bytes -> SkiaGif(bytes) }
     val library = LibraryStore(UserDefaultsStorage())
     val account = AccountStore(platform, scope)
     val downloads = DownloadStore(platform, UserDefaultsStorage())
@@ -79,6 +83,7 @@ fun MainViewController(
     Backup.storage = UserDefaultsStorage()
     AlarmStore.shared = AlarmStore(UserDefaultsStorage())
     MusicRecognitionStore.shared = MusicRecognitionStore(UserDefaultsStorage())
+    LyricsExtras.shared = LyricsExtras(platform)
     ListenTogether.shared = ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also { it.start() }
     val discord = DiscordStore(platform, UserDefaultsStorage(), scope).also { DiscordStore.shared = it }
     scope.launch {

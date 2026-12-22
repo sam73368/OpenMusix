@@ -244,6 +244,8 @@ data class ChatMessagePayload(
     @SerialName("reply_to") val replyTo: RepliedMessage? = null,
     @SerialName("shared_track") val sharedTrack: TrackInfo? = null,
     @SerialName("gif_url") val gifUrl: String? = null,
+    @SerialName("gif_width") val gifWidth: Int = 0,
+    @SerialName("gif_height") val gifHeight: Int = 0,
 )
 
 @Serializable
@@ -253,6 +255,24 @@ data class ChatControlEvent(
     @SerialName("target_user_id") val targetUserId: String? = null,
     val emoji: String? = null,
     val text: String? = null,
+) {
+    companion object {
+        const val TYPING = "typing"
+        const val REACT = "react"
+        const val UNREACT = "unreact"
+        const val EDIT = "edit"
+        const val DELETE = "delete"
+        const val PIN = "pin"
+        const val UNPIN = "unpin"
+        const val ROOM_NAME = "room_name"
+    }
+}
+
+@Serializable
+data class SharedGif(
+    @SerialName("gif_url") val url: String,
+    @SerialName("gif_width") val width: Int = 0,
+    @SerialName("gif_height") val height: Int = 0,
 )
 
 @Serializable
@@ -289,6 +309,7 @@ data class LtServer(
     val name: String,
     val url: String,
     val location: String,
+    val protobuf: Boolean = false,
 )
 
 object LtServers {
@@ -296,9 +317,12 @@ object LtServers {
         listOf(
             LtServer("Hugging Face Sync", "wss://devilmi-vivi-music-listen-together.hf.space", "Global"),
             LtServer("ViviMusic Sync Server", "wss://vivimusic-listen-together.onrender.com", "USA"),
+            LtServer("The Meowery", "wss://metroserverx.meowery.eu/ws", "Pologne", protobuf = true),
         )
 
     val defaultUrl: String = servers.first().url
+
+    fun usesProtobuf(url: String): Boolean = servers.firstOrNull { it.url == url }?.protobuf == true
 }
 
 object LtCodec {
@@ -342,6 +366,8 @@ object LtCodec {
     const val AVATAR_PREFIX = "\u200B[LTA:"
     const val REPLY_PREFIX = "\u200B[RPLY:"
     const val SUFFIX = "]\u200B"
+    const val MAX_AVATAR_BYTES = 96 * 1024
+    const val CUSTOM_AVATAR_INDEX = 14
 
     private fun envelope(
         message: String,
@@ -364,6 +390,19 @@ object LtCodec {
     fun controlOf(message: String): ChatControlEvent? =
         envelope(message, CONTROL_PREFIX)?.let { (body, _) -> runCatching { envelopeJson.decodeFromString(ChatControlEvent.serializer(), body) }.getOrNull() }
 
+    fun control(event: ChatControlEvent): String = wrap(CONTROL_PREFIX, envelopeJson.encodeToString(ChatControlEvent.serializer(), event))
+
+    fun avatar(base64: String): String = AVATAR_PREFIX + base64 + SUFFIX
+
+    fun avatarOf(message: String): ByteArray? {
+        if (!message.startsWith(AVATAR_PREFIX)) return null
+        val end = message.indexOf(SUFFIX, AVATAR_PREFIX.length)
+        if (end <= AVATAR_PREFIX.length) return null
+        return avatarBytes(message.substring(AVATAR_PREFIX.length, end))
+    }
+
+    fun avatarBytes(base64: String): ByteArray? = runCatching { Base64.decode(base64) }.getOrNull()?.takeIf { it.size in 1..MAX_AVATAR_BYTES }
+
     fun unwrapChat(raw: ChatMessagePayload): ChatMessagePayload {
         var payload = raw
         envelope(payload.message, REPLY_PREFIX)?.let { (body, rest) ->
@@ -376,21 +415,20 @@ object LtCodec {
             }
         }
         envelope(payload.message, GIF_PREFIX)?.let { (body, rest) ->
-            val url =
-                runCatching { envelopeJson.parseToJsonElement(body).jsonObject["gif_url"]?.jsonPrimitive?.content }
-                    .getOrNull()
-                    ?.takeIf { it.startsWith("https://") }
-            payload = payload.copy(message = rest, gifUrl = url)
+            val gif = runCatching { envelopeJson.decodeFromString(SharedGif.serializer(), body) }.getOrNull()
+            payload = payload.copy(message = rest, gifUrl = gif?.url, gifWidth = gif?.width ?: 0, gifHeight = gif?.height ?: 0)
         }
-        return payload
+        return payload.copy(gifUrl = payload.gifUrl?.takeIf { it.startsWith("https://") })
     }
 
     fun wrapChat(
         text: String,
         replyTo: RepliedMessage?,
         sharedTrack: TrackInfo?,
+        gif: SharedGif? = null,
     ): String {
         var message = text
+        if (gif != null) message = wrap(GIF_PREFIX, envelopeJson.encodeToString(SharedGif.serializer(), gif)) + message
         if (sharedTrack != null) message = wrap(TRACK_PREFIX, envelopeJson.encodeToString(TrackInfo.serializer(), sharedTrack)) + message
         if (replyTo != null) message = wrap(REPLY_PREFIX, "${replyTo.username}|${replyTo.message}") + message
         return message

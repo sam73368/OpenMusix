@@ -54,6 +54,8 @@ class LyricsRepository(
     private val client: HttpClient = defaultClient(),
 ) {
     private val cache = mutableMapOf<String, Lyrics?>()
+    private val betterLyrics = BetterLyricsSource(client)
+    private val kuGou = KuGouSource(client)
 
     suspend fun lyricsFor(song: SongItem): Lyrics? {
         if (cache.containsKey(song.id)) return cache[song.id]
@@ -65,9 +67,28 @@ class LyricsRepository(
             attempt { exact(title, artist, song.album?.name, duration)?.toLyrics() }
                 ?: (if (isYouTube) attempt { simpMusic(song.id, duration) } else null)
                 ?: attempt { search(title, artist, duration)?.toLyrics() }
-                ?: (if (isYouTube) attempt { youTubeMusic(song.id) } else null)
+                ?: lastResort(song, title, artist, duration, isYouTube)
         cache[song.id] = result
         return result
+    }
+
+    private suspend fun lastResort(
+        song: SongItem,
+        title: String,
+        artist: String,
+        duration: Int?,
+        isYouTube: Boolean,
+    ): Lyrics? {
+        val official = if (isYouTube) attempt { youTubeMusic(song.id) } else null
+        val officialText = (official as? Lyrics.Plain)?.text
+
+        fun accepted(lyrics: Lyrics?): Lyrics? {
+            val synced = lyrics as? Lyrics.Synced ?: return null
+            return synced.takeIf { officialText == null || LyricsTitleMatch.sameLyrics(officialText, it.lines.joinToString("\n") { line -> line.text }) }
+        }
+        return accepted(attempt { betterLyrics.fetch(title, artist, song.album?.name, duration) })
+            ?: accepted(attempt { kuGou.fetch(title, artist, duration) })
+            ?: official
     }
 
     private suspend fun attempt(block: suspend () -> Lyrics?): Lyrics? =

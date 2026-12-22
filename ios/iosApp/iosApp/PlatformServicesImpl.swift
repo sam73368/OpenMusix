@@ -102,6 +102,27 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         }
     }
 
+    func pickAvatar(callback: AvatarCallback) {
+        DispatchQueue.main.async {
+            CoverImagePicker.presentAvatar { base64 in
+                callback.onPicked(base64: base64)
+            }
+        }
+    }
+
+    func shareGifFromPhotos(callback: GifUploadCallback) {
+        DispatchQueue.main.async {
+            GifSharer.present { result in
+                switch result {
+                case .success(let gif):
+                    callback.onUploaded(url: gif?.url, width: Int32(gif?.width ?? 0), height: Int32(gif?.height ?? 0), error: nil)
+                case .failure(let error):
+                    callback.onUploaded(url: nil, width: 0, height: 0, error: error.localizedDescription)
+                }
+            }
+        }
+    }
+
     func exportBackup(fileName: String, content: String, callback: BackupCallback) {
         DispatchQueue.main.async {
             BackupFiles.export(fileName: fileName, content: content) { error in
@@ -138,6 +159,10 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
 
     func consumeTriggeredAlarm() -> String? {
         MusicAlarms.consumeTriggered()
+    }
+
+    func romanize(text: String) -> String? {
+        LyricsRomanizer.romanize(text)
     }
 
     func recordMicrophone(durationMs: Int64, callback: MicrophoneCallback) {
