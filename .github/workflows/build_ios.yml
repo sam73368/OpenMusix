@@ -75,7 +75,7 @@ jobs:
   # a separate pool: slower, but they build the same IPA.
   build-intel:
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'cancelled' }}
+    if: ${{ !cancelled() && needs.build.result != 'success' && needs.build.outputs.started != 'true' }}
     uses: ./.github/workflows/ios_app.yml
     with:
       runner: macos-26-intel

@@ -7880,6 +7880,6 @@ Task ID: IOS-INTEL-FALLBACK
 Agent: Claude (Samy's fork)
 Task: Keep iOS builds going when GitHub has no Apple Silicon runner.
 Work Log:
-- The macOS steps moved to `.github/workflows/ios_app.yml`, which takes the runner as an input. `build_ios.yml` calls it with `macos-26`, then with `macos-26-intel` only when the first call was cancelled.
+- The macOS steps moved to `.github/workflows/ios_app.yml`, which takes the runner as an input. `build_ios.yml` calls it with `macos-26`, then with `macos-26-intel` only when no runner picked the first call up (its `started` output stays empty).
 - 17.9 was released without an IPA for that reason. Nothing compiled locally.
 Stage Summary: part of 18.4.

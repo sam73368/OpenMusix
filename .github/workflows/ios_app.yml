@@ -10,6 +10,10 @@ on:
       version:
         required: false
         type: string
+    outputs:
+      started:
+        description: "'true' once a runner picked the job up"
+        value: ${{ jobs.app.outputs.started }}
 
 defaults:
   run:
@@ -19,8 +23,13 @@ jobs:
   app:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
+    outputs:
+      started: ${{ steps.started.outputs.started }}
 
     steps:
+      - id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
 
       - name: Fetch core submodule
