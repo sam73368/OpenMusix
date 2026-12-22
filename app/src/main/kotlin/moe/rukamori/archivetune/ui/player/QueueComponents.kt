@@ -878,7 +878,7 @@ fun QueueCollapsedContentV7(
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.queue_music),
-                            contentDescription = null,
+                            contentDescription = stringResource(id = R.string.queue),
                             modifier = Modifier.size(iconSize),
                             tint = textBackgroundColor,
                         )
@@ -897,7 +897,7 @@ fun QueueCollapsedContentV7(
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.lyrics),
-                            contentDescription = null,
+                            contentDescription = stringResource(id = R.string.lyrics),
                             modifier = Modifier.size(iconSize),
                             tint = textBackgroundColor,
                         )

@@ -895,7 +895,7 @@ fun AppearanceSettings(
                                 if (isPlayerStyleCustomizationEnabled) {
                                     null
                                 } else {
-                                    stringResource(R.string.player_background_style_v8_v9_desc)
+                                    stringResource(R.string.player_design_option_unavailable)
                                 },
                             icon = { Icon(painterResource(R.drawable.gradient), null) },
                             selectedValue = playerBackground,
@@ -1091,7 +1091,7 @@ fun AppearanceSettings(
                                 if (isPlayerStyleCustomizationEnabled) {
                                     null
                                 } else {
-                                    stringResource(R.string.player_background_style_v8_v9_desc)
+                                    stringResource(R.string.player_design_option_unavailable)
                                 },
                             icon = { Icon(painterResource(R.drawable.palette), null) },
                             selectedValue = playerButtonsStyle,

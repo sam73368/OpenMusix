@@ -267,6 +267,7 @@ import kotlin.math.roundToLong
 import moe.rukamori.archivetune.ui.component.KeepStatusBarHiddenInDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 
 private const val SeekbarSettleToleranceMs = 1_500L
 private const val V7BackdropMinArtworkSizePx = 1_024
@@ -280,6 +281,7 @@ private const val V7SharpStagePortraitFraction = 0.62f
 private const val V7SharpStageLandscapeFraction = 0.58f
 private const val V7BackdropOverlapDp = 72
 private const val V7SharpStageBottomScrimStartFraction = 0.40f
+private const val V7SharpStageBottomScrimTitleFraction = 0.76f
 private const val V7BackdropFloorBlackStartFraction = 0.88f
 
 @Stable
@@ -2572,6 +2574,7 @@ fun BottomSheetPlayer(
                                 isMusicVideo = mediaMetadata?.isMusicVideo ?: false,
                             )
                         val v7VideoMetadata = mediaMetadata
+                        var v7ControlsHeightPx by remember { mutableIntStateOf(0) }
                         val v7VideoShowing =
                             videoState != null &&
                                 v7VideoMetadata?.isMusicVideo == true &&
@@ -2598,6 +2601,7 @@ fun BottomSheetPlayer(
                                 backdropBlurAmount = backdropBlurAmount,
                                 label = "v7BackdropPortrait",
                                 playCanvasInBackdrop = v7CanvasArtwork?.isSpotifyProviderCanvas() == true,
+                                controlsHeightPx = { v7ControlsHeightPx },
                             )
                         }
 
@@ -2624,6 +2628,7 @@ fun BottomSheetPlayer(
                             modifier =
                                 Modifier
                                     .align(Alignment.BottomCenter)
+                                    .onSizeChanged { v7ControlsHeightPx = it.height }
                                     .padding(bottom = queueSheetState.collapsedBound)
                                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                                     .nestedScroll(state.preUpPostDownNestedScrollConnection),
@@ -3366,6 +3371,7 @@ private fun V7PlayerBackdrop(
     backdropBlurAmount: Int,
     label: String,
     playCanvasInBackdrop: Boolean = false,
+    controlsHeightPx: () -> Int = { 0 },
     modifier: Modifier = Modifier,
 ) {
     val configuration = LocalConfiguration.current
@@ -3477,21 +3483,6 @@ private fun V7PlayerBackdrop(
         )
     }
     val backdropArtworkRequest = rememberOfflineArtworkImageRequest(backdropArtworkModel)
-    val sharpStageBottomScrim =
-        remember(backdropPalette) {
-            val blendColor = backdropPalette.bottom
-            Brush.verticalGradient(
-                colorStops =
-                    arrayOf(
-                        0f to Color.Transparent,
-                        V7SharpStageBottomScrimStartFraction to Color.Transparent,
-                        0.60f to blendColor.copy(alpha = 0.18f),
-                        0.76f to blendColor.copy(alpha = 0.52f),
-                        0.88f to blendColor.copy(alpha = 0.82f),
-                        1f to blendColor,
-                    ),
-            )
-        }
     val backdropFloor =
         remember(backdropPalette) {
             Brush.verticalGradient(
@@ -3694,7 +3685,28 @@ private fun V7PlayerBackdrop(
                     .offset(y = sharpStageTopOffset)
                     .fillMaxWidth()
                     .height(sharpStageHeight)
-                    .background(sharpStageBottomScrim),
+                    .drawBehind {
+                        // On short screens the controls reach higher over the cover: the scrim follows them,
+                        // so the title and its buttons never sit on the bare artwork.
+                        val controlsTop = size.height / sharpStageFraction - controlsHeightPx()
+                        val pull =
+                            if (controlsHeightPx() > 0) {
+                                (controlsTop / size.height / V7SharpStageBottomScrimTitleFraction).coerceIn(0.3f, 1f)
+                            } else {
+                                1f
+                            }
+                        val blendColor = backdropPalette.bottom
+                        drawRect(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                V7SharpStageBottomScrimStartFraction * pull to Color.Transparent,
+                                0.60f * pull to blendColor.copy(alpha = 0.18f),
+                                V7SharpStageBottomScrimTitleFraction * pull to blendColor.copy(alpha = 0.52f),
+                                0.88f * pull to blendColor.copy(alpha = 0.82f),
+                                1f to blendColor,
+                            ),
+                        )
+                    },
         )
     }
 }

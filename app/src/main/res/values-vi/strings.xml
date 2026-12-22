@@ -704,7 +704,6 @@
     <string name="lyrics_mode_v2">V2 kế thừa</string>
     <string name="lyrics_word_sync">Đồng bộ từ</string>
     <string name="no_saved_accounts">Chưa có tài khoản nào được lưu</string>
-    <string name="player_background_style_v8_v9_desc">Không khả dụng với kiểu trình phát V8 và V9</string>
     <string name="recent_requests">Yêu cầu gần đây</string>
     <string name="remove_account">Xóa tài khoản</string>
     <string name="add_another_account">Thêm tài khoản khác</string>
