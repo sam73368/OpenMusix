@@ -7971,6 +7971,8 @@ Work Log:
 - The equalizer tap does not work on HLS, so it is bypassed for a converted song.
 - Tests: additions to `PlexTest`, `PodcastTest` and `PlayerControllerTest`. Nothing compiled locally, not tried on a real Plex server.
 Stage Summary: version 19.9, notes in release-notes/19.9.md.
+
+---
 Task ID: CAST-QUEUE-RELIABILITY
 Agent: Claude (Samy's fork)
 Task: While casting, a new album after the queue ended put only 2 songs in the queue; make casting as reliable as possible.
@@ -7979,3 +7981,17 @@ Work Log:
 - `CastQueueForwardingPlayer`: every load while casting goes through `CastQueuePlan` + `CastQueueFeeder` (load confirmation and retries even for 1 song), adds during feeding are queued with their index, adds on an empty receiver queue load the songs, single `addMediaItem` overloads routed too; `drainBacklog` returns index inserts as well.
 - Nothing compiled locally.
 Stage Summary: version 20.0, notes in release-notes/20.0.md.
+
+---
+Task ID: AI-TESTERS-ROUND-2
+Agent: Claude (Samy's fork)
+Task: Second AI tester run on Android, on the 19.5 build (branch `agent-testers`, run 51171232737), Immersive player first.
+Work Log:
+- 19.5 fixes confirmed on the screenshots: transport buttons on a 640 dp screen, Search from an album, pinned onboarding buttons.
+- Immersive (`V7`): the cover scrim had fixed stops, so on a short screen the title sat above it. It now follows the height of the controls; tall screens keep the same stops. Status bar icons are light over it.
+- `MediaDetailHero`: same idea, the scrim starts from the title. Phone layout only, the TV one has no text over the cover.
+- Flamingo: `fitSquare` centers the cover (19.5 left it on the left), the pause icon shrinks inside the buffering ring.
+- Lyrics header: title and artist scroll. Settings: `player_design_option_unavailable` replaces the V8/V9/V10 wording.
+- Left alone: songs stuck at 0:00 and "Playback confirmation required" (YouTube blocks GitHub's network); one return to the launcher during onboarding, seen once and not reproduced.
+- Nothing compiled locally.
+Stage Summary: version 20.1, notes in release-notes/20.1.md.

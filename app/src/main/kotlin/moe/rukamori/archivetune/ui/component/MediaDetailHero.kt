@@ -41,11 +41,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -53,6 +57,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -241,6 +247,7 @@ public fun MediaDetailHero(
         }
 
     val scrimBottomColor = ambientScrimColor ?: surfaceColor
+    var titleToBottomPx by remember { mutableFloatStateOf(0f) }
     Box(
         modifier =
             modifier
@@ -294,15 +301,20 @@ public fun MediaDetailHero(
             modifier =
                 Modifier
                     .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.42f),
-                            0.18f to Color.Transparent,
-                            0.42f to Color.Transparent,
-                            0.72f to scrimBottomColor.copy(alpha = 0.78f),
-                            1f to scrimBottomColor,
-                        ),
-                    ),
+                    .drawBehind {
+                        // The scrim starts from the title, which moves up with large text or a small screen.
+                        val titleTop = (1f - (titleToBottomPx + 24.dp.toPx()) / size.height).coerceIn(0.3f, 0.72f)
+                        drawRect(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.42f),
+                                0.18f to Color.Transparent,
+                                titleTop - 0.12f to Color.Transparent,
+                                titleTop to scrimBottomColor.copy(alpha = 0.66f),
+                                titleTop + 0.10f to scrimBottomColor.copy(alpha = 0.82f),
+                                1f to scrimBottomColor,
+                            ),
+                        )
+                    },
         )
 
         Column(
@@ -327,6 +339,11 @@ public fun MediaDetailHero(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier.onPlaced { title ->
+                        val content = title.parentLayoutCoordinates ?: return@onPlaced
+                        titleToBottomPx = content.size.height - title.positionInParent().y
+                    },
             )
 
             subtitle?.let {
