@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -552,7 +553,7 @@ fun OnlineSearchResult(
             ?: itemsPage?.items?.size?.takeIf { it > 0 }
     val headerInfoLine =
         visibleResultCount?.let { count ->
-            stringResource(R.string.search_results_info, count, providerName)
+            pluralStringResource(R.plurals.search_results_info, count, count, providerName)
         } ?: providerName
 
     Box(
