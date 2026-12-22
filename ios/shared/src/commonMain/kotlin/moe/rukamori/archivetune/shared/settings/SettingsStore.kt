@@ -27,6 +27,8 @@ data class AppSettings(
     val recordHistory: Boolean = true,
     val showLyricsButton: Boolean = true,
     val queueLocked: Boolean = true,
+    val playlistLocked: Boolean = true,
+    val showViewCounts: Boolean = true,
     val immersivePlayer: Boolean = true,
     val playerDesign: String = "",
     val playerBackdrop: String = "THEME",

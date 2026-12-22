@@ -78,6 +78,9 @@ internal fun PlaylistTools(
     playlist: PlaylistItem,
     songs: List<SongItem>,
     platform: PlatformServices,
+    locked: Boolean?,
+    onLock: () -> Unit,
+    error: String?,
 ) {
     val library = LocalLibrary.current
     val data by library.data.collectAsState()
@@ -87,14 +90,24 @@ internal fun PlaylistTools(
     var message by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (locked != null) {
+                IconButton(onClick = onLock) {
+                    Icon(
+                        if (locked) AppIcons.Lock else AppIcons.LockOpen,
+                        contentDescription = if (locked) "Déverrouiller la playlist" else "Verrouiller la playlist",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
             if (saved) {
                 TextButton(onClick = { tagging = true }) { Text("Étiquettes") }
                 TextButton(onClick = { library.setPlaylistHidden(playlist.id, !hidden) }) { Text(if (hidden) "Ne plus masquer" else "Masquer") }
             }
             TextButton(onClick = { exportCsv(platform, playlist.title, songs) { message = it } }, enabled = songs.isNotEmpty()) { Text("Exporter en CSV") }
         }
-        message?.let {
+        (error ?: message)?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodySmall,

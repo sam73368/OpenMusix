@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.innertube
 
 import io.ktor.client.call.body
+import io.ktor.client.statement.bodyAsText
 import moe.rukamori.archivetune.innertube.models.AccountInfo
 import moe.rukamori.archivetune.innertube.models.GridRenderer
 import moe.rukamori.archivetune.innertube.models.MusicCarouselShelfRenderer
@@ -128,6 +129,18 @@ suspend fun YouTube.likeVideo(
         innerTube.likeVideo(WEB_REMIX, videoId, like)
         Unit
     }
+
+suspend fun YouTube.moveSongPlaylist(
+    playlistId: String,
+    setVideoId: String,
+    successorSetVideoId: String?,
+): Result<Unit> =
+    runCatching {
+        val answer = innerTube.moveSongPlaylist(WEB_REMIX, playlistId.removePrefix("VL"), setVideoId, successorSetVideoId).bodyAsText()
+        check("STATUS_FAILED" !in answer) { "The playlist was not changed" }
+    }
+
+suspend fun YouTube.viewCount(videoId: String): Result<Long?> = runCatching { innerTube.viewCount(videoId) }
 
 private fun SectionListRenderer.Content.libraryItems(): List<YTItem> =
     buildList {

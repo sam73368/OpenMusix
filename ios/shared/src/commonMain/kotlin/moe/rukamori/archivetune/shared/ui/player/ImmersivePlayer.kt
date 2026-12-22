@@ -14,7 +14,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -507,29 +506,6 @@ internal fun QueuePage(
             }
         }
     }
-}
-
-@Composable
-private fun ReorderHandle(
-    reorder: QueueReorderState,
-    key: String,
-    tint: Color,
-    onDrop: () -> Unit,
-) {
-    val drop by rememberUpdatedState(onDrop)
-    Box(
-        Modifier.size(width = 44.dp, height = 56.dp).pointerInput(reorder, key) {
-            detectVerticalDragGestures(
-                onDragStart = { reorder.start(key) },
-                onDragEnd = { drop() },
-                onDragCancel = { drop() },
-            ) { change, amount ->
-                change.consume()
-                reorder.drag(amount)
-            }
-        },
-        contentAlignment = Alignment.Center,
-    ) { Icon(AppIcons.DragHandle, contentDescription = "Déplacer", tint = tint, modifier = Modifier.size(24.dp)) }
 }
 
 @Composable

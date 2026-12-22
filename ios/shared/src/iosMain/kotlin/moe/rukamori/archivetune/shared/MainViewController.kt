@@ -44,6 +44,7 @@ import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.FileStorage
 import moe.rukamori.archivetune.shared.theme.AppFont
+import moe.rukamori.archivetune.shared.views.ViewCounts
 import moe.rukamori.archivetune.shared.ui.ImageSharing
 import moe.rukamori.archivetune.shared.ui.TextSharing
 import moe.rukamori.archivetune.shared.ui.bundledFontFamily
@@ -103,6 +104,7 @@ fun MainViewController(
     RadioLogos.shared = RadioLogos(FileStorage())
     val plex = PlexStore(platform, UserDefaultsStorage(), scope)
     plex.lowDataActive = { settings.current.lowDataMode && platform.isMeteredNetwork() }
+    ViewCounts.shared = ViewCounts(FileStorage(), scope, lowDataActive = { settings.current.lowDataMode && platform.isMeteredNetwork() })
     val plexTimeline = PlexTimeline(plex, scope)
     val podcasts = PodcastStore(UserDefaultsStorage()).also { PodcastStore.shared = it }
     PlexSync.shared = PlexSync(plex, FileStorage(), scope).also { it.start() }

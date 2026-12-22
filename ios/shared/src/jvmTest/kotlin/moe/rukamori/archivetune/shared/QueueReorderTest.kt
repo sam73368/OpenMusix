@@ -7,11 +7,26 @@
 
 package moe.rukamori.archivetune.shared
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.ui.player.QueueMove
+import moe.rukamori.archivetune.shared.ui.player.ReorderHandle
 import moe.rukamori.archivetune.shared.ui.player.queueMove
 import moe.rukamori.archivetune.shared.ui.player.queueRows
+import moe.rukamori.archivetune.shared.ui.player.rememberQueueReorder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -37,4 +52,32 @@ class QueueReorderTest {
         val before = queueRows(songs("a", "b", "c", "d", "e"))
         assertEquals(QueueMove(0, 2), queueMove(before, queueRows(songs("b", "c", "a")), "a#0"))
     }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun aDragWorksUnderOtherItems() =
+        runComposeUiTest {
+            val songs = songs("a", "b", "c", "d")
+            var move: QueueMove? = null
+            setContent {
+                val list = rememberLazyListState()
+                val reorder = rememberQueueReorder(list, songs, itemsAbove = 2)
+                LazyColumn(state = list) {
+                    item { Box(Modifier.height(80.dp)) }
+                    item { Box(Modifier.height(40.dp)) }
+                    itemsIndexed(reorder.rows, key = { _, row -> row.key }) { _, row ->
+                        ReorderHandle(reorder, row.key, Color.White) { move = reorder.finish(songs) }
+                    }
+                }
+            }
+            val handle = onAllNodesWithContentDescription("Déplacer", useUnmergedTree = true)[0]
+            handle.performTouchInput { down(center) }
+            repeat(10) {
+                handle.performTouchInput { moveBy(Offset(0f, 14f)) }
+                waitForIdle()
+            }
+            onAllNodesWithContentDescription("Déplacer", useUnmergedTree = true)[0].performTouchInput { up() }
+            waitForIdle()
+            assertEquals(QueueMove(0, 2), move)
+        }
 }

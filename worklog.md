@@ -8019,5 +8019,7 @@ Work Log:
 - `ui/player/QueueReorder.kt`: rows are keyed by song id and copy number. The drag works on a local list and only the drop calls `PlayerController.moveInQueue`, placed after the song above, so songs added by the radio during the drag stay at the end.
 - `AppSettings.queueLocked` (locked by default, like Android's `queueEditLock`) hides the handles.
 - `AudioEngineListener.onOutputChanged` comes from the audio session route; `chooseOutput` opens the system's AirPlay picker through a hidden `AVRoutePickerView`.
+- Samy also asked for view counts and playlist reordering. `shared/views/ViewCounts.kt` ports `ViewCountCache` (own count from returnyoutubedislikeapi, best count of the same song from a search). Low data mode (on by default) stops the loading on a metered network only, like the rest of the iPhone app.
+- `library/PlaylistOrder.kt` sends playlist moves one at a time with `ACTION_MOVE_VIDEO_BEFORE`, for editable playlists only; a refused move restores the server's order. `QueueReorderState` takes the number of items above the rows.
 - Tests: `QueueReorderTest`, `movingSongsKeepsTheCurrentOne`, a real drag in `ScreenPicturesTest`. Nothing compiled locally, the AirPlay picker was not tried on a device.
 Stage Summary: version 21.1, notes in release-notes/21.1.md.

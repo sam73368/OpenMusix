@@ -7,9 +7,13 @@
 
 package moe.rukamori.archivetune.shared.ui.player
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -17,9 +21,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.shared.ui.AppIcons
 
 internal data class QueueRow(
     val key: String,
@@ -56,6 +67,7 @@ internal fun queueMove(
 @Stable
 internal class QueueReorderState(
     private val list: LazyListState,
+    private val itemsAbove: Int,
 ) {
     var rows by mutableStateOf(emptyList<QueueRow>())
         private set
@@ -110,13 +122,13 @@ internal class QueueReorderState(
         val key = dragged ?: return
         val row = rowOf(key) ?: return
         val from = rows.indexOfFirst { it.key == key }
-        if (from < 0 || row.index != from) return
+        if (from < 0 || row.index != from + itemsAbove) return
         val middle = top + row.size / 2
         val target = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key != key && middle >= it.offset && middle < it.offset + it.size } ?: return
-        val to = target.index
+        val to = target.index - itemsAbove
         if (to !in rows.indices || rows[to].key != target.key) return
-        val first = list.firstVisibleItemIndex
-        if (from == first || to == first) list.requestScrollToItem(first, list.firstVisibleItemScrollOffset)
+        val first = list.firstVisibleItemIndex - itemsAbove
+        if (from == first || to == first) list.requestScrollToItem(first + itemsAbove, list.firstVisibleItemScrollOffset)
         rows = rows.toMutableList().apply { add(to, removeAt(from)) }
     }
 
@@ -132,9 +144,33 @@ internal class QueueReorderState(
 internal fun rememberQueueReorder(
     list: LazyListState,
     songs: List<SongItem>,
+    itemsAbove: Int = 0,
 ): QueueReorderState {
-    val state = remember(list) { QueueReorderState(list).also { it.show(songs) } }
+    val state = remember(list) { QueueReorderState(list, itemsAbove).also { it.show(songs) } }
     LaunchedEffect(state, songs) { state.show(songs) }
     LaunchedEffect(state, state.dragged != null) { state.followEdges() }
     return state
+}
+
+@Composable
+internal fun ReorderHandle(
+    reorder: QueueReorderState,
+    key: String,
+    tint: Color,
+    onDrop: () -> Unit,
+) {
+    val drop by rememberUpdatedState(onDrop)
+    Box(
+        Modifier.size(width = 44.dp, height = 56.dp).pointerInput(reorder, key) {
+            detectVerticalDragGestures(
+                onDragStart = { reorder.start(key) },
+                onDragEnd = { drop() },
+                onDragCancel = { drop() },
+            ) { change, amount ->
+                change.consume()
+                reorder.drag(amount)
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) { Icon(AppIcons.DragHandle, contentDescription = "Déplacer", tint = tint, modifier = Modifier.size(24.dp)) }
 }

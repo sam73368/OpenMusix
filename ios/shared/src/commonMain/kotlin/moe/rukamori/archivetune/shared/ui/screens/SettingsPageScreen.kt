@@ -64,6 +64,14 @@ fun SettingsPageScreen(
                 item { ActionRow("Style du lecteur", settings.design.label) { navigator.push(Screen.PlayerLook) } }
                 item {
                     SwitchRow(
+                        title = "Afficher le nombre de vues",
+                        subtitle = "Affiche le nombre de vues YouTube Music à côté de l'artiste de chaque chanson. Les nombres sont chargés en arrière-plan puis gardés ; en mode faible consommation, seulement en Wi-Fi.",
+                        checked = settings.showViewCounts,
+                        onChange = { value -> settingsStore.update { it.copy(showViewCounts = value) } },
+                    )
+                }
+                item {
+                    SwitchRow(
                         title = "Pochettes animées (Canvas)",
                         subtitle = "Remplace la pochette du lecteur immersif par la vidéo de l'album, quand Apple Music en a une. Utilise plus de données.",
                         checked = settings.canvas,
