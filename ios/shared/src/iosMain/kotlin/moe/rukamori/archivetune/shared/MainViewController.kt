@@ -29,6 +29,7 @@ import moe.rukamori.archivetune.shared.discord.DiscordStore
 import moe.rukamori.archivetune.shared.shazam.MusicRecognitionStore
 import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
 import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
+import moe.rukamori.archivetune.shared.backup.AutoBackup
 import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
@@ -42,6 +43,7 @@ import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.plex.PlexStore
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.settings.SettingsStore
+import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
 import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.GifLoader
@@ -81,10 +83,12 @@ fun MainViewController(
     SmartPlaylistStore.shared = SmartPlaylistStore(UserDefaultsStorage())
     EqualizerStore.shared = EqualizerStore(UserDefaultsStorage())
     Backup.storage = UserDefaultsStorage()
+    AutoBackup.shared = AutoBackup(platform, UserDefaultsStorage()).also { it.start(scope) }
     AlarmStore.shared = AlarmStore(UserDefaultsStorage())
     MusicRecognitionStore.shared = MusicRecognitionStore(UserDefaultsStorage())
     LyricsExtras.shared = LyricsExtras(platform)
     ListenTogether.shared = ListenTogether(scope, PlayerLtPlayer(player), UserDefaultsStorage()).also { it.start() }
+    SponsorBlock.start(scope, player, settings)
     val discord = DiscordStore(platform, UserDefaultsStorage(), scope).also { DiscordStore.shared = it }
     scope.launch {
         EqualizerStore.shared.settings.collect { current ->

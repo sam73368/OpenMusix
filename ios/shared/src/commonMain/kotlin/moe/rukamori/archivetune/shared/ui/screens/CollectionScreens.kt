@@ -55,6 +55,7 @@ import moe.rukamori.archivetune.shared.catalog.AlbumEditions
 import moe.rukamori.archivetune.shared.catalog.SharedCatalog
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.ErrorBox
@@ -261,6 +262,7 @@ fun PlaylistScreen(
     screen: Screen.Playlist,
     navigator: Navigator,
     player: PlayerController,
+    platform: PlatformServices,
     contentPadding: PaddingValues,
 ) {
     val (data, error, retry) =
@@ -293,6 +295,7 @@ fun PlaylistScreen(
                         onDownloadAll = { downloads.downloadAll(songs) },
                     )
                 }
+                item { PlaylistTools(playlist, songs, platform) }
                 itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
                     SongRow(
                         song = song,

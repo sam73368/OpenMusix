@@ -7808,3 +7808,17 @@ Work Log:
 - Discord: name/details/state sources, activity type, online status, large and small images, large text, two buttons. Signing out keeps the presentation.
 - Tests in `ListenTogetherTest` and `DiscordTest`. Nothing compiled locally. Not ported: chat history kept between sessions, chat notifications, mentions, drawn avatars, Discord text translation.
 Stage Summary: version 16.4, notes in release-notes/16.4.md.
+
+---
+Task ID: IOS-SPONSORBLOCK-CAR-PLAYLIST-TOOLS
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android SponsorBlock, car mode, playlist export/tags/hidden, Last.fm dashboard and Libre.fm.
+Work Log:
+- `shared/sponsorblock/SponsorBlock.kt`: hash-prefix requests, Android's categories and merge rules, skipping loop started in `MainViewController`. Off by default; never skips for listen-together guests.
+- `CarModeScreen` with `PlatformServices.keepScreenAwake` (idle timer), mini player hidden there.
+- `library/PlaylistCsv.kt` (same CSV as Android's exporter), `PlaylistTools.kt` (tags, hide, export), tag and hidden chips in the library.
+- `scrobble/LastFmDashboard.kt` + `LastFmDashboardScreen`: overall lists and totals, repeats merged like Android. Artwork only from Last.fm (no catalogue fallback).
+- Libre.fm through `LastFmApi` with `authToken` sign-in; session in the Keychain.
+- `backup/AutoBackup.kt`: counterpart of Android's Google Drive sync (which is a folder picked through the system). iOS folder picker + security-scoped bookmark in `BackupFiles.swift`, runs while the app is open.
+- `PlaylistToolsTest`. Nothing compiled locally. Not ported: custom scrobble endpoint and delay settings, tag colour choice, app icon chooser (Android has a single icon in this repo).
+Stage Summary: version 16.9, notes in release-notes/16.9.md.

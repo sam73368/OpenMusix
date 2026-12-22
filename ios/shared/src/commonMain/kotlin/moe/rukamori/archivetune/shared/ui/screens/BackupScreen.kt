@@ -7,20 +7,28 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import moe.rukamori.archivetune.shared.backup.AutoBackup
+import moe.rukamori.archivetune.shared.backup.AutoBackupFrequency
+import moe.rukamori.archivetune.shared.backup.AutoBackupSettings
 import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.backup.BackupException
 import moe.rukamori.archivetune.shared.platform.BackupCallback
@@ -35,6 +43,7 @@ fun BackupScreen(
     platform: PlatformServices,
     contentPadding: PaddingValues,
 ) {
+    val auto by AutoBackup.shared.settings.collectAsState()
     var pending by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<Pair<String, String>?>(null) }
     LazyColumn(contentPadding = contentPadding) {
@@ -81,6 +90,36 @@ fun BackupScreen(
                 )
             }
         }
+        item { SettingsSection("Sauvegarde automatique") }
+        item {
+            ActionRow(
+                auto.folderName?.let { "Dossier : $it" } ?: "Choisir un dossier",
+                autoBackupStatus(auto),
+            ) { AutoBackup.shared.chooseFolder() }
+        }
+        if (auto.folderName != null) {
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(AutoBackupFrequency.entries) { option ->
+                        FilterChip(
+                            selected = auto.frequency == option,
+                            onClick = { AutoBackup.shared.update { it.copy(frequency = option) } },
+                            label = { Text(option.label) },
+                        )
+                    }
+                }
+            }
+            item {
+                SwitchRow(
+                    title = "Remplacer la sauvegarde précédente",
+                    subtitle = "Garde un seul fichier au lieu d'un nouveau à chaque fois.",
+                    checked = auto.overwrite,
+                    onChange = { value -> AutoBackup.shared.update { it.copy(overwrite = value) } },
+                )
+            }
+            item { ActionRow("Sauvegarder maintenant", "Écrit tout de suite dans ce dossier.") { AutoBackup.shared.runNow() } }
+            item { ActionRow("Arrêter la sauvegarde automatique", "Les fichiers déjà créés restent dans le dossier.") { AutoBackup.shared.stop() } }
+        }
     }
     val toRestore = pending
     if (toRestore != null) {
@@ -111,5 +150,17 @@ fun BackupScreen(
             text = { Text(shown.second) },
             confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } },
         )
+    }
+}
+
+private fun autoBackupStatus(settings: AutoBackupSettings): String {
+    settings.lastError?.let { return "Dernière sauvegarde ratée : $it" }
+    if (settings.folderName == null) return "Un dossier d'iCloud Drive ou d'une autre app de Fichiers. OpenMusix y sauvegarde tout seul quand l'app est ouverte."
+    val last = settings.lastSuccessMs ?: return "Pas encore de sauvegarde."
+    val days = (Clock.System.now().toEpochMilliseconds() - last) / 86_400_000L
+    return when {
+        days <= 0L -> "Dernière sauvegarde il y a moins d'un jour."
+        days == 1L -> "Dernière sauvegarde il y a 1 jour."
+        else -> "Dernière sauvegarde il y a $days jours."
     }
 }

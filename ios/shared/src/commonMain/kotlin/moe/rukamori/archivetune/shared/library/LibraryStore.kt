@@ -98,7 +98,21 @@ data class LibraryData(
     val playlists: List<SavedPlaylist> = emptyList(),
     val history: List<SavedSong> = emptyList(),
     val searches: List<String> = emptyList(),
+    val hiddenPlaylists: List<String> = emptyList(),
+    val playlistTags: List<PlaylistTag> = emptyList(),
 )
+
+@Serializable
+data class PlaylistTag(
+    val id: String,
+    val name: String,
+    val color: String,
+    val playlistIds: List<String> = emptyList(),
+) {
+    companion object {
+        val colors = listOf("#FF6B6B", "#4ECDC4", "#45B7D1", "#FFA07A", "#98D8C8", "#F7DC6F", "#BB8FCE", "#85C1E2", "#F8B739", "#52B788")
+    }
+}
 
 fun SongItem.toSaved(): SavedSong =
     SavedSong(
@@ -186,6 +200,47 @@ class LibraryStore(
                 data.copy(playlists = listOf(playlist.toSaved()) + data.playlists)
             }
         }
+
+    fun setPlaylistHidden(
+        id: String,
+        hidden: Boolean,
+    ) = update { data ->
+        val others = data.hiddenPlaylists - id
+        data.copy(hiddenPlaylists = if (hidden) others + id else others)
+    }
+
+    fun createTag(name: String): Boolean {
+        val cleaned = name.trim().take(40)
+        if (cleaned.isEmpty() || _data.value.playlistTags.any { it.name.equals(cleaned, ignoreCase = true) }) return false
+        update { data ->
+            val tag =
+                PlaylistTag(
+                    id = "TAG" + Clock.System.now().toEpochMilliseconds(),
+                    name = cleaned,
+                    color = PlaylistTag.colors[data.playlistTags.size % PlaylistTag.colors.size],
+                )
+            data.copy(playlistTags = data.playlistTags + tag)
+        }
+        return true
+    }
+
+    fun deleteTag(id: String) = update { data -> data.copy(playlistTags = data.playlistTags.filterNot { it.id == id }) }
+
+    fun toggleTag(
+        tagId: String,
+        playlistId: String,
+    ) = update { data ->
+        data.copy(
+            playlistTags =
+                data.playlistTags.map { tag ->
+                    when {
+                        tag.id != tagId -> tag
+                        playlistId in tag.playlistIds -> tag.copy(playlistIds = tag.playlistIds - playlistId)
+                        else -> tag.copy(playlistIds = tag.playlistIds + playlistId)
+                    }
+                },
+        )
+    }
 
     fun recordPlay(song: SongItem) =
         update { data ->

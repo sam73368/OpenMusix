@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.platform.PlatformServices
+import moe.rukamori.archivetune.shared.scrobble.LocalScrobble
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
@@ -57,6 +58,7 @@ fun SettingsScreen(
     val downloads = LocalDownloads.current
     val downloadedSongs by downloads.songs.collectAsState()
     val library = LocalLibrary.current
+    val scrobble by LocalScrobble.current.settings.collectAsState()
     val uriHandler = LocalUriHandler.current
     var confirmDeleteDownloads by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
@@ -94,6 +96,9 @@ fun SettingsScreen(
             )
         }
         item { ActionRow("Paroles", "Romanisation, traduction et service d'IA.") { navigator.push(Screen.LyricsSettings) } }
+
+        item { ActionRow("SponsorBlock", if (settings.sponsorBlock) "Saute les passages sans musique" else "Désactivé") { navigator.push(Screen.SponsorBlock) } }
+        item { ActionRow("Mode voiture", "Grandes commandes, et l'écran reste allumé.") { navigator.push(Screen.CarMode) } }
 
         item { SettingsSection("Recherche") }
         item {
@@ -136,6 +141,9 @@ fun SettingsScreen(
 
         item { SettingsSection("Scrobbling") }
         item { ScrobbleCards() }
+        if (scrobble.lastFmUser != null) {
+            item { ActionRow("Tableau de bord Last.fm", "Tes titres récents et tes favoris de toujours.") { navigator.push(Screen.LastFmDashboard) } }
+        }
 
         item { SettingsSection("Sauvegarde") }
         item { ActionRow("Sauvegarde et restauration", "Garde tes favoris, réglages et statistiques dans un fichier, ou récupère-les.") { navigator.push(Screen.Backup) } }

@@ -49,6 +49,7 @@ class LastFmApi(
     private val apiKey: String = LASTFM_API_KEY,
     private val secret: String = LASTFM_SECRET,
     private val endpoint: String = "https://ws.audioscrobbler.com/2.0/",
+    private val name: String = "Last.fm",
 ) {
     private val client =
         HttpClient {
@@ -96,10 +97,10 @@ class LastFmApi(
         val body = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
         val error = body?.get("error")?.jsonPrimitive?.intOrNull
         if (error != null) {
-            throw ScrobbleException(error, body["message"]?.jsonPrimitive?.contentOrNull ?: "Erreur Last.fm $error")
+            throw ScrobbleException(error, body["message"]?.jsonPrimitive?.contentOrNull ?: "Erreur $name $error")
         }
         if (!response.status.isSuccess() || body == null) {
-            throw ScrobbleException(response.status.value, "Last.fm a répondu ${response.status.value}")
+            throw ScrobbleException(response.status.value, "$name a répondu ${response.status.value}")
         }
         return body
     }
@@ -107,13 +108,41 @@ class LastFmApi(
     suspend fun mobileSession(
         username: String,
         password: String,
-    ): Pair<String, String> {
-        val session = call("auth.getMobileSession", extra = mapOf("username" to username, "password" to password))["session"]?.jsonObject
-        val name = session?.get("name")?.jsonPrimitive?.contentOrNull
+    ): Pair<String, String> = readSession(call("auth.getMobileSession", extra = mapOf("username" to username, "password" to password)))
+
+    suspend fun tokenSession(
+        username: String,
+        password: String,
+    ): Pair<String, String> = readSession(call("auth.getMobileSession", extra = mapOf("username" to username, "authToken" to authToken(username, password))))
+
+    fun authToken(
+        username: String,
+        password: String,
+    ): String = md5Hex(username + md5Hex(password))
+
+    private fun readSession(body: JsonObject): Pair<String, String> {
+        val session = body["session"]?.jsonObject
+        val user = session?.get("name")?.jsonPrimitive?.contentOrNull
         val key = session?.get("key")?.jsonPrimitive?.contentOrNull
-        if (name == null || key == null) throw ScrobbleException(0, "Réponse Last.fm inattendue")
-        return name to key
+        if (user == null || key == null) throw ScrobbleException(0, "Réponse $name inattendue")
+        return user to key
     }
+
+    suspend fun userInfo(username: String): LastFmProfile? = LastFmDashboard.profile(call("user.getInfo", extra = mapOf("user" to username)))
+
+    suspend fun recentTracks(username: String): LastFmList =
+        LastFmDashboard.list(call("user.getRecentTracks", extra = mapOf("user" to username, "limit" to "200")), "recenttracks", "track")
+
+    suspend fun topTracks(username: String): LastFmList = LastFmDashboard.list(top("user.getTopTracks", username), "toptracks", "track")
+
+    suspend fun topArtists(username: String): LastFmList = LastFmDashboard.list(top("user.getTopArtists", username), "topartists", "artist")
+
+    suspend fun topAlbums(username: String): LastFmList = LastFmDashboard.list(top("user.getTopAlbums", username), "topalbums", "album")
+
+    private suspend fun top(
+        method: String,
+        username: String,
+    ): JsonObject = call(method, extra = mapOf("user" to username, "period" to "overall", "limit" to "20"))
 
     suspend fun nowPlaying(
         sessionKey: String,
@@ -150,6 +179,7 @@ class LastFmApi(
     }
 
     companion object {
+        const val LIBREFM_ENDPOINT = "https://libre.fm/2.0/"
         const val LASTFM_API_KEY = "e2c8e7a67eaeb0fe5a71ee539a34641a"
         const val LASTFM_SECRET = "94b5c6aa634e459defedbf8180625e8a"
     }

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.shared.scrobble.LocalScrobble
+import moe.rukamori.archivetune.shared.scrobble.ScrobbleService
 
 @Composable
 fun ScrobbleCards() {
@@ -49,7 +50,7 @@ fun ScrobbleCards() {
     val settings by store.settings.collectAsState()
     val busy by store.busy.collectAsState()
     val message by store.message.collectAsState()
-    var lastFmDialog by remember { mutableStateOf(false) }
+    var passwordService by remember { mutableStateOf<ScrobbleService?>(null) }
     var listenBrainzDialog by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
@@ -60,7 +61,7 @@ fun ScrobbleCards() {
             enabled = settings.lastFmEnabled,
             description = "Envoie chaque chanson écoutée à ton profil Last.fm.",
             onEnabled = store::setLastFmEnabled,
-            onConnect = { lastFmDialog = true },
+            onConnect = { passwordService = ScrobbleService.LASTFM },
             onDisconnect = store::signOutLastFm,
         )
         ServiceCard(
@@ -71,6 +72,15 @@ fun ScrobbleCards() {
             onEnabled = store::setListenBrainzEnabled,
             onConnect = { listenBrainzDialog = true },
             onDisconnect = store::signOutListenBrainz,
+        )
+        ServiceCard(
+            name = "Libre.fm",
+            user = settings.libreFmUser,
+            enabled = settings.libreFmEnabled,
+            description = "Envoie tes écoutes à Libre.fm, l'équivalent libre de Last.fm.",
+            onEnabled = store::setLibreFmEnabled,
+            onConnect = { passwordService = ScrobbleService.LIBREFM },
+            onDisconnect = store::signOutLibreFm,
         )
         val details =
             listOfNotNull(
@@ -92,12 +102,12 @@ fun ScrobbleCards() {
         }
     }
 
-    if (lastFmDialog) {
+    passwordService?.let { service ->
         var username by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { lastFmDialog = false },
-            title = { Text("Connecter Last.fm") },
+            onDismissRequest = { passwordService = null },
+            title = { Text(if (service == ScrobbleService.LIBREFM) "Connecter Libre.fm" else "Connecter Last.fm") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -120,12 +130,12 @@ fun ScrobbleCards() {
                     enabled = username.isNotBlank() && password.isNotBlank(),
                     onClick = {
                         store.clearMessage()
-                        store.signInLastFm(username, password)
-                        lastFmDialog = false
+                        if (service == ScrobbleService.LIBREFM) store.signInLibreFm(username, password) else store.signInLastFm(username, password)
+                        passwordService = null
                     },
                 ) { Text("Connecter") }
             },
-            dismissButton = { TextButton(onClick = { lastFmDialog = false }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { passwordService = null }) { Text("Annuler") } },
         )
     }
 

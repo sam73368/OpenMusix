@@ -23,6 +23,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.shared.ui.resizedThumbnail
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,6 +144,7 @@ fun FullPlayer(
     player: PlayerController,
     onCollapse: () -> Unit,
     onOpenEqualizer: () -> Unit = {},
+    onOpenCarMode: () -> Unit = {},
 ) {
     val queue by player.queue.collectAsState()
     val index by player.currentIndex.collectAsState()
@@ -339,7 +342,7 @@ fun FullPlayer(
                             Icon(AppIcons.Next, contentDescription = "Suivant", modifier = Modifier.size(36.dp))
                         }
                     }
-                    PlayerExtrasRow(player, onOpenEqualizer)
+                    PlayerExtrasRow(player, onOpenEqualizer, onOpenCarMode)
                     Box(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.background))
                 }
             }
@@ -425,6 +428,7 @@ fun DownloadButton(
 private fun PlayerExtrasRow(
     player: PlayerController,
     onOpenEqualizer: () -> Unit,
+    onOpenCarMode: () -> Unit,
 ) {
     val equalizer by EqualizerStore.shared.settings.collectAsState()
     val sleepEndsAt by player.sleepEndsAtMs.collectAsState()
@@ -446,7 +450,11 @@ private fun PlayerExtrasRow(
             else -> "Minuterie"
         }
     val active = sleepAtSongEnd || sleepEndsAt != null
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box {
             TextButton(onClick = { sleepMenu = true }) {
                 Icon(AppIcons.Timer, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -471,6 +479,9 @@ private fun PlayerExtrasRow(
                     })
                 }
             }
+        }
+        TextButton(onClick = onOpenCarMode) {
+            Text("Voiture", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = onOpenEqualizer) {
             Text(

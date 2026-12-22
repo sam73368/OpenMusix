@@ -100,6 +100,9 @@ import moe.rukamori.archivetune.shared.ui.screens.MoodsScreen
 import moe.rukamori.archivetune.shared.ui.screens.LyricsSettingsScreen
 import moe.rukamori.archivetune.shared.ui.screens.YearInMusicScreen
 import moe.rukamori.archivetune.shared.ui.screens.BrowseScreen
+import moe.rukamori.archivetune.shared.ui.screens.CarModeScreen
+import moe.rukamori.archivetune.shared.ui.screens.LastFmDashboardScreen
+import moe.rukamori.archivetune.shared.ui.screens.SponsorBlockScreen
 import moe.rukamori.archivetune.shared.ui.screens.PodcastScreen
 import moe.rukamori.archivetune.shared.ui.screens.NewReleasesScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlaylistScreen
@@ -173,7 +176,7 @@ fun App(
                             when (val screen = navigator.current) {
                                 is Screen.Album -> AlbumScreen(screen, navigator, player, padding)
                                 is Screen.Artist -> ArtistScreen(screen, navigator, player, padding)
-                                is Screen.Playlist -> PlaylistScreen(screen, navigator, player, padding)
+                                is Screen.Playlist -> PlaylistScreen(screen, navigator, player, platform, padding)
                                 is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
                                 Screen.Settings -> SettingsScreen(navigator, padding, signingStatus, platform)
                                 Screen.Account -> AccountScreen(navigator, padding)
@@ -189,6 +192,9 @@ fun App(
                                 Screen.Moods -> MoodsScreen(navigator, padding)
                                 Screen.LyricsSettings -> LyricsSettingsScreen(navigator, padding)
                                 Screen.YearInMusic -> YearInMusicScreen(navigator, player, padding)
+                                Screen.LastFmDashboard -> LastFmDashboardScreen(navigator, player, padding)
+                                Screen.SponsorBlock -> SponsorBlockScreen(navigator, padding)
+                                Screen.CarMode -> CarModeScreen(navigator, player, platform)
                                 is Screen.Browse -> BrowseScreen(screen, navigator, player, padding)
                                 is Screen.Podcast -> PodcastScreen(screen, navigator, player, padding)
                                 is Screen.AlarmEditor -> AlarmEditorScreen(screen, navigator, platform, padding)
@@ -206,7 +212,7 @@ fun App(
                                     }
                             }
                         }
-                        MiniPlayer(player = player, onExpand = { playerExpanded = true })
+                        if (navigator.current != Screen.CarMode) MiniPlayer(player = player, onExpand = { playerExpanded = true })
                         NavigationBar {
                             TabItem(navigator, Tab.HOME, "Accueil") { Icon(AppIcons.Home, contentDescription = null) }
                             TabItem(navigator, Tab.SEARCH, "Recherche") { Icon(AppIcons.Search, contentDescription = null) }
@@ -226,6 +232,10 @@ fun App(
                             onOpenEqualizer = {
                                 playerExpanded = false
                                 navigator.push(Screen.Equalizer)
+                            },
+                            onOpenCarMode = {
+                                playerExpanded = false
+                                navigator.push(Screen.CarMode)
                             },
                         )
                     }
