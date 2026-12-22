@@ -44,6 +44,7 @@ object Backup {
             LibraryStore.KEY,
             SettingsStore.KEY,
             RadioFavoritesStore.KEY,
+            RadioFavoritesStore.RECENTS_KEY,
             StatsStore.KEY,
             SmartPlaylistStore.KEY,
             EqualizerStore.KEY,

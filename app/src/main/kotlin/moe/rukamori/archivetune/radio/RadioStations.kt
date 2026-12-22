@@ -169,6 +169,10 @@ data class DirectoryStation(
     val tags: String?,
     val codec: String?,
     val bitrate: Int,
+    val homepage: String? = null,
+    val countryCode: String = "",
+    /** Votes and recent plays in the directory. */
+    val popularity: Int = 0,
 ) {
     val mediaId: String get() = RADIO_BROWSER_PREFIX + (if (hls) "h:" else "p:") + uuid
 }
@@ -187,6 +191,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${RC}2006635/P-2QMTL0_MTL/master.m3u8"),
                 hls = true,
+                logoUrl = "https://www.google.com/s2/favicons?domain=ici.radio-canada.ca&sz=128",
             ),
             RadioStation(
                 id = "ici-musique-mtl",
@@ -195,6 +200,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${RC}2006979/M-7QMTL0_MTL/master.m3u8"),
                 hls = true,
+                logoUrl = "https://cdn-profiles.tunein.com/s1917/images/logod.png",
             ),
             RadioStation(
                 id = "985-mtl",
@@ -203,6 +209,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${STW}CHMPFMAAC.aac", "${STW}CHMPFM.mp3"),
                 directoryQuery = "98.5 Montreal",
+                logoUrl = "https://cdn-profiles.tunein.com/s12468/images/logod.png",
             ),
             RadioStation(
                 id = "rouge-mtl",
@@ -211,6 +218,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${STW}CITEFMAAC.aac", "${STW}CITEFM.mp3"),
                 directoryQuery = "Rouge 107.3",
+                logoUrl = "https://cdn.onlineradiobox.com/img/l/0/11210.v20.png",
             ),
             RadioStation(
                 id = "energie-mtl",
@@ -219,6 +227,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${STW}CKMFFMAAC.aac", "${STW}CKMFFM.mp3"),
                 directoryQuery = "Energie 94.3",
+                logoUrl = "https://cdn.onlineradiobox.com/img/l/4/11724.v15.png",
             ),
             RadioStation(
                 id = "ckoi-mtl",
@@ -227,6 +236,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${STW}CKOIFMAAC.aac", "${STW}CKOIFM.mp3"),
                 directoryQuery = "CKOI",
+                logoUrl = "https://cdn-profiles.tunein.com/s24774/images/logod.png",
             ),
             RadioStation(
                 id = "rythme-mtl",
@@ -235,6 +245,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${STW}CFGLFMAAC.aac", "${STW}CFGLFM.mp3"),
                 directoryQuery = "Rythme 105.7",
+                logoUrl = "https://cdn-profiles.tunein.com/s31119/images/logod.jpg",
             ),
             RadioStation(
                 id = "chom-mtl",
@@ -243,6 +254,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${STW}CHOMFMAAC.aac", "${STW}CHOMFM.mp3"),
                 directoryQuery = "CHOM",
+                logoUrl = "https://cdn-profiles.tunein.com/s31168/images/logod.png",
             ),
             RadioStation(
                 id = "thebeat-mtl",
@@ -251,6 +263,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${STW}CKBEFMAAC.aac", "${STW}CKBEFM.mp3"),
                 directoryQuery = "The Beat 92.5",
+                logoUrl = "https://cdn.onlineradiobox.com/img/l/0/12180.v15.png",
             ),
             RadioStation(
                 id = "cibl-mtl",
@@ -259,6 +272,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = emptyList(),
                 directoryQuery = "CIBL",
+                logoUrl = "https://cdn-profiles.tunein.com/s24677/images/logod.jpg",
             ),
             RadioStation(
                 id = "cism-mtl",
@@ -267,6 +281,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = emptyList(),
                 directoryQuery = "CISM",
+                logoUrl = "https://cdn-profiles.tunein.com/s24807/images/logod.png",
             ),
             RadioStation(
                 id = "cjad-mtl",
@@ -275,6 +290,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${STW}CJADAMAAC.aac", "${STW}CJADAM.mp3"),
                 directoryQuery = "CJAD",
+                logoUrl = "https://cdn-profiles.tunein.com/s31204/images/logod.png",
             ),
             RadioStation(
                 id = "virgin-mtl",
@@ -283,6 +299,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = listOf("${STW}CJFMFMAAC.aac", "${STW}CJFMFM.mp3"),
                 directoryQuery = "Virgin Radio 95.9",
+                logoUrl = "https://cdn-profiles.tunein.com/s31213/images/logod.png",
             ),
             RadioStation(
                 id = "cbc-one-mtl",
@@ -291,6 +308,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = emptyList(),
                 directoryQuery = "CBC Radio One Montreal",
+                logoUrl = "https://cdn-profiles.tunein.com/s25436/images/logod.jpg",
             ),
             RadioStation(
                 id = "qub-mtl",
@@ -299,6 +317,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = emptyList(),
                 directoryQuery = "QUB",
+                logoUrl = "https://cdn-profiles.tunein.com/s306934/images/logod.jpg",
             ),
             RadioStation(
                 id = "ckut-mtl",
@@ -307,6 +326,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = emptyList(),
                 directoryQuery = "CKUT",
+                logoUrl = "https://cdn-radiotime-logos.tunein.com/s31297d.png",
             ),
             RadioStation(
                 id = "rvm-mtl",
@@ -315,6 +335,7 @@ object RadioStations {
                 region = RadioRegion.MONTREAL,
                 streamUrls = emptyList(),
                 directoryQuery = "Radio Ville-Marie",
+                logoUrl = "https://cdn-radiotime-logos.tunein.com/s16572d.png",
             ),
             RadioStation(
                 id = "rcv-mtl",
@@ -332,6 +353,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = listOf("${RC}2006953/P-2QQUE0_QUE/master.m3u8"),
                 hls = true,
+                logoUrl = "https://www.google.com/s2/favicons?domain=ici.radio-canada.ca&sz=128",
             ),
             RadioStation(
                 id = "ici-musique-qc",
@@ -340,6 +362,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = listOf("${RC}2006650/M-7QQUE0_QUE/master.m3u8"),
                 hls = true,
+                logoUrl = "https://cdn-profiles.tunein.com/s1917/images/logod.png",
             ),
             RadioStation(
                 id = "fm93-qc",
@@ -348,6 +371,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = listOf("${STW}CJMFFMAAC.aac", "${STW}CJMFFM.mp3"),
                 directoryQuery = "FM93",
+                logoUrl = "https://cdn-profiles.tunein.com/s7732/images/logod.png",
             ),
             RadioStation(
                 id = "choi-qc",
@@ -356,6 +380,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = emptyList(),
                 directoryQuery = "CHOI",
+                logoUrl = "https://cdn-profiles.tunein.com/s12492/images/logod.png",
             ),
             RadioStation(
                 id = "wknd-qc",
@@ -364,6 +389,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = emptyList(),
                 directoryQuery = "WKND",
+                logoUrl = "https://cdn-profiles.tunein.com/s113510/images/logod.png",
             ),
             RadioStation(
                 id = "ckrl-qc",
@@ -372,6 +398,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = emptyList(),
                 directoryQuery = "CKRL",
+                logoUrl = "https://cdn-profiles.tunein.com/s24687/images/logod.jpg",
             ),
             RadioStation(
                 id = "rouge-qc",
@@ -380,6 +407,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = listOf("${STW}CITFFMAAC.aac", "${STW}CITFFM.mp3"),
                 directoryQuery = "Rouge 107.5",
+                logoUrl = "https://cdn.onlineradiobox.com/img/l/9/11619.v9.png",
             ),
             RadioStation(
                 id = "energie-qc",
@@ -388,6 +416,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = listOf("${STW}CHIKFMAAC.aac", "${STW}CHIKFM.mp3"),
                 directoryQuery = "Energie 98.9",
+                logoUrl = "https://cdn.onlineradiobox.com/img/l/2/11722.v16.png",
             ),
             RadioStation(
                 id = "chyz-qc",
@@ -396,6 +425,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = emptyList(),
                 directoryQuery = "CHYZ",
+                logoUrl = "https://cdn-radiotime-logos.tunein.com/s24676d.png",
             ),
             RadioStation(
                 id = "ckia-qc",
@@ -404,6 +434,7 @@ object RadioStations {
                 region = RadioRegion.QUEBEC_CITY,
                 streamUrls = emptyList(),
                 directoryQuery = "CKIA",
+                logoUrl = "https://cdn-profiles.tunein.com/s24773/images/logod.png",
             ),
             // ---- Ailleurs au Québec
             RadioStation(
@@ -413,6 +444,7 @@ object RadioStations {
                 region = RadioRegion.REGIONS,
                 streamUrls = listOf("${RC}2006971/P-2QSHE0_SHE/master.m3u8"),
                 hls = true,
+                logoUrl = "https://www.google.com/s2/favicons?domain=ici.radio-canada.ca&sz=128",
             ),
             RadioStation(
                 id = "ici-premiere-trv",
@@ -421,6 +453,7 @@ object RadioStations {
                 region = RadioRegion.REGIONS,
                 streamUrls = listOf("${RC}2006974/P-2QTRV0_TRV/master.m3u8"),
                 hls = true,
+                logoUrl = "https://www.google.com/s2/favicons?domain=ici.radio-canada.ca&sz=128",
             ),
             RadioStation(
                 id = "ici-premiere-sag",
@@ -429,6 +462,7 @@ object RadioStations {
                 region = RadioRegion.REGIONS,
                 streamUrls = listOf("${RC}2006969/P-2QSAG0_SAG/master.m3u8"),
                 hls = true,
+                logoUrl = "https://www.google.com/s2/favicons?domain=ici.radio-canada.ca&sz=128",
             ),
             RadioStation(
                 id = "ici-premiere-ott",
@@ -437,6 +471,7 @@ object RadioStations {
                 region = RadioRegion.REGIONS,
                 streamUrls = listOf("${RC}2006652/P-2OOTT0_OTT/master.m3u8"),
                 hls = true,
+                logoUrl = "https://www.google.com/s2/favicons?domain=ici.radio-canada.ca&sz=128",
             ),
             RadioStation(
                 id = "ici-premiere-rim",
@@ -445,6 +480,7 @@ object RadioStations {
                 region = RadioRegion.REGIONS,
                 streamUrls = listOf("${RC}2006651/P-2QRIM0_RIM/master.m3u8"),
                 hls = true,
+                logoUrl = "https://www.google.com/s2/favicons?domain=ici.radio-canada.ca&sz=128",
             ),
             RadioStation(
                 id = "ici-premiere-rou",
@@ -453,6 +489,7 @@ object RadioStations {
                 region = RadioRegion.REGIONS,
                 streamUrls = listOf("${RC}2006955/P-2QROU0_ROU/master.m3u8"),
                 hls = true,
+                logoUrl = "https://www.google.com/s2/favicons?domain=ici.radio-canada.ca&sz=128",
             ),
             RadioStation(
                 id = "cfou-trv",
@@ -461,6 +498,7 @@ object RadioStations {
                 region = RadioRegion.REGIONS,
                 streamUrls = emptyList(),
                 directoryQuery = "CFOU",
+                logoUrl = "https://cdn-profiles.tunein.com/s7693/images/logod.jpg",
             ),
             RadioStation(
                 id = "cflx-she",
@@ -469,6 +507,7 @@ object RadioStations {
                 region = RadioRegion.REGIONS,
                 streamUrls = emptyList(),
                 directoryQuery = "CFLX",
+                logoUrl = "https://cdn-radiotime-logos.tunein.com/s12503d.png",
             ),
             // ---- Canada
             RadioStation(
@@ -478,6 +517,7 @@ object RadioStations {
                 region = RadioRegion.CANADA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "CBC Radio One Toronto",
+                logoUrl = "https://cdn-profiles.tunein.com/s20305/images/logod.jpg",
             ),
             RadioStation(
                 id = "cbc-music",
@@ -486,6 +526,7 @@ object RadioStations {
                 region = RadioRegion.CANADA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "CBC Music",
+                logoUrl = "https://cdn-profiles.tunein.com/s66855/images/logod.png",
             ),
             RadioStation(
                 id = "cbc-one-van",
@@ -494,6 +535,7 @@ object RadioStations {
                 region = RadioRegion.CANADA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "CBC Radio One Vancouver",
+                logoUrl = "https://cdn-profiles.tunein.com/s31104/images/logod.jpg",
             ),
             RadioStation(
                 id = "jazzfm-tor",
@@ -502,6 +544,7 @@ object RadioStations {
                 region = RadioRegion.CANADA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "Jazz FM 91",
+                logoUrl = "https://cdn-profiles.tunein.com/s31229/images/logod.jpg",
             ),
             RadioStation(
                 id = "chfi-tor",
@@ -510,6 +553,7 @@ object RadioStations {
                 region = RadioRegion.CANADA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "CHFI",
+                logoUrl = "https://cdn-radiotime-logos.tunein.com/s31160d.png",
             ),
             RadioStation(
                 id = "virgin-tor",
@@ -518,6 +562,7 @@ object RadioStations {
                 region = RadioRegion.CANADA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "Virgin Radio 99.9",
+                logoUrl = "https://cdn.onlineradiobox.com/img/l/1/11071.v15.png",
             ),
             RadioStation(
                 id = "cknw-van",
@@ -526,6 +571,7 @@ object RadioStations {
                 region = RadioRegion.CANADA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "CKNW",
+                logoUrl = "https://cdn-profiles.tunein.com/s31271/images/logod.jpg",
             ),
             RadioStation(
                 id = "cfra-ott",
@@ -534,6 +580,7 @@ object RadioStations {
                 region = RadioRegion.CANADA_FEATURED,
                 streamUrls = listOf("${STW}CFRAAMAAC.aac", "${STW}CFRAAM.mp3"),
                 directoryQuery = "CFRA",
+                logoUrl = "https://cdn-profiles.tunein.com/s31140/images/logod.png",
             ),
             // ---- États-Unis
             RadioStation(
@@ -543,6 +590,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = listOf("https://kexp.streamguys1.com/kexp160.aac"),
                 directoryQuery = "KEXP",
+                logoUrl = "https://cdn-profiles.tunein.com/s32537/images/logod.png",
             ),
             RadioStation(
                 id = "wnyc-nyc",
@@ -551,6 +599,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = listOf("https://fm939.wnyc.org/wnycfm"),
                 directoryQuery = "WNYC",
+                logoUrl = "https://cdn-profiles.tunein.com/s21606/images/logod.png",
             ),
             RadioStation(
                 id = "wqxr-nyc",
@@ -559,6 +608,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = listOf("https://stream.wqxr.org/wqxr"),
                 directoryQuery = "WQXR",
+                logoUrl = "https://cdn-profiles.tunein.com/s27729/images/logod.png",
             ),
             RadioStation(
                 id = "kcrw-la",
@@ -567,6 +617,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = listOf("https://kcrw.streamguys1.com/kcrw_192k_mp3_on_air"),
                 directoryQuery = "KCRW",
+                logoUrl = "https://cdn-profiles.tunein.com/s32152/images/logod.png",
             ),
             RadioStation(
                 id = "kqed-sf",
@@ -575,6 +626,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = listOf("https://streams.kqed.org/kqedradio"),
                 directoryQuery = "KQED",
+                logoUrl = "https://cdn-profiles.tunein.com/s34804/images/logod.png",
             ),
             RadioStation(
                 id = "wwoz-nola",
@@ -583,6 +635,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = listOf("https://wwoz-sc.streamguys1.com/wwoz-hi.mp3"),
                 directoryQuery = "WWOZ",
+                logoUrl = "https://cdn-profiles.tunein.com/s23833/images/logod.jpg",
             ),
             RadioStation(
                 id = "wbgo-nwk",
@@ -591,6 +644,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "WBGO",
+                logoUrl = "https://cdn-profiles.tunein.com/s27437/images/logod.jpg",
             ),
             RadioStation(
                 id = "wfuv-nyc",
@@ -599,6 +653,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "WFUV",
+                logoUrl = "https://cdn-profiles.tunein.com/s28907/images/logod.png",
             ),
             RadioStation(
                 id = "kutx-aus",
@@ -607,6 +662,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = emptyList(),
                 directoryQuery = "KUTX",
+                logoUrl = "https://cdn-profiles.tunein.com/s32961/images/logod.png",
             ),
             RadioStation(
                 id = "radioparadise",
@@ -615,6 +671,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = listOf("https://stream.radioparadise.com/aac-320"),
                 directoryQuery = "Radio Paradise",
+                logoUrl = "https://cdn-profiles.tunein.com/s13606/images/logod.png",
             ),
             RadioStation(
                 id = "somafm-groove",
@@ -623,6 +680,7 @@ object RadioStations {
                 region = RadioRegion.USA_FEATURED,
                 streamUrls = listOf("https://ice1.somafm.com/groovesalad-128-mp3"),
                 directoryQuery = "Groove Salad",
+                logoUrl = "https://cdn-profiles.tunein.com/s2591/images/logod.png",
             ),
         )
 

@@ -532,6 +532,7 @@ class App :
                 .followRedirects(true)
                 .followSslRedirects(true)
                 .addInterceptor(moe.rukamori.archivetune.plex.PlexSession.imageHostInterceptor)
+                .addInterceptor(moe.rukamori.archivetune.radio.WikimediaUserAgent)
                 .dns(moe.rukamori.archivetune.plex.PlexDns)
                 .build()
 

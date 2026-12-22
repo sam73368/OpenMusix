@@ -21,6 +21,9 @@ val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 
 /** Pinned radio stations (JSON array, see radio/RadioFavorites). */
 val RadioFavoritesKey = stringPreferencesKey("radioFavorites")
+
+/** Last stations played from the Radio tab (same JSON as the favorites). */
+val RadioRecentsKey = stringPreferencesKey("radioRecents")
 val RadioAreaKey = stringPreferencesKey("radioArea")
 val RadioExpandedSectionsKey = stringPreferencesKey("radioExpandedSections")
 val CustomThemeColorKey = stringPreferencesKey("customThemeColor")

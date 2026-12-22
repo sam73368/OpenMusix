@@ -66,6 +66,14 @@ object RadioFavorites {
             },
         )
     }
+
+    /** The recently played list with [station] moved to the front. */
+    fun addRecent(
+        json: String,
+        station: RadioFavorite,
+    ): String = encode((listOf(station) + decode(json).filterNot { it.mediaId == station.mediaId }).take(MAX_RECENTS))
+
+    private const val MAX_RECENTS = 12
 }
 
 fun RadioFavorite.toMediaMetadata() = radioMediaMetadata(mediaId, name, artwork)
