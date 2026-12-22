@@ -65,11 +65,6 @@ jobs:
         if: failure()
         run: python3 .github/scripts/annotate_build_log.py "$RUNNER_TEMP/gradle-jvm.log"
 
-      - name: Print the sheet of screens
-        if: always()
-        run: |
-          if [ -f ios/shared/build/screens/sheet.jpg ]; then base64 -w 4000 ios/shared/build/screens/sheet.jpg | sed 's/^/SHEET:/'; fi
-
   build:
     uses: ./.github/workflows/ios_app.yml
     with:
