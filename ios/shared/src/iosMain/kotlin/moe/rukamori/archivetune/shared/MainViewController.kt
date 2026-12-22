@@ -44,6 +44,8 @@ import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.settings.SettingsStore
 import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.ui.GifLoader
+import moe.rukamori.archivetune.shared.ui.SkiaGif
 import platform.UIKit.UIViewController
 
 /**
@@ -56,6 +58,7 @@ fun MainViewController(
     platform: PlatformServices,
 ): UIViewController {
     val scope = MainScope()
+    GifLoader.decoder = { bytes -> SkiaGif(bytes) }
     val library = LibraryStore(UserDefaultsStorage())
     val account = AccountStore(platform, scope)
     val downloads = DownloadStore(platform, UserDefaultsStorage())

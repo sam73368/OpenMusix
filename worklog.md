@@ -7795,3 +7795,16 @@ Work Log:
 - `LyricsView` chips and extra lines, `LyricsSettingsScreen`.
 - `LyricsProvidersTest`, `LyricsExtrasTest`. Nothing compiled locally. Not ported: word-synced lyrics, the other Android providers.
 Stage Summary: version 16.4, notes in release-notes/16.4.md.
+
+---
+Task ID: IOS-LISTEN-TOGETHER-EXTRAS
+Agent: Claude (Samy's fork)
+Task: iOS parity with Android listen-together chat extras, the protobuf server and Discord customisation.
+Work Log:
+- `ListenTogether.kt`: control events (typing, react, pin, edit, delete, room name) with Android's rules, GIF messages, custom avatar broadcast (index 14, JPEG 192 px, 96 KB max) on join and when someone joins.
+- `ListenTogetherProto.kt`: schema table for `listentogether.proto`, transcodes JSON messages to and from protobuf at the socket, so the session code only knows JSON. `util/Inflate.kt` reads gzip payloads; outgoing payloads are never compressed. The Meowery has no chat (same as Android).
+- `GiphyApi.kt` (Android's keys), `ui/AnimatedGif.kt` + iosMain `SkiaGif.kt` (coil-gif is Android only), Swift `GifSharer.swift` (catbox.moe then litterbox, like `GifShareApi`), avatar in `CoverImagePicker.swift`.
+- `ui/screens/ListenTogetherChat.kt`: avatars, message sheet, GIF sheet.
+- Discord: name/details/state sources, activity type, online status, large and small images, large text, two buttons. Signing out keeps the presentation.
+- Tests in `ListenTogetherTest` and `DiscordTest`. Nothing compiled locally. Not ported: chat history kept between sessions, chat notifications, mentions, drawn avatars, Discord text translation.
+Stage Summary: version 16.4, notes in release-notes/16.4.md.

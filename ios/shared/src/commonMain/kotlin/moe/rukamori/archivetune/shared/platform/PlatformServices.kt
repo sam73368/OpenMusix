@@ -45,6 +45,10 @@ interface PlatformServices : SongFiles {
 
     fun coverDirectoryUrl(): String?
 
+    fun pickAvatar(callback: AvatarCallback)
+
+    fun shareGifFromPhotos(callback: GifUploadCallback)
+
     fun exportBackup(
         fileName: String,
         content: String,
@@ -114,6 +118,19 @@ interface CoverImageCallback {
     fun onPicked(fileUrl: String?)
 }
 
+interface AvatarCallback {
+    fun onPicked(base64: String?)
+}
+
+interface GifUploadCallback {
+    fun onUploaded(
+        url: String?,
+        width: Int,
+        height: Int,
+        error: String?,
+    )
+}
+
 interface ArtworkPixelsCallback {
     fun onPixels(pixels: IntArray?)
 }
@@ -162,6 +179,10 @@ object NoPlatformServices : PlatformServices {
     override fun pickCoverImage(callback: CoverImageCallback) = callback.onPicked(null)
 
     override fun coverDirectoryUrl(): String? = null
+
+    override fun pickAvatar(callback: AvatarCallback) = callback.onPicked(null)
+
+    override fun shareGifFromPhotos(callback: GifUploadCallback) = callback.onUploaded(null, 0, 0, "Envoi de GIF indisponible")
 
     override fun exportBackup(
         fileName: String,

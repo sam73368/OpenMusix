@@ -13,8 +13,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import moe.rukamori.archivetune.innertube.models.Album
 import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.shared.discord.DiscordButton
 import moe.rukamori.archivetune.shared.discord.DiscordConfig
+import moe.rukamori.archivetune.shared.discord.DiscordLink
 import moe.rukamori.archivetune.shared.discord.DiscordPresence
+import moe.rukamori.archivetune.shared.discord.DiscordSettings
+import moe.rukamori.archivetune.shared.discord.DiscordSource
 import moe.rukamori.archivetune.shared.discord.Pkce
 import moe.rukamori.archivetune.shared.discord.sha256
 import kotlin.test.Test
@@ -62,14 +66,49 @@ class DiscordTest {
         val activity = DiscordPresence.activityFor(song, playing = true, positionMs = 20_000L, durationMs = 200_000L, nowMs = 1_000_000L)!!
         assertEquals(980_000L, activity.startMs)
         assertEquals(1_180_000L, activity.endMs)
-        val payload = DiscordPresence.payload(activity, "mp:large", "mp:small", buttons = true)
+        val payload = DiscordPresence.payload(activity, "mp:large", "mp:small")
         val entry = payload["activities"]!!.jsonArray[0].jsonObject
         assertEquals("2", entry["type"]!!.jsonPrimitive.content)
         assertEquals("Dommage", entry["details"]!!.jsonPrimitive.content)
         assertEquals("Bigflo & Oli", entry["state"]!!.jsonPrimitive.content)
         assertEquals("https://music.youtube.com/watch?v=vid123", entry["metadata"]!!.jsonObject["button_urls"]!!.jsonArray[0].jsonPrimitive.content)
-        assertEquals(0, DiscordPresence.payload(null, null, null, buttons = true)["activities"]!!.jsonArray.size)
+        assertEquals(0, DiscordPresence.payload(null, null, null)["activities"]!!.jsonArray.size)
         val radio = song.copy(id = "omradio:abc")
         assertNull(DiscordPresence.activityFor(radio, true, 0L, 0L, 0L))
+    }
+
+    @Test
+    fun customPresentationIsApplied() {
+        val song =
+            SongItem(
+                id = "vid123",
+                title = "Dommage",
+                artists = listOf(Artist("Bigflo & Oli", "UC1")),
+                album = Album("La vraie vie", "MPRE1"),
+                duration = 200,
+                thumbnail = "https://lh3.googleusercontent.com/x=w120-h120",
+            )
+        val activity = DiscordPresence.activityFor(song, playing = true, positionMs = 0L, durationMs = 200_000L, nowMs = 1_000_000L)!!
+        val settings =
+            DiscordSettings(
+                nameSource = DiscordSource.ARTIST,
+                stateSource = DiscordSource.ALBUM,
+                activityType = 3,
+                status = "idle",
+                largeText = DiscordSource.NONE,
+                button1 = DiscordButton("Artiste", DiscordLink.ARTIST),
+                button2 = DiscordButton("Mon site", DiscordLink.CUSTOM, "exemple.ca"),
+            )
+        val payload = DiscordPresence.payload(activity, "mp:large", null, settings)
+        assertEquals("idle", payload["status"]!!.jsonPrimitive.content)
+        val entry = payload["activities"]!!.jsonArray[0].jsonObject
+        assertEquals("3", entry["type"]!!.jsonPrimitive.content)
+        assertEquals("Bigflo & Oli", entry["name"]!!.jsonPrimitive.content)
+        assertEquals("La vraie vie", entry["state"]!!.jsonPrimitive.content)
+        assertNull(entry["assets"]!!.jsonObject["large_text"])
+        assertNull(entry["assets"]!!.jsonObject["small_text"])
+        val urls = entry["metadata"]!!.jsonObject["button_urls"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(listOf("https://music.youtube.com/channel/UC1", "https://exemple.ca"), urls)
+        assertEquals(emptyList(), DiscordPresence.buttons(settings.copy(showButtons = false), activity))
     }
 }

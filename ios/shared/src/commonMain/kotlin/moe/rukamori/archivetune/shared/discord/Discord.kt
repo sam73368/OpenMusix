@@ -56,6 +56,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
@@ -117,7 +118,69 @@ data class DiscordSettings(
     val enabled: Boolean = true,
     val showWhenPaused: Boolean = true,
     val showButtons: Boolean = true,
+    val nameSource: String = DiscordSource.APP,
+    val detailsSource: String = DiscordSource.SONG,
+    val stateSource: String = DiscordSource.ARTIST,
+    val activityType: Int = DiscordChoices.LISTENING,
+    val status: String = "online",
+    val largeImage: String = DiscordImage.COVER,
+    val largeImageUrl: String = "",
+    val largeText: String = DiscordSource.ALBUM,
+    val largeTextCustom: String = "",
+    val smallImage: String = DiscordImage.ARTIST,
+    val smallImageUrl: String = "",
+    val button1: DiscordButton = DiscordButton("Listen on YouTube Music", DiscordLink.SONG),
+    val button2: DiscordButton = DiscordButton("Go to OpenMusix", DiscordLink.CUSTOM, DiscordConfig.REPOSITORY_URL),
 )
+
+@Serializable
+data class DiscordButton(
+    val label: String,
+    val link: String,
+    val customUrl: String = "",
+    val enabled: Boolean = true,
+)
+
+object DiscordSource {
+    const val APP = "app"
+    const val SONG = "song"
+    const val ARTIST = "artist"
+    const val ALBUM = "album"
+    const val CUSTOM = "custom"
+    const val NONE = "none"
+}
+
+object DiscordImage {
+    const val COVER = "cover"
+    const val ARTIST = "artist"
+    const val APP = "app"
+    const val CUSTOM = "custom"
+    const val NONE = "none"
+}
+
+object DiscordLink {
+    const val SONG = "song"
+    const val ARTIST = "artist"
+    const val ALBUM = "album"
+    const val CUSTOM = "custom"
+}
+
+object DiscordChoices {
+    const val LISTENING = 2
+    val types = listOf(LISTENING to "Écoute", 0 to "Joue à", 3 to "Regarde", 5 to "Participe à")
+    val statuses = listOf("online" to "En ligne", "idle" to "Absent", "dnd" to "Ne pas déranger", "invisible" to "Invisible")
+    val sources = listOf(DiscordSource.APP to "OpenMusix", DiscordSource.SONG to "Titre", DiscordSource.ARTIST to "Artiste", DiscordSource.ALBUM to "Album")
+    val largeTexts = sources + listOf(DiscordSource.CUSTOM to "Texte libre", DiscordSource.NONE to "Rien")
+    val images =
+        listOf(
+            DiscordImage.COVER to "Pochette",
+            DiscordImage.ARTIST to "Artiste",
+            DiscordImage.APP to "OpenMusix",
+            DiscordImage.CUSTOM to "Lien",
+            DiscordImage.NONE to "Aucune",
+        )
+    val links = listOf(DiscordLink.SONG to "Chanson", DiscordLink.ARTIST to "Artiste", DiscordLink.ALBUM to "Album", DiscordLink.CUSTOM to "Lien libre")
+}
 
 data class DiscordActivity(
     val title: String,
@@ -128,6 +191,8 @@ data class DiscordActivity(
     val paused: Boolean,
     val startMs: Long,
     val endMs: Long?,
+    val artistId: String? = null,
+    val albumId: String? = null,
 )
 
 object DiscordPresence {
@@ -152,24 +217,91 @@ object DiscordPresence {
             paused = !playing,
             startMs = start,
             endMs = if (playing && durationMs > 0) start + durationMs else null,
+            artistId = song.artists.firstNotNullOfOrNull { it.id?.takeIf(String::isNotBlank) },
+            albumId = song.album?.id?.takeIf(String::isNotBlank),
         )
+    }
+
+    fun normalizeUrl(value: String): String? {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty() || trimmed.any(Char::isWhitespace)) return null
+        val url = if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) trimmed else "https://$trimmed"
+        return url.takeIf { it.length <= 256 }
+    }
+
+    private fun sourceText(
+        source: String,
+        activity: DiscordActivity,
+    ): String =
+        when (source) {
+            DiscordSource.SONG -> activity.title
+            DiscordSource.ARTIST -> activity.artist
+            DiscordSource.ALBUM -> activity.album ?: activity.title
+            else -> "OpenMusix"
+        }
+
+    private fun linkUrl(
+        button: DiscordButton,
+        activity: DiscordActivity,
+    ): String? =
+        when (button.link) {
+            DiscordLink.SONG -> "https://music.youtube.com/watch?v=${activity.songId}"
+            DiscordLink.ARTIST -> activity.artistId?.let { "https://music.youtube.com/channel/$it" }
+            DiscordLink.ALBUM -> activity.albumId?.let { "https://music.youtube.com/browse/$it" }
+            else -> normalizeUrl(button.customUrl)
+        }
+
+    fun buttons(
+        settings: DiscordSettings,
+        activity: DiscordActivity,
+    ): List<Pair<String, String>> {
+        if (!settings.showButtons) return emptyList()
+        return listOf(settings.button1, settings.button2).mapNotNull { button ->
+            val label = button.label.trim().take(32)
+            if (!button.enabled || label.isEmpty()) null else linkUrl(button, activity)?.let { label to it }
+        }
+    }
+
+    private fun largeText(
+        settings: DiscordSettings,
+        activity: DiscordActivity,
+    ): String? =
+        when (settings.largeText) {
+            DiscordSource.NONE -> null
+            DiscordSource.CUSTOM -> settings.largeTextCustom.trim()
+            else -> sourceText(settings.largeText, activity)
+        }?.take(128)?.takeIf { it.length >= 2 }
+
+    private fun smallText(
+        settings: DiscordSettings,
+        activity: DiscordActivity,
+    ): String? {
+        if (activity.paused) return "En pause"
+        val base =
+            when (settings.smallImage) {
+                DiscordImage.NONE -> return null
+                DiscordImage.APP -> return "OpenMusix sur iPhone"
+                DiscordImage.COVER -> activity.album ?: activity.title
+                else -> activity.artist
+            }
+        return "$base on OpenMusix".take(128)
     }
 
     fun payload(
         activity: DiscordActivity?,
         largeImage: String?,
         smallImage: String?,
-        buttons: Boolean,
+        settings: DiscordSettings = DiscordSettings(),
     ): JsonObject =
         buildJsonObject {
             putJsonArray("activities") {
                 if (activity != null) {
                     add(
                         buildJsonObject {
-                            put("name", "OpenMusix")
-                            put("type", 2)
-                            put("details", activity.title)
-                            put("state", activity.artist)
+                            put("name", sourceText(settings.nameSource, activity))
+                            put("type", settings.activityType)
+                            put("details", sourceText(settings.detailsSource, activity).atLeastTwo())
+                            put("state", sourceText(settings.stateSource, activity).atLeastTwo())
                             put("application_id", DiscordConfig.APPLICATION_ID)
                             putJsonObject("timestamps") {
                                 put("start", activity.startMs)
@@ -177,20 +309,15 @@ object DiscordPresence {
                             }
                             putJsonObject("assets") {
                                 largeImage?.let { put("large_image", it) }
-                                put("large_text", (activity.album ?: activity.title).take(128))
+                                largeText(settings, activity)?.let { put("large_text", it) }
                                 smallImage?.let { put("small_image", it) }
-                                put("small_text", if (activity.paused) "En pause" else "OpenMusix sur iPhone")
+                                if (smallImage != null) smallText(settings, activity)?.let { put("small_text", it) }
                             }
-                            if (buttons) {
-                                putJsonArray("buttons") {
-                                    add("Listen on YouTube Music")
-                                    add("Go to OpenMusix")
-                                }
+                            val buttons = buttons(settings, activity)
+                            if (buttons.isNotEmpty()) {
+                                putJsonArray("buttons") { buttons.forEach { add(it.first) } }
                                 putJsonObject("metadata") {
-                                    putJsonArray("button_urls") {
-                                        add("https://music.youtube.com/watch?v=${activity.songId}")
-                                        add(DiscordConfig.REPOSITORY_URL)
-                                    }
+                                    putJsonArray("button_urls") { buttons.forEach { add(it.second) } }
                                 }
                             }
                             put("platform", "ios")
@@ -200,8 +327,10 @@ object DiscordPresence {
             }
             put("afk", false)
             put("since", JsonNull)
-            put("status", "online")
+            put("status", settings.status)
         }
+
+    private fun String.atLeastTwo(): String = if (length >= 2) this else padEnd(2, '\u2800')
 
     fun gatewayMessage(
         op: Int,
@@ -419,6 +548,7 @@ class DiscordStore(
     private val gateway = DiscordGateway(scope, api.http)
     private val mutex = Mutex()
     private val assetCache = HashMap<String, String>()
+    private val artistImages = HashMap<String, String?>()
 
     private val _settings =
         MutableStateFlow(storage.get(KEY)?.let { runCatching { json.decodeFromString(DiscordSettings.serializer(), it) }.getOrNull() } ?: DiscordSettings())
@@ -495,7 +625,7 @@ class DiscordStore(
             gateway.close()
             platform.writeSecret(TOKEN_SECRET, null)
             assetCache.clear()
-            update { DiscordSettings() }
+            update { it.copy(account = null) }
             _live.value = false
         }
     }
@@ -543,20 +673,45 @@ class DiscordStore(
                 _live.value = false
                 return
             }
-            val images = listOfNotNull(activity?.image, DiscordConfig.APP_ICON_URL, DiscordConfig.PAUSE_IMAGE_URL)
-            val missing = images.filter { it !in assetCache }.distinct()
+            val settings = _settings.value
+            val largeUrl = activity?.let { imageUrl(settings.largeImage, settings.largeImageUrl, it) }
+            val smallUrl =
+                activity?.let {
+                    if (it.paused) DiscordConfig.PAUSE_IMAGE_URL else imageUrl(settings.smallImage, settings.smallImageUrl, it)
+                }
+            val missing = listOfNotNull(largeUrl, smallUrl).filter { it !in assetCache }.distinct()
             if (missing.isNotEmpty()) {
                 api.runCatching { externalAssets(token, missing) }.getOrNull()?.forEachIndexed { i, path ->
                     if (path != null) assetCache[missing[i]] = "mp:$path"
                 }
             }
-            val large = activity?.image?.let { assetCache[it] } ?: assetCache[DiscordConfig.APP_ICON_URL]
-            val small = if (activity?.paused == true) assetCache[DiscordConfig.PAUSE_IMAGE_URL] else assetCache[DiscordConfig.APP_ICON_URL]
-            val sent = gateway.send(DiscordPresence.payload(activity, large, small, _settings.value.showButtons))
+            val sent = gateway.send(DiscordPresence.payload(activity, largeUrl?.let { assetCache[it] }, smallUrl?.let { assetCache[it] }, settings))
             shown = sent && activity != null
             _live.value = shown
             if (!sent) lastKey = null
         }
+    }
+
+    private suspend fun imageUrl(
+        choice: String,
+        customUrl: String,
+        activity: DiscordActivity,
+    ): String? =
+        when (choice) {
+            DiscordImage.NONE -> null
+            DiscordImage.APP -> DiscordConfig.APP_ICON_URL
+            DiscordImage.CUSTOM -> DiscordPresence.normalizeUrl(customUrl) ?: DiscordConfig.APP_ICON_URL
+            DiscordImage.ARTIST -> artistImage(activity.artistId) ?: DiscordConfig.APP_ICON_URL
+            else -> activity.image ?: DiscordConfig.APP_ICON_URL
+        }
+
+    private suspend fun artistImage(artistId: String?): String? {
+        if (artistId == null) return null
+        if (artistId in artistImages) return artistImages[artistId]
+        val page = YouTube.artist(artistId).getOrNull() ?: return null
+        val image = page.artist.thumbnail?.resizedThumbnail(256)?.takeIf { it.startsWith("https://") }
+        artistImages[artistId] = image
+        return image
     }
 
     private suspend fun clear() {

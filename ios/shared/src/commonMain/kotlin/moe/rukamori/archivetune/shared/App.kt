@@ -183,7 +183,7 @@ fun App(
                                 Screen.Equalizer -> EqualizerScreen(navigator, padding)
                                 Screen.Backup -> BackupScreen(navigator, platform, padding)
                                 Screen.Alarms -> AlarmsScreen(navigator, platform, padding)
-                                Screen.ListenTogether -> ListenTogetherScreen(navigator, padding)
+                                Screen.ListenTogether -> ListenTogetherScreen(navigator, platform, padding)
                                 Screen.Discord -> DiscordScreen(navigator, padding)
                                 Screen.MusicRecognition -> MusicRecognitionScreen(navigator, player, platform, padding)
                                 Screen.Moods -> MoodsScreen(navigator, padding)

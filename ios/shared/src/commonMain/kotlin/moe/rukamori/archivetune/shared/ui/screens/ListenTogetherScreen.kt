@@ -9,6 +9,7 @@ package moe.rukamori.archivetune.shared.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,8 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -40,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,11 +51,14 @@ import moe.rukamori.archivetune.shared.account.AccountState
 import moe.rukamori.archivetune.shared.account.LocalAccount
 import moe.rukamori.archivetune.shared.listentogether.ListenTogether
 import moe.rukamori.archivetune.shared.listentogether.LtChatEntry
+import moe.rukamori.archivetune.shared.listentogether.LtCodec
 import moe.rukamori.archivetune.shared.listentogether.LtConnectionState
 import moe.rukamori.archivetune.shared.listentogether.LtRole
 import moe.rukamori.archivetune.shared.listentogether.LtServers
 import moe.rukamori.archivetune.shared.listentogether.RepliedMessage
 import moe.rukamori.archivetune.shared.listentogether.TrackInfo
+import moe.rukamori.archivetune.shared.platform.AvatarCallback
+import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
@@ -64,6 +69,7 @@ import moe.rukamori.archivetune.shared.ui.Thumbnail
 @Composable
 fun ListenTogetherScreen(
     navigator: Navigator,
+    platform: PlatformServices,
     contentPadding: PaddingValues,
 ) {
     val session = ListenTogether.shared
@@ -76,7 +82,7 @@ fun ListenTogetherScreen(
     }
     val room by session.room.collectAsState()
     val notice by session.notice.collectAsState()
-    if (room == null) LobbyContent(session, notice, navigator, contentPadding) else RoomContent(session, notice, navigator, contentPadding)
+    if (room == null) LobbyContent(session, notice, navigator, platform, contentPadding) else RoomContent(session, notice, navigator, platform, contentPadding)
 }
 
 @Composable
@@ -98,6 +104,7 @@ private fun LobbyContent(
     session: ListenTogether,
     notice: String?,
     navigator: Navigator,
+    platform: PlatformServices,
     contentPadding: PaddingValues,
 ) {
     val settings by session.settings.collectAsState()
@@ -134,6 +141,25 @@ private fun LobbyContent(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LtAvatar(name, remember(settings.avatar) { settings.avatar?.let(LtCodec::avatarBytes) }, 48.dp)
+                Spacer(Modifier.width(12.dp))
+                TextButton(onClick = {
+                    platform.pickAvatar(
+                        object : AvatarCallback {
+                            override fun onPicked(base64: String?) {
+                                if (base64 != null) session.setAvatar(base64)
+                            }
+                        },
+                    )
+                }) { Text(if (settings.avatar == null) "Choisir une photo" else "Changer la photo") }
+                if (settings.avatar != null) TextButton(onClick = { session.setAvatar(null) }) { Text("Retirer") }
+            }
         }
         item {
             Button(
@@ -180,7 +206,7 @@ private fun LobbyContent(
         item { SettingsSection("Serveur") }
         item {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 LtServers.servers.forEach { server ->
@@ -194,7 +220,8 @@ private fun LobbyContent(
         }
         item {
             Text(
-                "Choisis le même serveur que tes amis. Les salons d'OpenMusix Android et iPhone sont compatibles.",
+                "Choisis le même serveur que tes amis. Les salons d'OpenMusix Android et iPhone sont compatibles." +
+                    if (LtServers.usesProtobuf(settings.serverUrl)) " Ce serveur ne prend pas en charge la discussion." else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -219,6 +246,7 @@ private fun RoomContent(
     session: ListenTogether,
     notice: String?,
     navigator: Navigator,
+    platform: PlatformServices,
     contentPadding: PaddingValues,
 ) {
     val room by session.room.collectAsState()
@@ -229,11 +257,67 @@ private fun RoomContent(
     val suggestions by session.suggestions.collectAsState()
     val buffering by session.bufferingUsers.collectAsState()
     val chat by session.chat.collectAsState()
+    val typing by session.typing.collectAsState()
+    val avatars by session.avatars.collectAsState()
+    val roomName by session.roomName.collectAsState()
+    val settings by session.settings.collectAsState()
+    val myAvatar = remember(settings.avatar) { settings.avatar?.let(LtCodec::avatarBytes) }
+    var selected by remember { mutableStateOf<LtChatEntry?>(null) }
+    var editing by remember { mutableStateOf<LtChatEntry?>(null) }
+    var pickingGif by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<RepliedMessage?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
     val current = room ?: return
     val isHost = role == LtRole.HOST
+
+    fun avatarOf(userId: String): ByteArray? = if (userId == me) myAvatar else avatars[userId]
+
+    selected?.let { entry ->
+        MessageSheet(
+            entry = entry,
+            canDelete = entry.mine || isHost,
+            onDismiss = { selected = null },
+            onReact = { emoji -> session.toggleReaction(entry, emoji) },
+            onReply = {
+                editing = null
+                replyTo = RepliedMessage(entry.username, entry.text.ifBlank { if (entry.gifUrl != null) "GIF" else entry.sharedTrack?.title.orEmpty() }.take(80))
+            },
+            onPin = { session.setPinned(entry, !entry.pinned) },
+            onEdit = {
+                replyTo = null
+                editing = entry
+                draft = entry.text
+            },
+            onDelete = { session.deleteMessage(entry) },
+        )
+    }
+    if (pickingGif) {
+        GifSheet(platform, onDismiss = { pickingGif = false }) { gif ->
+            session.sendGif(gif, draft, replyTo)
+            draft = ""
+            replyTo = null
+            pickingGif = false
+        }
+    }
+    renaming?.let { value ->
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Nom du salon") },
+            text = { OutlinedTextField(value = value, onValueChange = { renaming = it.take(64) }, singleLine = true) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        session.renameRoom(value)
+                        renaming = null
+                    },
+                    enabled = value.isNotBlank(),
+                ) { Text("Enregistrer") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Annuler") } },
+        )
+    }
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = "Écoute partagée", onBack = navigator::back) }
         notice?.let { message -> item { NoticeRow(message, session::dismissNotice) } }
@@ -247,6 +331,7 @@ private fun RoomContent(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(16.dp),
             ) {
+                roomName?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                 Text("Code du salon", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SelectionContainer {
                     Text(current.roomCode, fontSize = 36.sp, fontWeight = FontWeight.Bold, color = OpenMusixCyan, letterSpacing = 4.sp)
@@ -265,6 +350,9 @@ private fun RoomContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (isHost && session.chatSupported) {
+                    TextButton(onClick = { renaming = roomName.orEmpty() }) { Text(if (roomName == null) "Nommer le salon" else "Renommer") }
+                }
             }
         }
         current.currentTrack?.let { track ->
@@ -300,7 +388,7 @@ private fun RoomContent(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(AppIcons.Person, contentDescription = null, tint = if (user.isHost) OpenMusixPink else MaterialTheme.colorScheme.onSurfaceVariant)
+                LtAvatar(user.username, avatarOf(user.userId), 36.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(user.username + if (user.userId == me) " (toi)" else "", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -340,17 +428,47 @@ private fun RoomContent(
         }
         info?.let { text -> item { Text(text, color = OpenMusixCyan, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) } }
         item { SettingsSection("Discussion") }
+        items(chat.filter { it.pinned }, key = { "pin-" + it.id }) { entry ->
+            Text(
+                "📌 ${entry.username} : " + entry.text.ifBlank { if (entry.gifUrl != null) "GIF" else entry.sharedTrack?.title.orEmpty() },
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().clickable { selected = entry }.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
         if (chat.isEmpty()) item { EmptyText("Aucun message pour l'instant.") }
         items(chat, key = { "chat-" + it.id }) { entry ->
             ChatLine(
                 entry,
-                onReply = { replyTo = RepliedMessage(entry.username, entry.text.take(80)) },
+                avatar = avatarOf(entry.userId),
+                myName = settings.username,
+                isHost = isHost,
+                onOpen = { selected = entry },
+                onReact = { emoji -> session.toggleReaction(entry, emoji) },
                 onPlay = { track ->
                     session.playShared(track)
                     if (!isHost) info = "Chanson proposée à l'hôte."
                 },
-                isHost = isHost,
             )
+        }
+        item { TypingLine(typing) }
+        if (!session.chatSupported) {
+            item { EmptyText("Ce serveur ne prend pas en charge la discussion.") }
+        }
+        editing?.let {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Modification du message", style = MaterialTheme.typography.bodySmall, color = OpenMusixCyan, modifier = Modifier.weight(1f))
+                    IconButton(onClick = {
+                        editing = null
+                        draft = ""
+                    }) { Icon(AppIcons.Close, contentDescription = "Annuler la modification") }
+                }
+            }
         }
         replyTo?.let { target ->
             item {
@@ -377,13 +495,20 @@ private fun RoomContent(
             ) {
                 OutlinedTextField(
                     value = draft,
-                    onValueChange = { draft = it.take(500) },
+                    onValueChange = {
+                        draft = it.take(500)
+                        if (draft.isNotBlank()) session.notifyTyping()
+                    },
+                    enabled = session.chatSupported,
                     placeholder = { Text("Écris un message") },
                     modifier = Modifier.weight(1f),
                 )
+                TextButton(onClick = { pickingGif = true }, enabled = session.chatSupported && editing == null) { Text("GIF") }
                 IconButton(
                     onClick = {
-                        session.sendChat(draft, replyTo)
+                        val target = editing
+                        if (target != null) session.editMessage(target, draft) else session.sendChat(draft, replyTo)
+                        editing = null
                         draft = ""
                         replyTo = null
                     },
@@ -394,10 +519,12 @@ private fun RoomContent(
         item {
             TextButton(
                 onClick = {
+                    editing = null
                     session.sendChat(draft, replyTo, shareCurrent = true)
                     draft = ""
                     replyTo = null
                 },
+                enabled = session.chatSupported,
                 modifier = Modifier.padding(horizontal = 8.dp),
             ) { Text("Partager la chanson en cours dans la discussion") }
         }
@@ -411,7 +538,7 @@ private fun RoomContent(
 }
 
 @Composable
-private fun TrackLine(
+internal fun TrackLine(
     track: TrackInfo,
     label: String,
     onClick: (() -> Unit)? = null,
@@ -451,47 +578,5 @@ private fun DecisionRow(
         }
         IconButton(onClick = onReject) { Icon(AppIcons.Close, contentDescription = "Refuser") }
         IconButton(onClick = onAccept) { Icon(AppIcons.Check, contentDescription = "Accepter", tint = OpenMusixCyan) }
-    }
-}
-
-@Composable
-private fun ChatLine(
-    entry: LtChatEntry,
-    onReply: () -> Unit,
-    onPlay: (TrackInfo) -> Unit,
-    isHost: Boolean,
-) {
-    if (entry.system) {
-        Text(
-            entry.text,
-            style = MaterialTheme.typography.bodySmall,
-            fontStyle = FontStyle.Italic,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        return
-    }
-    Column(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onReply).padding(horizontal = 16.dp, vertical = 6.dp),
-    ) {
-        Text(
-            if (entry.mine) "Toi" else entry.username,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (entry.mine) OpenMusixCyan else OpenMusixPink,
-        )
-        entry.replyTo?.let { reply ->
-            Text(
-                "↪ ${reply.username} : ${reply.message}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        entry.gifUrl?.let { url -> Thumbnail(url, 120.dp, modifier = Modifier.padding(vertical = 4.dp)) }
-        if (entry.text.isNotBlank()) Text(entry.text, style = MaterialTheme.typography.bodyMedium)
-        entry.sharedTrack?.let { track ->
-            TrackLine(track, if (isHost) "Touche pour la jouer" else "Touche pour la proposer", onClick = { onPlay(track) })
-        }
     }
 }

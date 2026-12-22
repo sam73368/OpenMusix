@@ -49,11 +49,15 @@ class KtorLtConnector(
         onOpen: suspend (LtConnection) -> Unit,
         onText: suspend (String) -> Unit,
     ) {
+        var protobuf = LtServers.usesProtobuf(url)
         client.webSocket(urlString = url) {
             val session = this
             onOpen(
                 object : LtConnection {
-                    override suspend fun send(text: String) = session.send(Frame.Binary(true, text.encodeToByteArray()))
+                    override suspend fun send(text: String) {
+                        val data = if (protobuf) LtProto.encode(text) ?: return else text.encodeToByteArray()
+                        session.send(Frame.Binary(true, data))
+                    }
 
                     override fun close() = session.cancel()
                 },
@@ -61,7 +65,18 @@ class KtorLtConnector(
             for (frame in incoming) {
                 when (frame) {
                     is Frame.Text -> onText(frame.readText())
-                    is Frame.Binary -> frame.data.takeIf { it.isNotEmpty() && it[0] == '{'.code.toByte() }?.let { onText(it.decodeToString()) }
+                    is Frame.Binary -> {
+                        val data = frame.data
+                        when {
+                            data.isEmpty() -> Unit
+                            data[0] == '{'.code.toByte() -> onText(data.decodeToString())
+                            else ->
+                                LtProto.decode(data)?.let {
+                                    protobuf = true
+                                    onText(it)
+                                }
+                        }
+                    }
                     else -> Unit
                 }
             }
@@ -110,6 +125,13 @@ data class LtSettings(
     val serverUrl: String = LtServers.defaultUrl,
     val autoApproveJoins: Boolean = false,
     val autoApproveSuggestions: Boolean = true,
+    val avatar: String? = null,
+)
+
+data class LtTypingUser(
+    val userId: String,
+    val username: String,
+    val expiresAt: Long,
 )
 
 data class LtChatEntry(
@@ -121,6 +143,14 @@ data class LtChatEntry(
     val replyTo: RepliedMessage? = null,
     val sharedTrack: TrackInfo? = null,
     val gifUrl: String? = null,
+    val gifWidth: Int = 0,
+    val gifHeight: Int = 0,
+    val userId: String = "",
+    val timestamp: Long = 0L,
+    val reactions: Map<String, List<String>> = emptyMap(),
+    val pinned: Boolean = false,
+    val edited: Boolean = false,
+    val deleted: Boolean = false,
 )
 
 class ListenTogether(
@@ -155,6 +185,15 @@ class ListenTogether(
     private val _chat = MutableStateFlow<List<LtChatEntry>>(emptyList())
     val chat: StateFlow<List<LtChatEntry>> = _chat.asStateFlow()
 
+    private val _typing = MutableStateFlow<List<LtTypingUser>>(emptyList())
+    val typing: StateFlow<List<LtTypingUser>> = _typing.asStateFlow()
+
+    private val _avatars = MutableStateFlow<Map<String, ByteArray>>(emptyMap())
+    val avatars: StateFlow<Map<String, ByteArray>> = _avatars.asStateFlow()
+
+    private val _roomName = MutableStateFlow<String?>(null)
+    val roomName: StateFlow<String?> = _roomName.asStateFlow()
+
     private val _bufferingUsers = MutableStateFlow<List<String>>(emptyList())
     val bufferingUsers: StateFlow<List<String>> = _bufferingUsers.asStateFlow()
 
@@ -164,6 +203,9 @@ class ListenTogether(
     val inRoom: Boolean
         get() = _room.value != null
 
+    val chatSupported: Boolean
+        get() = !LtServers.usesProtobuf(_settings.value.serverUrl)
+
     private var socket: LtConnection? = null
     private var connectJob: Job? = null
     private var tickJob: Job? = null
@@ -171,6 +213,7 @@ class ListenTogether(
     private var sessionToken: String? = null
     private var roomCode: String? = null
     private var chatCounter = 0L
+    private var lastTypingSentAt = 0L
     private var lastPingAt = 0L
 
     private var sentTrackId: String? = null
@@ -208,9 +251,12 @@ class ListenTogether(
             }
     }
 
+    private val avatarIndex: Int
+        get() = if (_settings.value.avatar != null) LtCodec.CUSTOM_AVATAR_INDEX else 0
+
     fun createRoom(username: String) {
         prepareSession(username)
-        pendingAction = LtCodec.encode(LtTypes.CREATE_ROOM, CreateRoomPayload.serializer(), CreateRoomPayload(username.trim()))
+        pendingAction = LtCodec.encode(LtTypes.CREATE_ROOM, CreateRoomPayload.serializer(), CreateRoomPayload(username.trim(), avatarIndex))
         sendOrConnect()
     }
 
@@ -219,7 +265,7 @@ class ListenTogether(
         username: String,
     ) {
         prepareSession(username)
-        pendingAction = LtCodec.encode(LtTypes.JOIN_ROOM, JoinRoomPayload.serializer(), JoinRoomPayload(code.trim().uppercase(), username.trim()))
+        pendingAction = LtCodec.encode(LtTypes.JOIN_ROOM, JoinRoomPayload.serializer(), JoinRoomPayload(code.trim().uppercase(), username.trim(), avatarIndex))
         sendOrConnect()
     }
 
@@ -275,7 +321,128 @@ class ListenTogether(
     ) {
         val track = if (shareCurrent) player.currentTrack() else null
         if (text.isBlank() && track == null) return
-        send(LtCodec.encode(LtTypes.CHAT, ChatPayload.serializer(), ChatPayload(LtCodec.wrapChat(text.trim(), replyTo, track), replyTo)))
+        sendChatRaw(LtCodec.wrapChat(text.trim(), replyTo, track), replyTo)
+    }
+
+    fun sendGif(
+        gif: SharedGif,
+        caption: String = "",
+        replyTo: RepliedMessage? = null,
+    ) = sendChatRaw(LtCodec.wrapChat(caption.trim(), replyTo, null, gif), replyTo)
+
+    private fun sendChatRaw(
+        message: String,
+        replyTo: RepliedMessage? = null,
+    ) {
+        if (!inRoom || !chatSupported) return
+        send(LtCodec.encode(LtTypes.CHAT, ChatPayload.serializer(), ChatPayload(message, replyTo)))
+    }
+
+    private fun sendControl(event: ChatControlEvent) {
+        sendChatRaw(LtCodec.control(event))
+        applyControl(_userId.value.orEmpty(), _settings.value.username, event)
+    }
+
+    fun toggleReaction(
+        entry: LtChatEntry,
+        emoji: String,
+    ) {
+        val reacted = _settings.value.username in entry.reactions[emoji].orEmpty()
+        val action = if (reacted) ChatControlEvent.UNREACT else ChatControlEvent.REACT
+        sendControl(ChatControlEvent(action, entry.timestamp, entry.userId, emoji = emoji))
+    }
+
+    fun setPinned(
+        entry: LtChatEntry,
+        pinned: Boolean,
+    ) = sendControl(ChatControlEvent(if (pinned) ChatControlEvent.PIN else ChatControlEvent.UNPIN, entry.timestamp, entry.userId))
+
+    fun editMessage(
+        entry: LtChatEntry,
+        text: String,
+    ) {
+        if (text.isBlank() || !entry.mine) return
+        sendControl(ChatControlEvent(ChatControlEvent.EDIT, entry.timestamp, entry.userId, text = text.trim()))
+    }
+
+    fun deleteMessage(entry: LtChatEntry) {
+        if (!entry.mine && _role.value != LtRole.HOST) return
+        sendControl(ChatControlEvent(ChatControlEvent.DELETE, entry.timestamp, entry.userId))
+    }
+
+    fun renameRoom(name: String) {
+        val trimmed = name.trim().take(64)
+        if (trimmed.isEmpty() || _role.value != LtRole.HOST) return
+        sendControl(ChatControlEvent(ChatControlEvent.ROOM_NAME, text = trimmed))
+    }
+
+    fun notifyTyping() {
+        val at = now()
+        if (at - lastTypingSentAt < TYPING_THROTTLE_MS) return
+        lastTypingSentAt = at
+        sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.TYPING)))
+    }
+
+    fun setAvatar(base64: String?) {
+        if (base64 != null && LtCodec.avatarBytes(base64) == null) {
+            _notice.value = "Cette photo est trop lourde pour servir d'avatar."
+            return
+        }
+        updateSettings { it.copy(avatar = base64) }
+        broadcastAvatar()
+    }
+
+    private fun broadcastAvatar() {
+        val avatar = _settings.value.avatar ?: return
+        sendChatRaw(LtCodec.avatar(avatar))
+    }
+
+    private fun applyControl(
+        fromUserId: String,
+        fromUsername: String,
+        event: ChatControlEvent,
+    ) {
+        val targetUserId = event.targetUserId
+        when (event.action) {
+            ChatControlEvent.TYPING -> {
+                if (fromUserId == _userId.value) return
+                _typing.value = _typing.value.filterNot { it.userId == fromUserId } + LtTypingUser(fromUserId, fromUsername, now() + TYPING_TTL_MS)
+            }
+            ChatControlEvent.REACT, ChatControlEvent.UNREACT -> {
+                val emoji = event.emoji?.takeIf { it.isNotBlank() && it.length <= MAX_EMOJI } ?: return
+                updateEntry(event) { entry ->
+                    val without = entry.reactions[emoji].orEmpty() - fromUsername
+                    val names = if (event.action == ChatControlEvent.REACT) without + fromUsername else without
+                    entry.copy(reactions = if (names.isEmpty()) entry.reactions - emoji else entry.reactions + (emoji to names))
+                }
+            }
+            ChatControlEvent.EDIT -> {
+                val text = event.text?.trim()?.takeIf { it.isNotEmpty() } ?: return
+                if (targetUserId == fromUserId) updateEntry(event) { if (it.deleted) it else it.copy(text = text, edited = true) }
+            }
+            ChatControlEvent.DELETE ->
+                if (targetUserId == fromUserId || _room.value?.hostId == fromUserId) {
+                    updateEntry(event) { it.copy(deleted = true, pinned = false, text = "", sharedTrack = null, gifUrl = null, reactions = emptyMap()) }
+                }
+            ChatControlEvent.PIN -> updateEntry(event) { it.copy(pinned = !it.deleted) }
+            ChatControlEvent.UNPIN -> updateEntry(event) { it.copy(pinned = false) }
+            ChatControlEvent.ROOM_NAME -> {
+                val name = event.text?.trim()?.takeIf { it.isNotEmpty() } ?: return
+                if (name == _roomName.value) return
+                _roomName.value = name
+                system("Salon renommé « $name ».")
+            }
+        }
+    }
+
+    private fun updateEntry(
+        event: ChatControlEvent,
+        change: (LtChatEntry) -> LtChatEntry,
+    ) {
+        _chat.value =
+            _chat.value.map { entry ->
+                if (!entry.system && entry.userId == event.targetUserId && entry.timestamp == event.targetTimestamp) change(entry) else entry
+            }
     }
 
     fun playShared(track: TrackInfo) {
@@ -378,6 +545,9 @@ class ListenTogether(
         _suggestions.value = emptyList()
         _bufferingUsers.value = emptyList()
         _chat.value = emptyList()
+        _typing.value = emptyList()
+        _avatars.value = emptyMap()
+        _roomName.value = null
         sentTrackId = null
         sentPlaying = null
         sentQueueIds = emptyList()
@@ -408,7 +578,7 @@ class ListenTogether(
                     RoomState(
                         roomCode = payload.roomCode,
                         hostId = payload.userId,
-                        users = listOf(UserInfo(payload.userId, _settings.value.username, isHost = true)),
+                        users = listOf(UserInfo(payload.userId, _settings.value.username, isHost = true, avatarIndex = avatarIndex)),
                         isPlaying = player.isPlaying,
                         position = player.positionMs,
                         lastUpdate = now(),
@@ -434,6 +604,7 @@ class ListenTogether(
                 _role.value = LtRole.GUEST
                 _room.value = payload.state
                 system("Tu as rejoint le salon ${payload.roomCode}.")
+                broadcastAvatar()
                 applyRoomState(payload.state)
             }
             LtTypes.JOIN_REJECTED -> {
@@ -449,8 +620,12 @@ class ListenTogether(
                         room.copy(users = room.users.filterNot { it.userId == payload.userId } + UserInfo(payload.userId, payload.username, isHost = false, avatarIndex = payload.avatarIndex))
                     }
                 _joinRequests.value = _joinRequests.value.filterNot { it.userId == payload.userId }
-                if (payload.userId != _userId.value) system("${payload.username} a rejoint le salon.")
+                if (payload.userId != _userId.value) {
+                    system("${payload.username} a rejoint le salon.")
+                    broadcastAvatar()
+                }
                 if (_role.value == LtRole.HOST) {
+                    _roomName.value?.let { sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.ROOM_NAME, text = it))) }
                     sentTrackId = null
                     sentPlaying = null
                 }
@@ -546,10 +721,12 @@ class ListenTogether(
             LtTypes.CHAT -> {
                 val raw = LtCodec.payload(message, ChatMessagePayload.serializer()) ?: return
                 if (LtCodec.isHidden(raw.message)) {
-                    LtCodec.controlOf(raw.message)?.takeIf { it.action == "room_name" }?.text?.takeIf { it.isNotBlank() }?.let { system("Salon renommé « $it ».") }
+                    LtCodec.avatarOf(raw.message)?.let { _avatars.value = _avatars.value + (raw.userId to it) }
+                    LtCodec.controlOf(raw.message)?.let { applyControl(raw.userId, raw.username, it) }
                     return
                 }
                 val chat = LtCodec.unwrapChat(raw)
+                _typing.value = _typing.value.filterNot { it.userId == raw.userId }
                 addChat(
                     LtChatEntry(
                         ++chatCounter,
@@ -559,6 +736,10 @@ class ListenTogether(
                         replyTo = chat.replyTo,
                         sharedTrack = chat.sharedTrack,
                         gifUrl = chat.gifUrl,
+                        gifWidth = chat.gifWidth,
+                        gifHeight = chat.gifHeight,
+                        userId = chat.userId,
+                        timestamp = chat.timestamp,
                     ),
                 )
             }
@@ -680,6 +861,7 @@ class ListenTogether(
 
     fun tick() {
         val at = now()
+        if (_typing.value.any { it.expiresAt <= at }) _typing.value = _typing.value.filter { it.expiresAt > at }
         if (socket != null && at - lastPingAt >= PING_MS) {
             lastPingAt = at
             send(LtCodec.encode(LtTypes.PING))
@@ -751,6 +933,9 @@ class ListenTogether(
         const val KEY = "openmusix.listentogether.v1"
         const val TICK_MS = 500L
         const val PING_MS = 25_000L
+        const val TYPING_TTL_MS = 4_500L
+        const val TYPING_THROTTLE_MS = 2_500L
+        const val MAX_EMOJI = 32
         const val HEARTBEAT_MS = 10_000L
         const val SEEK_DETECT_MS = 3_000L
         const val POSITION_TOLERANCE_MS = 2_000L
