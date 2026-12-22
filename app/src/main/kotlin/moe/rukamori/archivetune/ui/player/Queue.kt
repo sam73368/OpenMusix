@@ -811,10 +811,9 @@ fun Queue(
                             playerConnection.service.dropQueueContinuation()
                         }
 
-                        if (infiniteQueueEnabled) {
-                            infiniteQueueEnabled = false
-                            playerConnection.service.onInfiniteQueueDisabled()
-                        }
+                        // Clearing empties this queue only: the infinite queue setting stays as the user left it,
+                        // like the TV queue panel does.
+                        playerConnection.service.onInfiniteQueueDisabled()
                     },
                     onRepeatClick = { playerConnection.player.toggleRepeatMode() },
                     onShuffleClick = {

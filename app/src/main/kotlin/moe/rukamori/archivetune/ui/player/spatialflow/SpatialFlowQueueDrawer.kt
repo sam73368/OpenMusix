@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.stringResource
 import moe.rukamori.archivetune.LocalStableSystemBarsTopPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -294,7 +296,7 @@ fun SlidingQueueDrawer(
                             IconButton(onClick = { onQueueExpandedChange(false) }) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.spatialflow_ic_keyboard_arrow_down),
-                                    contentDescription = "Collapse Queue",
+                                    contentDescription = stringResource(R.string.collapse),
                                     tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -302,7 +304,7 @@ fun SlidingQueueDrawer(
 
                             Column {
                                 Text(
-                                    text = "Playing From",
+                                    text = stringResource(R.string.player_playing_from),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                                     letterSpacing = 0.5.sp,
@@ -318,7 +320,7 @@ fun SlidingQueueDrawer(
                         }
 
                         Text(
-                            text = "${queueWindows.size} tracks",
+                            text = pluralStringResource(R.plurals.n_song, queueWindows.size, queueWindows.size),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -455,7 +457,7 @@ fun SlidingQueueDrawer(
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.spatialflow_ic_shuffle),
-                                        contentDescription = "Shuffle",
+                                        contentDescription = stringResource(R.string.shuffle),
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
@@ -506,7 +508,7 @@ fun SlidingQueueDrawer(
                                 ) {
                                     Icon(
                                         painter = painterResource(id = loopIcon),
-                                        contentDescription = "Repeat Mode",
+                                        contentDescription = stringResource(R.string.android_auto_action_repeat),
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
@@ -551,7 +553,7 @@ fun SlidingQueueDrawer(
                                 ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.spatialflow_ic_timer),
-                                        contentDescription = "Sleep Timer",
+                                        contentDescription = stringResource(R.string.sleep_timer),
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
@@ -608,7 +610,7 @@ fun SpatialFlowQueueListItem(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.spatialflow_ic_play),
-                            contentDescription = "Playing",
+                            contentDescription = stringResource(R.string.now_playing),
                             tint = Color.White,
                             modifier = Modifier.size(24.dp),
                         )
@@ -642,7 +644,7 @@ fun SpatialFlowQueueListItem(
                     IconButton(onClick = { showMenu = true }) {
                         Icon(
                             painter = painterResource(R.drawable.more_vert),
-                            contentDescription = "Options",
+                            contentDescription = stringResource(R.string.more_options),
                             tint = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -652,14 +654,14 @@ fun SpatialFlowQueueListItem(
                         onDismissRequest = { showMenu = false },
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Move Up") },
+                            text = { Text(stringResource(R.string.reorder_move_up)) },
                             onClick = {
                                 showMenu = false
                                 onMoveUp()
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Move Down") },
+                            text = { Text(stringResource(R.string.reorder_move_down)) },
                             onClick = {
                                 showMenu = false
                                 onMoveDown()
@@ -671,7 +673,7 @@ fun SpatialFlowQueueListItem(
 
                     Icon(
                         painter = painterResource(R.drawable.drag_handle),
-                        contentDescription = "Drag to reorder",
+                        contentDescription = stringResource(R.string.drag_to_reorder),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         modifier =
                             dragHandleModifier

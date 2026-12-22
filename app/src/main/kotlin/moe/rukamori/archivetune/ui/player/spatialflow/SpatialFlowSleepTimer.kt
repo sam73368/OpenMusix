@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -121,7 +122,7 @@ fun SpatialFlowSleepTimerSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Sleep Timer",
+                text = stringResource(R.string.sleep_timer),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -157,7 +158,7 @@ fun SpatialFlowSleepTimerSheet(
                         Column {
                             val activeText =
                                 when (sleepTimerMode) {
-                                    SpatialFlowSleepTimerMode.END_OF_SONG -> "Active: Stop at end of current song"
+                                    SpatialFlowSleepTimerMode.END_OF_SONG -> stringResource(R.string.sleep_timer_active_end)
                                     SpatialFlowSleepTimerMode.CUSTOM -> {
                                         val timeStr =
                                             String.format(
@@ -166,7 +167,7 @@ fun SpatialFlowSleepTimerSheet(
                                                 remainingMinutes,
                                                 remainingSeconds,
                                             )
-                                        "Countdown: $timeStr remaining"
+                                        stringResource(R.string.sleep_timer_remaining, timeStr)
                                     }
 
                                     else -> ""
@@ -218,7 +219,7 @@ fun SpatialFlowSleepTimerSheet(
                                 },
                                 headlineContent = {
                                     Text(
-                                        text = "Set Hours (${sliderValue.roundToInt()}h)",
+                                        text = stringResource(R.string.sleep_timer_hours, sliderValue.roundToInt()),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -304,7 +305,7 @@ fun SpatialFlowSleepTimerSheet(
                         },
                         headlineContent = {
                             Text(
-                                text = "Stop at end of track",
+                                text = stringResource(R.string.sleep_timer_stop_end),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -353,11 +354,11 @@ fun SpatialFlowSleepTimerSheet(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close),
-                        contentDescription = "Cancel Timer",
+                        contentDescription = stringResource(R.string.cancel),
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Cancel", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cancel), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.width(2.dp))
@@ -383,11 +384,11 @@ fun SpatialFlowSleepTimerSheet(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.edit),
-                        contentDescription = "Custom Timer",
+                        contentDescription = stringResource(R.string.sleep_timer_custom),
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Custom", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.sleep_timer_custom), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -412,16 +413,16 @@ fun SpatialFlowSleepTimerSheet(
                         showTimePicker = false
                     },
                 ) {
-                    Text("Set", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.sleep_timer_set), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             },
             title = {
-                Text("Select Duration", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.sleep_timer_select_duration), style = MaterialTheme.typography.titleMedium)
             },
             text = {
                 Box(

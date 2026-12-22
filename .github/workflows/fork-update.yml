@@ -224,6 +224,15 @@ jobs:
             ASSETS+=("dist/$IPA" dist/openmusix-sidestore.json)
           else
             echo "::warning::No iOS IPA this time: the release carries the Android APKs only."
+            # The SideStore source is read from the latest release: without it the URL answers 404 and
+            # SideStore reports a broken source. Republish the last one, it points to its own IPA.
+            PREV_IOS="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" \
+              --jq '[.[] | select(any(.assets[]; .name == "openmusix-sidestore.json"))][0].tag_name // empty' || true)"
+            if [ -n "$PREV_IOS" ] && gh release download "$PREV_IOS" --pattern openmusix-sidestore.json --dir dist; then
+              ASSETS+=(dist/openmusix-sidestore.json)
+            else
+              echo "::warning::No earlier SideStore source to carry over."
+            fi
           fi
 
           gh release create "$TAG" "${ASSETS[@]}" \
@@ -238,10 +247,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # The published SideStore source may still point to the IPA of an older release: keep that one.
+          KEEP="$(sed -n 's#.*/releases/download/\(N[0-9]*\)/.*#\1#p' dist/openmusix-sidestore.json 2>/dev/null | head -n 1 || true)"
           gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | test("^N[0-9]{8}([0-9]{4})?$"))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' \
             | while read -r tag; do
-                [ -n "$tag" ] && gh release delete "$tag" --yes --cleanup-tag || true
+                [ -n "$tag" ] && [ "$tag" != "$KEEP" ] && gh release delete "$tag" --yes --cleanup-tag || true
               done
           for tag in N202612181342 N202612181358; do
             gh release delete "$tag" --yes --cleanup-tag || true

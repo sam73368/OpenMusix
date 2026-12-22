@@ -238,28 +238,28 @@ fun TidalSettings(navController: NavController, scrollTo: String? = null) {
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (accountName.isNotBlank()) {
-                    Text("Account", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.account), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(2.dp))
                     Text(accountName, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(10.dp))
                 }
                 if (userId != 0L) {
-                    Text("User ID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.source_user_id), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(2.dp))
                     Text(userId.toString(), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(10.dp))
                 }
                 if (countryCode.isNotBlank()) {
-                    Text("Country", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.source_country), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(2.dp))
                     Text(countryCode, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(10.dp))
                 }
-                Text("Access token", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.source_access_token), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(2.dp))
                 Text(accessToken, style = MaterialTheme.typography.bodyMedium, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 Spacer(Modifier.height(10.dp))
-                Text("Status", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.source_status), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text =
@@ -277,7 +277,7 @@ fun TidalSettings(navController: NavController, scrollTo: String? = null) {
                         },
                 )
                 Spacer(Modifier.height(10.dp))
-                Text("Subscription", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.source_subscription), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(2.dp))
                 Text(subscription.name.lowercase(), style = MaterialTheme.typography.bodyMedium)
             }
@@ -322,13 +322,13 @@ fun TidalSettings(navController: NavController, scrollTo: String? = null) {
                             modifier = Modifier.align(Alignment.CenterHorizontally),
                         )
                         Spacer(Modifier.height(16.dp))
-                        Text("Instance URL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.source_instance_url), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(4.dp))
                         Text(instance, style = MaterialTheme.typography.bodyMedium)
                         val status = healthStatus[instance]
                         if (status != null) {
                             Spacer(Modifier.height(12.dp))
-                            Text("Status", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.source_status), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(2.dp))
                             Text(labelFor(status, healthLatency[instance]), style = MaterialTheme.typography.bodyMedium)
                         }

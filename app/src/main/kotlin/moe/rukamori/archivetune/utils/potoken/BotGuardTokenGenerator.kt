@@ -11,6 +11,7 @@ import android.content.Context
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.MainThread
@@ -560,7 +561,19 @@ object BotGuardTokenGenerator {
         }
 
         companion object {
+            /**
+             * Loads the WebView package on a background thread. The first WebView of the process
+             * otherwise loads it on the main thread, which froze a Fire TV Stick for 8.6 s.
+             */
+            private suspend fun loadWebViewProvider(context: Context) {
+                withContext(Dispatchers.IO) {
+                    runCatching { WebSettings.getDefaultUserAgent(context) }
+                        .onFailure { Timber.tag(TAG).w(it, "WebView provider could not be loaded early") }
+                }
+            }
+
             suspend fun create(context: Context): BotGuardEngine {
+                loadWebViewProvider(context)
                 return withContext(Dispatchers.Main) {
                     suspendCancellableCoroutine { cont ->
                         lateinit var engine: BotGuardEngine
