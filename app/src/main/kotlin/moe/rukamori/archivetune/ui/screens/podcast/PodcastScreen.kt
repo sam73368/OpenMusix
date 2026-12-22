@@ -8,11 +8,15 @@
 package moe.rukamori.archivetune.ui.screens.podcast
 
 import moe.rukamori.archivetune.ui.tv.tvSkipFocus
+import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
+import moe.rukamori.archivetune.ui.tv.tvFocusRing
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -22,14 +26,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,9 +54,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,16 +75,21 @@ import moe.rukamori.archivetune.LocalPlayerConnection
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.playback.queues.ListQueue
+import moe.rukamori.archivetune.podcast.EpisodeProgress
 import moe.rukamori.archivetune.podcast.PodcastAction
 import moe.rukamori.archivetune.podcast.PodcastEpisodeUiModel
 import moe.rukamori.archivetune.podcast.PodcastEvent
+import moe.rukamori.archivetune.podcast.PodcastProgress
 import moe.rukamori.archivetune.podcast.PodcastScreenState
+import moe.rukamori.archivetune.podcast.PodcastSpeeds
 import moe.rukamori.archivetune.podcast.PodcastUiState
+import moe.rukamori.archivetune.podcast.podcastShowKey
 import moe.rukamori.archivetune.ui.component.MediaDetailHero
 import moe.rukamori.archivetune.ui.component.MediaDetailStatePanel
 import moe.rukamori.archivetune.ui.utils.YtimgResizePolicy
 import moe.rukamori.archivetune.ui.utils.navigateHome
 import moe.rukamori.archivetune.ui.utils.resize
+import moe.rukamori.archivetune.utils.TvPerformance
 import moe.rukamori.archivetune.viewmodels.PodcastViewModel
 
 const val PodcastRoute = "podcast/{browseId}"
@@ -204,6 +220,13 @@ private fun PodcastSuccessContent(
     val listState = rememberLazyListState()
     val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
     val bottomPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+    val context = LocalContext.current
+    LaunchedEffect(context) {
+        PodcastProgress.load(context)
+        PodcastSpeeds.load(context)
+    }
+    val progress by PodcastProgress.entries.collectAsStateWithLifecycle()
+    val speeds by PodcastSpeeds.speeds.collectAsStateWithLifecycle()
     val subtitle = remember(uiState.author) { uiState.author?.let(::AnnotatedString) }
 
     LaunchedEffect(listState, uiState.canLoadMore, uiState.isLoadingMore, uiState.episodes.size) {
@@ -253,6 +276,16 @@ private fun PodcastSuccessContent(
             }
         }
 
+        val showKey = uiState.episodes.firstOrNull()?.playbackMetadata?.podcastShowKey()
+        if (showKey != null) {
+            item(key = "podcast_speed", contentType = "podcast_speed") {
+                PodcastSpeedRow(
+                    selected = speeds[showKey],
+                    onSelect = { speed -> PodcastSpeeds.set(context, showKey, speed) },
+                )
+            }
+        }
+
         items(
             items = uiState.episodes,
             key = PodcastEpisodeUiModel::id,
@@ -260,6 +293,7 @@ private fun PodcastSuccessContent(
         ) { episode ->
             PodcastEpisodeRow(
                 episode = episode,
+                progress = progress[episode.id],
                 onClick = remember(episode.id, onPlayEpisode) { { onPlayEpisode(episode.id) } },
             )
             HorizontalDivider(modifier = Modifier.padding(start = 120.dp))
@@ -281,9 +315,80 @@ private fun PodcastSuccessContent(
     }
 }
 
+/** Speed of this show only, kept for its next episodes. */
+@Composable
+private fun PodcastSpeedRow(
+    selected: Float?,
+    onSelect: (Float) -> Unit,
+) {
+    val tv = TvPerformance.isTelevision
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(
+            text = stringResource(R.string.podcast_speed),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 4.dp),
+        ) {
+            PodcastSpeeds.options.forEach { speed ->
+                val focus = rememberTvFocusState()
+                FilterChip(
+                    selected = (selected ?: 1f) == speed,
+                    onClick = { onSelect(speed) },
+                    label = { Text(PodcastSpeeds.label(speed)) },
+                    modifier =
+                        if (tv) {
+                            Modifier
+                                .tvFocusRing(focus, 8.dp, 2.dp)
+                                .onFocusChanged { focus.focused = it.isFocused }
+                        } else {
+                            Modifier
+                        },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeProgressLine(progress: EpisodeProgress) {
+    val remainingMinutes = ((progress.durationMs - progress.positionMs) / 60_000L).toInt().coerceAtLeast(1)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(vertical = 2.dp),
+    ) {
+        if (!progress.finished && progress.durationMs > 0L) {
+            LinearProgressIndicator(
+                progress = { progress.fraction },
+                modifier = Modifier.width(72.dp),
+            )
+        }
+        Text(
+            text =
+                when {
+                    progress.finished -> stringResource(R.string.podcast_episode_finished)
+                    progress.durationMs > 0L ->
+                        pluralStringResource(R.plurals.podcast_minutes_left, remainingMinutes, remainingMinutes)
+                    else -> stringResource(R.string.podcast_episode_started)
+                },
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+    }
+}
+
 @Composable
 private fun PodcastEpisodeRow(
     episode: PodcastEpisodeUiModel,
+    progress: EpisodeProgress?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -321,6 +426,7 @@ private fun PodcastEpisodeRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (progress != null) EpisodeProgressLine(progress)
                 episode.description?.takeIf(String::isNotBlank)?.let { description ->
                     Text(
                         text = description,

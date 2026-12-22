@@ -1697,3 +1697,6 @@ val PlexLastSyncKey = longPreferencesKey("plexLastSync")
 val PlexSyncedSongCountKey = intPreferencesKey("plexSyncedSongCount")
 val PlexSyncVersionKey = intPreferencesKey("plexSyncVersion")
 val PlexServerConnectionsKey = stringPreferencesKey("plexServerConnections")
+
+/** Tell the Plex server what is played, so its play counts and history stay right. */
+val PlexReportPlaysKey = booleanPreferencesKey("plexReportPlays")
