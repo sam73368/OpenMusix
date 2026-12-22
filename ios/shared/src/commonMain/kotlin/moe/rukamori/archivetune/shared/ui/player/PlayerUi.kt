@@ -642,7 +642,7 @@ private fun PlayerExtrasRow(
     }
 }
 
-private fun formatSpeed(rate: Float): String {
+internal fun formatSpeed(rate: Float): String {
     val hundredths = (rate * 100).toInt()
     val whole = hundredths / 100
     val frac = hundredths % 100

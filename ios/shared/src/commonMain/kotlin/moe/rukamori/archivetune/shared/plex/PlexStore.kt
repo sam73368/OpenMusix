@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.shared.plex
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -25,6 +26,7 @@ import moe.rukamori.archivetune.shared.library.KeyValueStorage
 import moe.rukamori.archivetune.shared.platform.NoPlatformServices
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import kotlin.random.Random
+import kotlin.time.Clock
 
 const val PLEX_ID_PREFIX = "plex:"
 
@@ -65,8 +67,19 @@ class PlexStore(
     private val _state = MutableStateFlow<PlexState>(PlexState.SignedOut)
     val state: StateFlow<PlexState> = _state.asStateFlow()
 
-    private val partKeys = mutableMapOf<String, String>()
+    private val files = mutableMapOf<String, PlexFile>()
     private var linkJob: Job? = null
+
+    /** Set at startup: true when the app's low-data mode is on and the network is mobile data. */
+    var lowDataActive: () -> Boolean = { false }
+
+    private val _reducedOutcome = MutableStateFlow(PlexReducedOutcome.NONE)
+    val reducedOutcome: StateFlow<PlexReducedOutcome> = _reducedOutcome.asStateFlow()
+
+    private var reducedSong: String? = null
+    private var reducedSession: String? = null
+    private var originalOnlySong: String? = null
+    private var reducedHeldUntil = 0L
 
     init {
         val saved = storage.get(SERVER_KEY)?.let { runCatching { json.decodeFromString(PlexServerInfo.serializer(), it) }.getOrNull() }
@@ -134,13 +147,14 @@ class PlexStore(
         platform.writeSecret(TOKEN_KEY, null)
         platform.writeSecret(SERVER_TOKEN_KEY, null)
         storage.set(SERVER_KEY, "")
-        partKeys.clear()
+        endReducedStream()
+        files.clear()
         _state.value = PlexState.SignedOut
     }
 
     fun toSongItem(track: PlexTrack): SongItem {
         val info = server
-        track.partKey?.let { partKeys[track.ratingKey] = it }
+        track.toFile()?.let { files[track.ratingKey] = it }
         return SongItem(
             id = PLEX_ID_PREFIX + track.ratingKey,
             title = track.title,
@@ -154,14 +168,82 @@ class PlexStore(
     suspend fun streamUrl(songId: String): String? {
         val info = server ?: return null
         val ratingKey = songId.removePrefix(PLEX_ID_PREFIX)
-        val partKey =
-            partKeys[ratingKey]
-                ?: runCatching { api.track(info, ratingKey)?.partKey }.getOrNull()?.also { partKeys[ratingKey] = it }
+        endReducedStream()
+        val lowData = lowDataActive()
+        val known = files[ratingKey]?.takeIf { !lowData || it.bitrateKbps != null }
+        val file =
+            known
+                ?: runCatching { api.track(info, ratingKey)?.toFile() }.getOrNull()?.also { files[ratingKey] = it }
+                ?: files[ratingKey]
                 ?: return null
-        return PlexApi.streamUrl(info, partKey)
+        if (originalOnlySong != songId) originalOnlySong = null
+        if (lowData && originalOnlySong == null && now() >= reducedHeldUntil && PlexLowData.isWorthwhile(file)) {
+            reducedUrl(info, songId, ratingKey)?.let { return it }
+        }
+        return PlexApi.streamUrl(info, file.partKey)
     }
 
+    private suspend fun reducedUrl(
+        info: PlexServerInfo,
+        songId: String,
+        ratingKey: String,
+    ): String? {
+        val session = PlexLowData.newSession()
+        val url =
+            try {
+                api.reducedStreamUrl(info, ratingKey, session)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                null
+            }
+        if (url == null) {
+            refuseReduced()
+            return null
+        }
+        reducedSong = songId
+        reducedSession = session
+        _reducedOutcome.value = PlexReducedOutcome.USED
+        return url
+    }
+
+    /**
+     * The player could not read [songId]. True when it was a reduced stream: the next [streamUrl]
+     * then gives the original. A stream that had [started] only lost its conversion (a long pause
+     * ends it on the server), which is not a refusal.
+     */
+    fun onStreamFailed(
+        songId: String,
+        started: Boolean,
+    ): Boolean {
+        if (reducedSong != songId) return false
+        endReducedStream()
+        originalOnlySong = songId
+        if (!started) refuseReduced()
+        return true
+    }
+
+    private fun refuseReduced() {
+        reducedHeldUntil = now() + REDUCED_HOLD_MS
+        _reducedOutcome.value = PlexReducedOutcome.REFUSED
+    }
+
+    /** Lets the server free the conversion of a song that is over. */
+    fun endReducedStream(songId: String? = reducedSong) {
+        if (songId != reducedSong) return
+        val session = reducedSession ?: return
+        reducedSession = null
+        reducedSong = null
+        val info = server ?: return
+        scope.launch { runCatching { api.stopReducedStream(info, session) } }
+    }
+
+    private fun PlexTrack.toFile(): PlexFile? = partKey?.let { PlexFile(it, bitrateKbps) }
+
+    private fun now(): Long = Clock.System.now().toEpochMilliseconds()
+
     companion object {
+        private const val REDUCED_HOLD_MS = 600_000L
         const val CLIENT_KEY = "openmusix.plex.client"
         const val SERVER_KEY = "openmusix.plex.server"
         const val TOKEN_KEY = "openmusix.plex.token"

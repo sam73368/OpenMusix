@@ -116,6 +116,11 @@ sealed interface Screen {
         val title: String,
     ) : Screen
 
+    data class PlexPlaylist(
+        val ratingKey: String,
+        val title: String,
+    ) : Screen
+
     data class ArtistItems(
         val title: String,
         val endpoint: BrowseEndpoint,
