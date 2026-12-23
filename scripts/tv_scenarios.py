@@ -115,7 +115,7 @@ LYRICS_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Lyrics", "DOWN", "DOWN", "L
 
 QUEUE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Queue", "DOWN", "DOWN", "UP", "CENTER", "BACK", "DOWN", "LEFT", "BACK", "BACK"]
 
-KARAOKE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Karaoke", "RIGHT", "QUICK:CENTER+CENTER", "RIGHT", "DOWN", "CENTER", "RIGHT", "CENTER", "UP", "LEFT", "QUICK:LEFT+CENTER", "BACK"]
+KARAOKE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Karaoke", "RIGHT", "QUICK:CENTER+CENTER", "RIGHT", "DOWN", "CENTER", "RIGHT", "CENTER", "UP", "LEFT", "QUICK:LEFT+CENTER", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "BACK"]
 
 SETTINGS_ROUTES = [
     "settings", "settings/account", "settings/appearance", "settings/appearance/extras", "settings/appearance/navigation_bar",

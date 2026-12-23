@@ -45,6 +45,12 @@ internal class KaraokeSession(
 
 /** Runs the networks ahead of the music, on one thread, for every open [KaraokeSession]. */
 internal object KaraokeBrain {
+    /** Audio the sink takes ahead of what is heard. */
+    const val LOOKAHEAD_SECONDS = 20.0
+
+    /** Longest head start of a job: with more, its audio would never be there. */
+    private const val MAX_LEAD_SECONDS = 8.5
+
     private const val TAG = "Karaoke"
     private const val IDLE_WAIT_MS = 40L
     private const val UNLOAD_AFTER_MS = 20_000L
@@ -136,10 +142,12 @@ internal object KaraokeBrain {
         val best = models.first()
         // The small model fills the hole left by a seek, the large one then takes over ahead of it.
         val model = if (best == KaraokeModel.HIGH && covered < playhead + 0.5) models.last() else best
-        val lead = if (playhead == 0.0) 0.0 else (lastJobSeconds[model] ?: 0.0) * 1.2
+        val lead = if (playhead == 0.0) 0.0 else leadOf(model)
         if (runJob(session, model, playhead + lead, playhead)) return true
-        return model != best && runJob(session, best, playhead + (lastJobSeconds[best] ?: 0.0) * 1.2, playhead)
+        return model != best && runJob(session, best, playhead + leadOf(best), playhead)
     }
+
+    private fun leadOf(model: KaraokeModel): Double = ((lastJobSeconds[model] ?: 0.0) * 1.2).coerceAtMost(MAX_LEAD_SECONDS)
 
     private fun runJob(
         session: KaraokeSession,

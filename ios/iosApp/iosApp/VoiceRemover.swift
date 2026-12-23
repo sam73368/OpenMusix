@@ -366,11 +366,14 @@ final class VoiceRemover {
         let covered = session.coveredUntil(playhead)
         // The small network fills the hole left by a seek, the large one then takes over ahead of it.
         let model = best == .high && covered < playhead + 0.5 ? fallback : best
-        let lead = session.untouched ? 0 : (lastJobSeconds[model] ?? 0) * 1.2
+        let lead = session.untouched ? 0 : leadOf(model)
         if job(session, model, from: playhead + lead, playhead: playhead) { return true }
-        if model != best, job(session, best, from: playhead + (lastJobSeconds[best] ?? 0) * 1.2, playhead: playhead) { return true }
+        if model != best, job(session, best, from: playhead + leadOf(best), playhead: playhead) { return true }
         return decoded
     }
+
+    /// A longer head start would need audio that was not read yet.
+    private func leadOf(_ model: VoiceModel) -> Double { min((lastJobSeconds[model] ?? 0) * 1.2, 8.5) }
 
     private func job(_ session: VoiceRemoverSession, _ model: VoiceModel, from: Double, playhead: Double) -> Bool {
         guard let analyzer = session.analyzer else { return false }

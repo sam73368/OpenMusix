@@ -14,7 +14,6 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
-import moe.rukamori.archivetune.utils.LiteMode
 import tf.monochrome.android.audio.stretch.PitchEngine
 import tf.monochrome.android.audio.stretch.PitchQuality
 import tf.monochrome.android.audio.stretch.StretchAudioProcessor
@@ -259,13 +258,12 @@ class KaraokeAudioSink(
     private fun bufferedSeconds(): Double =
         stretches.sumOf { (it.framesIn - it.framesOut).toDouble() / it.session.sampleRate }
 
-    /** A live stream has nothing ahead to listen to, so it only gets the filter. */
-    private fun lookaheadSeconds(): Double =
-        when {
-            isLive() -> 0.3
-            LiteMode.isLite -> 13.0
-            else -> 14.0
-        }
+    /**
+     * A job of the small network hears 10.5 s of audio, and may take up to 7 s on a weak TV before it
+     * is judged too slow: with less than this ahead, such a TV never gets its next answer in time.
+     * A live stream has nothing ahead to listen to, so it only gets the filter.
+     */
+    private fun lookaheadSeconds(): Double = if (isLive()) 0.3 else KaraokeBrain.LOOKAHEAD_SECONDS
 
     private fun headAvailable(): Int =
         stretches.peekFirst()?.let { KaraokeNative.nativeAvailable(it.session.handle) } ?: 0
