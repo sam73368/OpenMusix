@@ -71,6 +71,7 @@ fun LibraryScreen(
     val songMenu = LocalSongMenu.current
     val scope = rememberCoroutineScope()
     var tagId by rememberSaveable { mutableStateOf<String?>(null) }
+    val songCount = remember(data.likedSongs, downloaded) { (data.likedSongs + downloaded).distinctBy { it.id }.size }
     val playlistCount = remember(data) { visiblePlaylists(data, null, false).size }
     val playlists = remember(data, tagId) { visiblePlaylists(data, tagId, false).take(SHELF_SIZE) }
     val recent = remember(data.history) { data.history.distinctBy { it.id }.take(SHELF_SIZE) }
@@ -78,11 +79,7 @@ fun LibraryScreen(
     val play: (List<SavedSong>, Int, String) -> Unit = { songs, index, title ->
         player.playQueue(songs.map { it.toSongItem() }, index, title = title)
     }
-    val playPlaylist: (SavedPlaylist) -> Unit = { playlist ->
-        scope.launch {
-            YouTube.playlistAllSongs(playlist.id).getOrNull()?.second?.takeIf { it.isNotEmpty() }?.let { player.playQueue(it, 0, title = playlist.title) }
-        }
-    }
+    val playPlaylist: (SavedPlaylist) -> Unit = { playlist -> scope.launch { player.playSavedPlaylist(playlist) } }
 
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
         item(key = "title") {
@@ -99,6 +96,7 @@ fun LibraryScreen(
         item(key = "chips") {
             LazyRow(contentPadding = PaddingValues(horizontal = LibraryGutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { LibraryChip(LibrarySection.PLAYLISTS.label, playlistCount) { open(LibrarySection.PLAYLISTS) } }
+                item { LibraryChip(LibrarySection.SONGS.label, songCount) { open(LibrarySection.SONGS) } }
                 item { LibraryChip(LibrarySection.ALBUMS.label, data.albums.size) { open(LibrarySection.ALBUMS) } }
                 item { LibraryChip(LibrarySection.ARTISTS.label, data.artists.size) { open(LibrarySection.ARTISTS) } }
                 item { LibraryChip(LibrarySection.YOUTUBE.label, null) { open(LibrarySection.YOUTUBE) } }
@@ -225,4 +223,9 @@ private fun LibraryChip(
         Text(label, color = content, fontSize = 15.sp, letterSpacing = 0.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         if (count != null && count > 0) Text(groupedCount(count), color = content.copy(alpha = 0.6f), fontSize = 15.sp, letterSpacing = 0.sp, lineHeight = 22.sp, maxLines = 1)
     }
+}
+
+internal suspend fun PlayerController.playSavedPlaylist(playlist: SavedPlaylist) {
+    val songs = YouTube.playlistAllSongs(playlist.id).getOrNull()?.second.orEmpty()
+    if (songs.isNotEmpty()) playQueue(songs, 0, title = playlist.title)
 }

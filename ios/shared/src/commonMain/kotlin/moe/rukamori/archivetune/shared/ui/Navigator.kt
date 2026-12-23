@@ -41,6 +41,7 @@ enum class LibrarySection(
     val label: String,
 ) {
     PLAYLISTS("Playlists"),
+    SONGS("Titres"),
     ARTISTS("Artistes"),
     ALBUMS("Albums"),
     LIKED("Favoris"),

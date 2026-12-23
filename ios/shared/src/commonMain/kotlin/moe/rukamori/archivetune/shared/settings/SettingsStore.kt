@@ -70,6 +70,8 @@ data class AppSettings(
     val sponsorCategories: List<String> = SponsorBlockCategory.entries.map { it.apiValue },
     val sponsorApiUrl: String = SponsorBlock.DEFAULT_API_URL,
     val lookVersion: Int = 0,
+    val librarySorts: Map<String, String> = emptyMap(),
+    val libraryLists: Set<String> = emptySet(),
 )
 
 internal fun AppSettings.withAndroidLook(): AppSettings =

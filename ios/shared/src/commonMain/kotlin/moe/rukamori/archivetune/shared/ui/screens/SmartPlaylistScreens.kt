@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,7 +22,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,48 +54,70 @@ import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.currentSongIdState
 import kotlin.time.Clock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 
 internal fun LazyListScope.smartPlaylistList(navigator: Navigator) {
-    item {
-        Text(
-            "Ces playlists sont recalculées à chaque ouverture, à partir de tes favoris, tes téléchargements et ton historique d'écoute. Crée les tiennes avec le bouton +.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+    item(key = "heading") {
+        LibraryHeading("Playlists intelligentes")
+        LibraryNote("Ces playlists sont recalculées à chaque ouverture, à partir de tes favoris, tes téléchargements et ton historique d'écoute. Crée les tiennes avec le bouton +.")
     }
-    item { SmartListContent(navigator) }
+    item(key = "rules") { SmartListContent(navigator) }
 }
+
+private fun SmartRule.icon(): ImageVector =
+    when (id) {
+        "preset_rediscover" -> AppIcons.History
+        "preset_never_played" -> AppIcons.MusicNote
+        "preset_recently_added" -> AppIcons.LibraryAdd
+        "preset_obsessed" -> AppIcons.TrendingUp
+        "preset_liked_unheard" -> AppIcons.Favorite
+        else -> AppIcons.AutoAwesome
+    }
 
 @Composable
 private fun SmartListContent(navigator: Navigator) {
-    val store = SmartPlaylistStore.shared
-    val custom by store.custom.collectAsState()
+    val custom by SmartPlaylistStore.shared.custom.collectAsState()
     Column {
         (SmartPlaylists.presets + custom).forEach { rule ->
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { navigator.push(Screen.SmartPlaylist(rule.id)) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier
+                    .padding(horizontal = LibraryGutter - 8.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable { navigator.push(Screen.SmartPlaylist(rule.id)) }
+                    .padding(horizontal = 8.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(AppIcons.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(14.dp))
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(LibraryHeroStyle.Smart.brush), contentAlignment = Alignment.Center) {
+                    Icon(rule.icon(), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                }
                 Column(Modifier.weight(1f)) {
-                    Text(rule.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        rule.name,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 16.sp,
+                        lineHeight = 21.sp,
+                        letterSpacing = 0.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     Text(
                         rule.description.ifEmpty { "Règles personnalisées" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = librarySecondaryTextColor(),
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        letterSpacing = 0.sp,
                     )
                 }
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable { navigator.push(Screen.SmartPlaylistEditor(null)) }.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(AppIcons.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(14.dp))
-            Text("Créer une playlist intelligente", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -130,33 +149,23 @@ fun SmartPlaylistScreen(
                 )
             }
         }
-    LazyColumn(contentPadding = contentPadding) {
-        item {
-            ScreenHeader(title = rule?.name ?: "Playlist intelligente", onBack = navigator::back) {
-                if (rule != null && !rule.preset) {
-                    IconButton(onClick = { navigator.push(Screen.SmartPlaylistEditor(rule.id)) }) {
-                        Icon(AppIcons.Edit, contentDescription = "Modifier")
-                    }
-                }
-            }
+    val title = rule?.name ?: "Playlist intelligente"
+    LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+        item(key = "back") {
+            LibraryBackBar(
+                onBack = navigator::back,
+                actions =
+                    if (rule != null && !rule.preset) {
+                        { LibraryBarAction(AppIcons.Edit, "Modifier") { navigator.push(Screen.SmartPlaylistEditor(rule.id)) } }
+                    } else {
+                        null
+                    },
+            )
         }
-        if (rule != null && rule.description.isNotEmpty()) {
-            item {
-                Text(
-                    rule.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-        }
-        songSection(
-            songs = songs,
-            currentId = currentId,
-            title = rule?.name ?: "Playlist intelligente",
-            empty = "Aucun titre ne correspond à ces règles pour l'instant.",
-            player = player,
-        )
+        libraryHeroItem(LibraryHeroStyle.Smart, title, songs, player)
+        if (rule != null && rule.description.isNotEmpty()) item(key = "description") { LibraryNote(rule.description) }
+        if (songs.isEmpty()) item(key = "empty") { LibraryEmpty(AppIcons.AutoAwesome, "Aucun titre ne correspond à ces règles pour l'instant.") }
+        librarySongs(songs, currentId, title, player)
     }
 }
 

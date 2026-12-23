@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -90,7 +88,7 @@ internal fun songsText(count: Int): String = "${groupedCount(count)} ${if (count
 internal fun libraryTileColor(): Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
 
 @Composable
-private fun secondaryTextColor(): Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+internal fun librarySecondaryTextColor(): Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
 
 @Composable
 internal fun LibraryFavoritesCard(
@@ -109,10 +107,7 @@ internal fun LibraryFavoritesCard(
             .background(FavoritesBrush)
             .clickable(onClick = onClick),
     ) {
-        Box(Modifier.align(Alignment.CenterEnd).padding(end = 62.dp).size(width = 142.dp, height = 104.dp)) {
-            covers.getOrNull(1)?.let { Thumbnail(it, 76.dp, Modifier.align(Alignment.CenterStart).offset(x = 6.dp).rotate(-9f), RoundedCornerShape(12.dp)) }
-            covers.getOrNull(0)?.let { Thumbnail(it, 88.dp, Modifier.align(Alignment.CenterEnd).offset(x = (-8).dp).rotate(6f), RoundedCornerShape(12.dp)) }
-        }
+        TiltedCovers(covers.filterNotNull(), Modifier.align(Alignment.CenterEnd).padding(end = 62.dp))
         Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 14.dp)) {
             Text("Favoris", color = Color.White, fontSize = 22.sp, letterSpacing = 0.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
             Text(songsText(count), color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, letterSpacing = 0.sp, lineHeight = 20.sp)
@@ -139,7 +134,7 @@ internal fun LibraryFavoritesCard(
 }
 
 @Composable
-private fun PlayBadge(
+internal fun PlayBadge(
     size: Dp,
     container: Color,
     content: Color,
@@ -193,7 +188,7 @@ private fun TileCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(tile.subtitle, color = secondaryTextColor(), fontSize = 12.5.sp, letterSpacing = 0.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tile.subtitle, color = librarySecondaryTextColor(), fontSize = 12.5.sp, letterSpacing = 0.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -266,7 +261,7 @@ internal fun LibraryCard(
         )
         Text(
             subtitle,
-            color = secondaryTextColor(),
+            color = librarySecondaryTextColor(),
             fontSize = 13.sp,
             letterSpacing = 0.sp,
             lineHeight = 18.sp,
@@ -281,10 +276,11 @@ internal fun LibraryCard(
 internal fun LibraryArtistCard(
     name: String,
     cover: String?,
+    size: Dp = ArtistCardSize,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.width(ArtistCardSize).clip(CardShape).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Thumbnail(cover, ArtistCardSize, shape = CircleShape)
+    Column(Modifier.width(size).clip(CardShape).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Thumbnail(cover, size, shape = CircleShape)
         Text(
             name,
             color = MaterialTheme.colorScheme.onBackground,
@@ -332,11 +328,11 @@ internal fun LibrarySongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(subtitle, color = secondaryTextColor(), fontSize = 13.sp, letterSpacing = 0.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = librarySecondaryTextColor(), fontSize = 13.sp, letterSpacing = 0.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onMenu != null) {
             Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onMenu), contentAlignment = Alignment.Center) {
-                Icon(AppIcons.More, contentDescription = "Plus", tint = secondaryTextColor(), modifier = Modifier.size(22.dp))
+                Icon(AppIcons.More, contentDescription = "Plus", tint = librarySecondaryTextColor(), modifier = Modifier.size(22.dp))
             }
         }
     }
