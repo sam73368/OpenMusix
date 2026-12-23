@@ -1,0 +1,157 @@
+import json, os, re, sqlite3, subprocess, sys, time, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
+
+MODE = sys.argv[1]
+PKG = "moe.rukamori.archivetune.debug"
+ACT = f"{PKG}/moe.rukamori.archivetune.MainActivity"
+OUT = "shots"
+DB = f"/data/data/{PKG}/databases/song.db"
+os.makedirs(OUT, exist_ok=True)
+
+
+def adb(*a, t=90):
+    try:
+        return subprocess.run(["adb", *a], capture_output=True, text=True, timeout=t).stdout
+    except Exception as e:
+        print("adb", a, e)
+        return ""
+
+
+def nodes():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    try:
+        return list(ET.fromstring(adb("shell", "cat", "/sdcard/ui.xml")).iter("node"))
+    except Exception:
+        return []
+
+
+def tap(*labels):
+    for n in nodes():
+        if (n.get("text") or n.get("content-desc")) in labels:
+            b = [int(v) for v in re.findall(r"-?\d+", n.get("bounds"))]
+            adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+            time.sleep(2)
+            return True
+    print("no", labels, [n.get("text") for n in nodes() if n.get("text")][:30])
+    return False
+
+
+def shot(name):
+    png = f"{OUT}/{name}.png"
+    subprocess.run(f"adb exec-out screencap -p > {png}", shell=True)
+    print("shot", name, os.path.getsize(png), flush=True)
+
+
+def focus(tag):
+    f = [n for n in nodes() if n.get("focused") == "true"]
+    for n in f:
+        print("FOCUS", tag, n.get("bounds"), [s.get("text") or s.get("content-desc") for s in n.iter("node") if s.get("text") or s.get("content-desc")][:4], flush=True)
+    if not f:
+        print("FOCUS", tag, None, flush=True)
+
+
+def seed():
+    adb("shell", "am", "force-stop", PKG)
+    for s in ("", "-wal", "-shm"):
+        subprocess.run(["adb", "pull", DB + s, "song.db" + s], capture_output=True)
+    con = sqlite3.connect("song.db")
+    now = int(time.time() * 1000)
+    songs, n = [], 0
+    for q in ["Stromae racine carree", "Bigflo Oli", "Orelsan civilisation", "Coeur de pirate", "Daft Punk Random Access", "Les Cowboys Fringants", "Indila mini world", "Angele brol"]:
+        u = "https://itunes.apple.com/search?" + urllib.parse.urlencode({"term": q, "entity": "song", "limit": 6, "country": "CA"})
+        try:
+            res = json.load(urllib.request.urlopen(u, timeout=20))["results"]
+        except Exception as e:
+            print("itunes", q, e)
+            continue
+        for r in res:
+            n += 1
+            art = r["artworkUrl100"].replace("100x100", "600x600")
+            songs.append((f"seedsong{n:03d}", r["trackName"], r["artistName"], f"UCseed{r['artistId']}", r["collectionName"], f"MPREseed{r['collectionId']}", art))
+    x = lambda sql, *p: con.execute("INSERT OR REPLACE INTO " + sql, p)
+    order = [songs[i] for k in range(6) for i in range(k, len(songs), 6)]
+    for i, (sid, title, artist, aid, album, alid, art) in enumerate(order):
+        x("song(id,title,duration,thumbnailUrl,albumId,albumName,liked,likedDate,totalPlayTime,inLibrary) VALUES(?,?,?,?,?,?,1,?,?,?)", sid, title, 200, art, alid, album, now - i * 60000, 600000, now - i * 60000)
+        x("artist(id,name,thumbnailUrl,lastUpdateTime,bookmarkedAt) VALUES(?,?,?,?,?)", aid, artist, art, now, now)
+        x("album(id,title,thumbnailUrl,songCount,duration,lastUpdateTime,bookmarkedAt) VALUES(?,?,?,10,2000,?,?)", alid, album, art, now, now)
+        x("song_artist_map VALUES(?,?,0)", sid, aid)
+        x("song_album_map VALUES(?,?,0)", sid, alid)
+        x("album_artist_map VALUES(?,?,0)", alid, aid)
+        x("event(songId,timestamp,playTime) VALUES(?,?,?)", sid, now - i * 100000, 200000)
+    for i in range(1500):
+        x("event(songId,timestamp,playTime) VALUES(?,?,?)", order[i % 9][0], now - 9000000 - i * 100000, 200000)
+    for i in range(1234):
+        x("song(id,title,duration,liked,likedDate,totalPlayTime,isLocal,inLibrary) VALUES(?,?,200,1,?,0,1,?)", f"content://seed/{i}", f"Fichier {i}", now - 10**9 - i, now)
+    for i, name in enumerate(["Route de nuit", "Souper tranquille", "Entraînement", "Classiques", "Québec"]):
+        x("playlist(id,name,createdAt,lastUpdateTime,bookmarkedAt,isEditable,isLocal) VALUES(?,?,?,?,?,1,1)", f"LPseed{i}", name, now, now - i, now)
+        for p, s in enumerate(order[i * 5:i * 5 + 4 + i]):
+            x("playlist_song_map(playlistId,songId,position) VALUES(?,?,?)", f"LPseed{i}", s[0], p)
+    con.commit()
+    con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    con.close()
+    print("seeded", len(order))
+    owner = adb("shell", "stat", "-c", "%u:%g", DB).strip()
+    adb("shell", "rm", "-f", DB + "-wal", DB + "-shm")
+    print(adb("push", "song.db", DB))
+    adb("shell", "chown", owner, DB)
+    adb("shell", "restorecon", DB)
+
+
+def start(route):
+    adb("shell", "am", "start", "-n", ACT, "--es", "navigate_to", route)
+    time.sleep(12)
+
+
+adb("root")
+time.sleep(6)
+adb("shell", "cmd", "uimode", "night", "yes")
+adb("shell", "monkey", "-p", PKG, "1")
+time.sleep(30)
+for _ in range(12):
+    if MODE == "tv":
+        texts = [n.get("text") for n in nodes()]
+        if any(w in texts for w in ("Next", "Skip for now", "Start listening")):
+            adb("shell", "input", "dpad", "keyevent", "KEYCODE_DPAD_CENTER")
+            time.sleep(3)
+            continue
+        break
+    if not tap("Next", "Continue", "Skip for now", "Start listening", "Later", "Not now", "Close"):
+        break
+seed()
+if MODE == "phone":
+    print(adb("shell", "cmd", "locale", "set-app-locales", PKG, "--user", "0", "--locales", "fr-CA"))
+start("library")
+LATER = ("Plus tard", "Pas maintenant", "Fermer", "Later", "Not now", "Close", "Dismiss")
+tap(*LATER)
+tap(*LATER)
+time.sleep(12)
+shot("01")
+if MODE == "phone":
+    for i in (2, 3, 4):
+        adb("shell", "input", "swipe", "540", "1700", "540", "700", "700")
+        time.sleep(3)
+        shot(f"0{i}")
+    for _ in range(4):
+        adb("shell", "input", "swipe", "540", "700", "540", "1900", "200")
+        time.sleep(1)
+    tap("Titres", "Chansons", "Morceaux", "Songs")
+    time.sleep(3)
+    shot("05")
+    tap("Albums")
+    time.sleep(3)
+    shot("06")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(2)
+    shot("07")
+    tap("Rechercher dans la bibliothèque", "Search library")
+    time.sleep(3)
+    shot("08")
+else:
+    focus("start")
+    for i, k in enumerate("RIGHT RIGHT DOWN DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN UP UP UP UP UP UP UP UP UP UP UP RIGHT CENTER DOWN BACK LEFT LEFT LEFT".split(), 2):
+        adb("shell", "input", "dpad", "keyevent", "KEYCODE_BACK" if k == "BACK" else f"KEYCODE_DPAD_{k}")
+        time.sleep(2 if k == "CENTER" else 1)
+        focus(f"{i:02d} {k}")
+        if i % 3 == 0 or k in ("CENTER", "BACK"):
+            shot(f"{i:02d}-{k}")
+print(adb("logcat", "-d", "-s", "AndroidRuntime:E")[-4000:])

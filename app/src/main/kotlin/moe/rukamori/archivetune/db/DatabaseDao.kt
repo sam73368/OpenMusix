@@ -293,6 +293,13 @@ interface DatabaseDao {
     @Query("SELECT COUNT(1) FROM song WHERE liked")
     fun likedSongsCount(): Flow<Int>
 
+    @Transaction
+    @Query("SELECT * FROM song WHERE liked ORDER BY likedDate DESC, rowId DESC LIMIT :limit")
+    fun recentlyLikedSongs(limit: Int): Flow<List<Song>>
+
+    @Query("SELECT COUNT(1) FROM song WHERE isLocal = 1")
+    fun localSongsCount(): Flow<Int>
+
     @Query("SELECT COUNT(1) FROM song WHERE dateDownload IS NOT NULL")
     fun downloadedSongsCount(): Flow<Int>
 

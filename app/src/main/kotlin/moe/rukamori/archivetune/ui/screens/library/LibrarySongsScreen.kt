@@ -96,7 +96,7 @@ import androidx.compose.runtime.setValue
 @Composable
 fun LibrarySongsScreen(
     navController: NavController,
-    onDeselect: () -> Unit,
+    header: @Composable () -> Unit,
     viewModel: LibrarySongsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -180,6 +180,8 @@ fun LibrarySongsScreen(
                         top = systemBarsTopPadding + AppBarHeight + LibraryHeaderContentPadding,
                     ),
         ) {
+            header()
+
             Row(
                 modifier =
                     Modifier

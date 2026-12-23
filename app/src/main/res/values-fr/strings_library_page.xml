@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_my_playlists">Mes playlists</string>
+    <string name="library_smart_tile">Intelligentes</string>
+    <string name="library_smart_tile_hint">Automatiques</string>
+    <string name="library_cached_hint">Lecture rapide</string>
+    <string name="library_top_hint">Plus écoutés</string>
+    <string name="library_new_playlist">Nouvelle playlist</string>
+    <string name="library_shuffle">Aléatoire</string>
+    <plurals name="library_songs">
+        <item quantity="one">%s titre</item>
+        <item quantity="many">%s titres</item>
+        <item quantity="other">%s titres</item>
+    </plurals>
+    <plurals name="library_plays">
+        <item quantity="one">%s écoute</item>
+        <item quantity="many">%s écoutes</item>
+        <item quantity="other">%s écoutes</item>
+    </plurals>
+</resources>
