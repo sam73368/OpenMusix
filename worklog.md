@@ -8121,3 +8121,15 @@ Task: Samy: make the bottom bar span the whole screen.
 Work Log:
 - Default width 100 % between the mini player's 12 dp margins, cap raised from 408 to 600 dp. New preference name, so a width saved or reset at 80 % for four tabs does not stay. Same on iPhone.
 Stage Summary: version 24.1, notes in release-notes/24.1.md.
+
+---
+Task ID: PODCASTS-LOOK-24.6
+Agent: Claude (Samy's fork)
+Task: Samy: improve the UI of the podcasts section, "impress me".
+Work Log:
+- The page is lit by the cover in front (cover read tiny, stretched, blurred where the system can), has its own title and no top app bar.
+- Discover: cover carousel with "latest episode" and follow, theme tiles with a real cover, chart in columns of three, publishers, shelves by theme, and a wall of covers for each. For you: resume cards, rings on shows with new episodes, "play all", episodes that fit in 15, 30 or 60 minutes.
+- Show page: one main button that resumes, speed and follow beside it, newest episode highlighted, search among episodes.
+- TV: the focused cover lights the page and is told about above its row; Back returns to what was opened. iPhone: same pages, collections are a real screen.
+- `PodcastShelves.kt` holds the pure logic, tested on both sides.
+Stage Summary: version 24.6, notes in release-notes/24.6.md.

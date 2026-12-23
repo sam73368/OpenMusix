@@ -47,9 +47,9 @@ import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.AudioEngineListener
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.player.PlayerTrack
+import moe.rukamori.archivetune.shared.podcast.PodcastArea
 import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
-import moe.rukamori.archivetune.shared.podcast.PodcastTheme
 import moe.rukamori.archivetune.shared.podcast.PodcastsModel
 import moe.rukamori.archivetune.shared.podcast.ShowsState
 import moe.rukamori.archivetune.shared.podcast.toSongItem
@@ -205,16 +205,28 @@ class ScreenPicturesTest {
             picture("bibliotheque", steps = 60) { tapTab("Bibliothèque") }
             picture("bibliotheque-suite", steps = 60) { onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeUp() } }
             picture("balados", steps = 240) { tapTab("Balados") }
-            picture("balados-themes", steps = 60) {
+            picture("balados-suite", steps = 90) {
                 onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Thèmes"))).performTouchInput { swipeUp() }
-                settle(20)
-                runOnUiThread { PodcastsModel.shared.showTheme(PodcastTheme.NEWS) }
+            }
+            picture("balados-theme", steps = 90) { onAllNodesWithText("Humour").onFirst().performClick() }
+            tapBack()
+            picture("balados-etageres", steps = 90) {
+                onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput {
+                    swipeUp()
+                    swipeUp()
+                }
             }
             val shows = (PodcastsModel.shared.featured.value as? ShowsState.Loaded)?.shows.orEmpty()
             println("screen podcasts: ${shows.size} shows, ${shows.take(5).map { it.title }}")
+            picture("balados-canada", steps = 240) {
+                runOnUiThread {
+                    PodcastsModel.shared.listState.requestScrollToItem(0)
+                    PodcastLibrary.shared.chooseArea(PodcastArea.CANADA)
+                }
+            }
+            runOnUiThread { PodcastLibrary.shared.chooseArea(PodcastArea.QUEBEC) }
             picture("balados-pour-toi", steps = 240) {
                 runOnUiThread {
-                    PodcastsModel.shared.showTheme(null)
                     shows.take(6).reversed().forEach(PodcastLibrary.shared::toggle)
                     PodcastsModel.shared.forYou.value = true
                 }

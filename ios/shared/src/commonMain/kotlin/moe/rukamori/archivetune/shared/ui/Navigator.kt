@@ -128,6 +128,11 @@ sealed interface Screen {
         val browseId: String,
     ) : Screen
 
+    /** Shows of a theme, of a publisher, or all of them. */
+    data class PodcastShows(
+        val collection: String,
+    ) : Screen
+
     data class AlarmEditor(
         val id: String?,
     ) : Screen

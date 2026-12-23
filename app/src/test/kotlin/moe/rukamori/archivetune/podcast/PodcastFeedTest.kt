@@ -219,4 +219,50 @@ class PodcastFeedTest {
         assertEquals(2, updates.single().size)
         assertEquals(1, platform.read.size)
     }
+
+    @Test
+    fun arrangesShelves() {
+        fun show(
+            title: String,
+            author: String,
+            vararg themes: PodcastTheme,
+        ) = PodcastShow(title, title, author, artwork = "cover-$title", themes = themes.map { it.name })
+
+        val shows =
+            listOf(
+                show("a", "QUB radio", PodcastTheme.NEWS, PodcastTheme.COMEDY),
+                show("b", "QUB", PodcastTheme.NEWS),
+                show("c", "QUB", PodcastTheme.NEWS),
+                show("d", "Autre", PodcastTheme.NEWS),
+                show("e", "Autre", PodcastTheme.COMEDY),
+            )
+        val publishers = PodcastShelves.publishers(shows, PodcastArea.QUEBEC)
+        assertEquals(listOf("QUB"), publishers.map { it.name })
+        assertEquals(listOf("a", "b", "c"), publishers.single().shows.map { it.title })
+        // Elsewhere two spellings are two publishers, and neither has three shows.
+        assertTrue(PodcastShelves.publishers(shows, PodcastArea.FRANCE).isEmpty())
+
+        assertEquals(listOf(PodcastTheme.NEWS), PodcastShelves.themes(shows).map { it.theme })
+        val covers = PodcastShelves.themeCovers(shows)
+        assertEquals("cover-a", covers[PodcastTheme.NEWS])
+        assertEquals("cover-e", covers[PodcastTheme.COMEDY])
+        assertNull(covers[PodcastTheme.SPORTS])
+    }
+
+    @Test
+    fun keepsEpisodesThatFitInTheTimeAtHand() {
+        val short = PodcastEpisodeRef("short", "", "", "", durationSec = 600)
+        val long = PodcastEpisodeRef("long", "", "", "", durationSec = 3600)
+        val unknown = PodcastEpisodeRef("unknown", "", "", "")
+        val all = listOf(short, long, unknown)
+        assertEquals(all, PodcastShelves.fitting(all, null) { null })
+        assertEquals(listOf(short), PodcastShelves.fitting(all, 15) { null })
+        assertEquals(listOf(short, long), PodcastShelves.fitting(all, 15) { id -> 300_000L.takeIf { id == "long" } })
+    }
+
+    @Test
+    fun findsEpisodesWhateverTheAccents() {
+        assertTrue(PodcastShelves.matches("quebec elections", "Les Élections au Québec"))
+        assertFalse(PodcastShelves.matches("quebec hockey", "Les Élections au Québec"))
+    }
 }

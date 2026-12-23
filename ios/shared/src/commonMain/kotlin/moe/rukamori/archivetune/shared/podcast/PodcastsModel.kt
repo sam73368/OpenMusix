@@ -5,6 +5,7 @@
 
 package moe.rukamori.archivetune.shared.podcast
 
+import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -45,14 +46,22 @@ class PodcastsModel(
     private val _themed = MutableStateFlow<ShowsState>(ShowsState.Loading)
     val themed: StateFlow<ShowsState> = _themed.asStateFlow()
 
-    private val _theme = MutableStateFlow<PodcastTheme?>(null)
-    val theme: StateFlow<PodcastTheme?> = _theme.asStateFlow()
-
     private val _newEpisodes = MutableStateFlow<List<PodcastEpisodeRef>>(emptyList())
     val newEpisodes: StateFlow<List<PodcastEpisodeRef>> = _newEpisodes.asStateFlow()
 
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    private val _fetching = MutableStateFlow<String?>(null)
+
+    /** Show whose last episodes are being read, to play them. */
+    val fetching: StateFlow<String?> = _fetching.asStateFlow()
+
+    /** The cover in front on "Discover": it lights the page. */
+    val spotlit = MutableStateFlow<PodcastShow?>(null)
+
+    /** Where the page was: it is drawn again when its shows close. */
+    val listState = LazyListState()
 
     /** The page the person picked, null until they do. */
     val forYou = MutableStateFlow<Boolean?>(null)
@@ -61,6 +70,8 @@ class PodcastsModel(
     private var featuredJob: Job? = null
     private var themedJob: Job? = null
     private var episodesJob: Job? = null
+    private var latestJob: Job? = null
+    private var loadedTheme: Pair<PodcastArea, PodcastTheme>? = null
     private var area: PodcastArea? = null
 
     fun showArea(selected: PodcastArea) {
@@ -71,21 +82,19 @@ class PodcastsModel(
         _featured.value = ShowsState.Loading
         featuredJob = scope.launch { _featured.value = state(directory.chart(selected, null)) }
         if (!changed) return
-        _theme.value?.let(::loadTheme)
+        spotlit.value = null
         // The search in progress answers for the new country.
         if (_query.value.isNotBlank()) onQueryChange(_query.value)
     }
 
-    fun showTheme(selected: PodcastTheme?) {
-        _theme.value = selected
-        themedJob?.cancel()
-        if (selected != null) loadTheme(selected)
-    }
-
-    private fun loadTheme(selected: PodcastTheme) {
+    /** Coming back to the theme already shown reads nothing again. */
+    fun showTheme(theme: PodcastTheme) {
+        val wanted = (area ?: PodcastArea.QUEBEC) to theme
+        if (loadedTheme == wanted && _themed.value is ShowsState.Loaded) return
+        loadedTheme = wanted
         themedJob?.cancel()
         _themed.value = ShowsState.Loading
-        themedJob = scope.launch { _themed.value = state(directory.chart(area ?: PodcastArea.QUEBEC, selected)) }
+        themedJob = scope.launch { _themed.value = state(directory.chart(wanted.first, theme)) }
     }
 
     fun onQueryChange(value: String) {
@@ -114,10 +123,27 @@ class PodcastsModel(
             }
     }
 
+    /** [onFound] gets the last episodes of [show], none when its feed cannot be read. */
+    fun latestEpisodes(
+        show: PodcastShow,
+        onFound: (List<PodcastEpisodeRef>) -> Unit,
+    ) {
+        if (_fetching.value == show.id) return
+        latestJob?.cancel()
+        _fetching.value = show.id
+        latestJob =
+            scope.launch {
+                val feed = directory.feed(show.id)
+                _fetching.value = null
+                onFound(feed?.run { episodes.take(QUEUED_EPISODES).map { it.toRef(show.id, this, show) } }.orEmpty())
+            }
+    }
+
     private fun state(shows: List<PodcastShow>?): ShowsState = shows?.let(ShowsState::Loaded) ?: ShowsState.Failed
 
     companion object {
         private const val SEARCH_PAUSE_MS = 500L
+        private const val QUEUED_EPISODES = 30
 
         val shared: PodcastsModel by lazy { PodcastsModel() }
     }

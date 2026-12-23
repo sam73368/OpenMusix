@@ -136,6 +136,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import moe.rukamori.archivetune.shared.ui.screens.SponsorBlockScreen
 import moe.rukamori.archivetune.shared.ui.screens.PodcastScreen
+import moe.rukamori.archivetune.shared.ui.screens.PodcastShowsScreen
 import moe.rukamori.archivetune.shared.ui.screens.NewReleasesScreen
 import moe.rukamori.archivetune.shared.ui.screens.PlaylistScreen
 import moe.rukamori.archivetune.shared.ui.screens.SearchScreen
@@ -286,6 +287,7 @@ fun App(
                                     Screen.CarMode -> CarModeScreen(navigator, player, platform)
                                     is Screen.Browse -> BrowseScreen(screen, navigator, player, padding)
                                     is Screen.Podcast -> PodcastScreen(screen, navigator, player, padding)
+                                    is Screen.PodcastShows -> PodcastShowsScreen(screen, navigator, player, padding)
                                     is Screen.AlarmEditor -> AlarmEditorScreen(screen, navigator, platform, padding)
                                     is Screen.CoverPicker -> CoverPickerScreen(screen, navigator, platform, padding)
                                     is Screen.SmartPlaylist -> SmartPlaylistScreen(screen, navigator, player, padding)
@@ -305,7 +307,7 @@ fun App(
                             }
                         }
                     }
-                    if (underStatusBar && screenNow.fadesUnderStatusBar()) {
+                    if (underStatusBar && screenNow.fadesUnderStatusBar(navigator.tab.value)) {
                         val shade = MaterialTheme.colorScheme.background
                         Box(
                             Modifier
@@ -372,11 +374,17 @@ fun App(
 
 private fun Screen?.goesUnderStatusBar(tab: Tab): Boolean =
     when (this) {
-        null -> tab == Tab.HOME || tab == Tab.LIBRARY || tab == Tab.SEARCH
-        is Screen.Album, is Screen.Artist, is Screen.Playlist, Screen.Settings, is Screen.SettingsSection -> true
+        null -> tab == Tab.HOME || tab == Tab.LIBRARY || tab == Tab.SEARCH || tab == Tab.PODCASTS
+        is Screen.Album, is Screen.Artist, is Screen.Playlist, Screen.Settings, is Screen.SettingsSection, is Screen.Podcast, is Screen.PodcastShows -> true
         else -> false
     }
 
-private fun Screen?.fadesUnderStatusBar(): Boolean = this !is Screen.Album && this !is Screen.Artist && this !is Screen.Playlist
+/** The others draw what they need themselves, over their own light. */
+private fun Screen?.fadesUnderStatusBar(tab: Tab): Boolean =
+    when (this) {
+        null -> tab != Tab.PODCASTS
+        is Screen.Album, is Screen.Artist, is Screen.Playlist, is Screen.Podcast, is Screen.PodcastShows -> false
+        else -> true
+    }
 
 private fun Screen?.allowsCompactBars(): Boolean = this == null || this == Screen.Settings || this is Screen.LibraryList
