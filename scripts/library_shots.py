@@ -154,6 +154,12 @@ try:
 except Exception as e:
     print("SEED FAILED", repr(e))
 if MODE == "phone":
+    if int(adb("shell", "getprop", "ro.build.version.sdk").strip() or 0) < 33:
+        adb("root")
+        time.sleep(5)
+        adb("shell", "setprop persist.sys.locale fr-CA; stop; sleep 3; start")
+        time.sleep(60)
+        adb("shell", "input", "keyevent", "82")
     print(adb("shell", "cmd", "locale", "set-app-locales", PKG, "--user", "0", "--locales", "fr-CA"))
 start("library")
 onboard()

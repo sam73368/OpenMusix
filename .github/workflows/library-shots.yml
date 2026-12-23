@@ -13,7 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { mode: phone, task: assembleGmsMobileX86_64Debug, api: 33, target: default, arch: x86_64, profile: pixel_6 }
+          - { mode: phone, task: assembleGmsMobileX86_64Debug, api: 34, target: google_apis, arch: x86_64, profile: pixel_6 }
+          - { mode: phone, task: assembleGmsMobileX86_64Debug, api: 30, target: default, arch: x86_64, profile: pixel_6 }
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -50,9 +51,6 @@ jobs:
           arch: ${{ matrix.arch }}
           profile: ${{ matrix.profile }}
           disable-animations: true
-          cores: 4
-          ram-size: 4096M
-          heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           emulator-boot-timeout: 900
           script: |
