@@ -281,7 +281,7 @@ fun PodcastsScreen(
     val covered = animateFloatAsState(if (scrolled || collection != null) 0.86f else 0f, tween(200), label = "statusBar")
 
     Box(Modifier.fillMaxSize()) {
-        AmbientBackdrop(light, theme?.tileColor, tv, BackdropHeight, { strength.value })
+        AmbientBackdrop(light, theme?.tileColor, BackdropHeight, { strength.value })
         val open = collection
         if (open != null && collected != null) {
             pages.SaveableStateProvider(open) {

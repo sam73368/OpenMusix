@@ -195,7 +195,6 @@ private fun PodcastScreenContent(
         AmbientBackdrop(
             artwork = (state as? PodcastScreenState.Success)?.uiState?.thumbnailUrl,
             tint = null,
-            tv = LocalTvLayout.current,
             height = 560.dp,
             strength = { strength.value },
         )

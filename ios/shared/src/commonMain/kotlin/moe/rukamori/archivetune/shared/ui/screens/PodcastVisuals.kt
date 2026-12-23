@@ -37,12 +37,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -50,6 +48,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,6 +65,8 @@ import moe.rukamori.archivetune.shared.podcast.EpisodeProgress
 import moe.rukamori.archivetune.shared.podcast.PodcastTheme
 import moe.rukamori.archivetune.shared.podcast.podcastCover
 import moe.rukamori.archivetune.shared.ui.AppIcons
+
+private const val MELTED_PIXELS = 10
 
 internal val PagePadding = 16.dp
 
@@ -122,7 +123,10 @@ internal fun PodcastCover(
     }
 }
 
-/** The colors of a cover without its drawing: read tiny, stretched and blurred. */
+/**
+ * The colors of a cover without its drawing. The picture is read tiny and stretched, which melts
+ * it for free: a real blur would be computed again at every frame of a scroll.
+ */
 @Composable
 internal fun MeltedCover(
     url: String,
@@ -134,14 +138,15 @@ internal fun MeltedCover(
             ImageRequest
                 .Builder(context)
                 .data(podcastCover(url, 100))
-                .size(48)
+                .size(MELTED_PIXELS)
                 .build()
         }
     AsyncImage(
         model = request,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = modifier.scale(1.3f).blur(40.dp),
+        filterQuality = FilterQuality.High,
+        modifier = modifier,
     )
 }
 

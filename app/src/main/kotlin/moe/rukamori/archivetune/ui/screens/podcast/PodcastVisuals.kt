@@ -8,7 +8,6 @@
 
 package moe.rukamori.archivetune.ui.screens.podcast
 
-import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -36,7 +35,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -51,6 +49,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -72,6 +71,8 @@ import moe.rukamori.archivetune.podcast.podcastCover
 import moe.rukamori.archivetune.ui.screens.HomeShimmerBox
 import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
 import moe.rukamori.archivetune.ui.tv.tvFocusRing
+
+private const val MELTED_PIXELS = 10
 
 internal val PagePadding = 16.dp
 
@@ -165,30 +166,29 @@ internal fun PodcastCover(
 }
 
 /**
- * The colors of a cover without its drawing. The picture is read tiny, so that stretching it
- * already melts it; the blur, which older systems and TVs skip, only smooths what is left.
+ * The colors of a cover without its drawing. The picture is read tiny and stretched, which melts
+ * it for free: a real blur would be computed again at every frame of a scroll.
  */
 @Composable
 internal fun MeltedCover(
     url: String,
-    tv: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val blurs = !tv && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val request =
-        remember(url, blurs) {
+        remember(url) {
             ImageRequest
                 .Builder(context)
                 .data(podcastCover(url, 100))
-                .size(if (blurs) 48 else 10)
+                .size(MELTED_PIXELS)
                 .build()
         }
     AsyncImage(
         model = request,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = modifier.graphicsLayer { scaleX = 1.3f; scaleY = 1.3f }.then(if (blurs) Modifier.blur(40.dp) else Modifier),
+        filterQuality = FilterQuality.High,
+        modifier = modifier,
     )
 }
 
@@ -197,7 +197,6 @@ internal fun MeltedCover(
 internal fun AmbientBackdrop(
     artwork: String?,
     tint: Color?,
-    tv: Boolean,
     height: Dp,
     strength: () -> Float,
     modifier: Modifier = Modifier,
@@ -226,7 +225,7 @@ internal fun AmbientBackdrop(
         Crossfade(targetState = artwork to tint, animationSpec = tween(700), label = "podcastBackdrop") { (cover, color) ->
             when {
                 color != null -> Box(Modifier.fillMaxSize().background(color))
-                !cover.isNullOrBlank() -> MeltedCover(cover, tv, Modifier.fillMaxSize())
+                !cover.isNullOrBlank() -> MeltedCover(cover, Modifier.fillMaxSize())
                 else -> Box(Modifier.fillMaxSize())
             }
         }

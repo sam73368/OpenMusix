@@ -327,7 +327,7 @@ private fun ContinueCard(
     onClick: () -> Unit,
 ) {
     Box(modifier.podcastClickable(tv, 28.dp, onFocus, onClick).background(Color(0xFF1B1D24))) {
-        if (episode.artwork.isNotBlank()) MeltedCover(episode.artwork, tv, Modifier.matchParentSize())
+        if (episode.artwork.isNotBlank()) MeltedCover(episode.artwork, Modifier.matchParentSize())
         Box(
             Modifier
                 .matchParentSize()
