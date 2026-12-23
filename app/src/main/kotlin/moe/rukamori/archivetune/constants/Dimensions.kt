@@ -26,7 +26,9 @@ val NavigationBarHeight = 78.dp
 
 val FloatingNavigationBarHorizontalPadding = 24.dp
 val FloatingNavigationBarBottomPadding = 16.dp
-val FloatingNavigationBarMaxWidth = 408.dp
+
+/** Wide enough for any phone held upright: only tablets and landscape are limited. */
+val FloatingNavigationBarMaxWidth = 600.dp
 val MiniPlayerHeight = 70.dp
 val MiniPlayerCompactHeight = 64.dp
 val MiniPlayerBottomSpacing = 4.dp

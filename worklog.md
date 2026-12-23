@@ -8113,3 +8113,11 @@ Work Log:
 - `rememberNavigationLabelSize` gives one text size to all tabs so the longest label fits its tab, whatever the bar width setting and the font size. Used by the default, Liquid Glass and BitChord bars, same logic in the iOS `FloatingNavBar`.
 - No letter spacing in labels, default bar width 0.8 to 0.94 (as on iPhone).
 Stage Summary: version 24.0, notes in release-notes/24.0.md.
+
+---
+Task ID: NAV-WIDTH-24.1
+Agent: Claude (Samy's fork)
+Task: Samy: make the bottom bar span the whole screen.
+Work Log:
+- Default width 100 % between the mini player's 12 dp margins, cap raised from 408 to 600 dp. New preference name, so a width saved or reset at 80 % for four tabs does not stay. Same on iPhone.
+Stage Summary: version 24.1, notes in release-notes/24.1.md.
