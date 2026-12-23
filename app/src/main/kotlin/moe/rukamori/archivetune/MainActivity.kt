@@ -4370,7 +4370,7 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("navigate_to")?.takeIf { it.isNotBlank() }?.let { route ->
             runCatching {
                 navController.navigate(route) {
-                    launchSingleTop = true
+                    launchSingleTop = navController.currentDestination?.route?.contains('{') != true
                 }
             }
             intent.removeExtra("navigate_to")

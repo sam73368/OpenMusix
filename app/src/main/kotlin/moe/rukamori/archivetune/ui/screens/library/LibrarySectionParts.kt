@@ -90,7 +90,7 @@ internal val LibraryArtistCellMinSize = 100.dp
 internal val LibraryListRowInset = 4.dp
 
 private val HeroShape = RoundedCornerShape(26.dp)
-private val HeaderBarHeight = 72.dp
+private val HeaderBarHeight = 82.dp
 
 internal enum class LibrarySectionStyle(
     @DrawableRes val iconRes: Int,

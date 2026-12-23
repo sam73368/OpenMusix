@@ -88,8 +88,6 @@ import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.ui.component.DefaultDialog
 import moe.rukamori.archivetune.ui.component.DraggableScrollbar
-import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
-import moe.rukamori.archivetune.ui.lottie.ArchiveTuneLottie
 import moe.rukamori.archivetune.ui.component.FrostedHeaderPill
 import moe.rukamori.archivetune.ui.component.IconButton
 import moe.rukamori.archivetune.ui.component.LiquidGlassActionPill
@@ -132,6 +130,7 @@ import moe.rukamori.archivetune.ui.screens.library.LibrarySectionStyle
 import moe.rukamori.archivetune.ui.screens.library.LibrarySongTrailing
 import moe.rukamori.archivetune.ui.screens.library.LibrarySortControls
 import moe.rukamori.archivetune.ui.screens.library.librarySongsSummary
+import moe.rukamori.archivetune.ui.screens.library.LibraryEmptyState
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -333,7 +332,7 @@ fun AutoPlaylistScreen(
 
     val headerItems by remember {
         derivedStateOf {
-            if (songs.isNotEmpty() && !isSearching) 2 else 0
+            if (isSearching) 0 else 2
         }
     }
 
@@ -370,46 +369,36 @@ fun AutoPlaylistScreen(
                             .calculateBottomPadding(),
                 ),
         ) {
-            if (songs.isEmpty()) {
+            if (!isSearching) {
                 item(
-                    key = "empty",
-                    contentType = CONTENT_TYPE_EMPTY,
+                    key = "header",
+                    contentType = CONTENT_TYPE_HEADER,
                 ) {
-                    EmptyPlaceholder(
-                        icon = R.drawable.music_note,
-                        text = stringResource(R.string.playlist_is_empty),
-
-                        lottieRes = ArchiveTuneLottie.EmptyStateRes,
-                    )
-                }
-            } else {
-                if (!isSearching) {
-                    item(
-                        key = "header",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        LibrarySectionHero(
-                            style = LibrarySectionStyle.Favorites,
-                            title = playlist,
-                            subtitle = librarySongsSummary(songs.size, likeLength),
-                            artworkUrls = heroCovers,
-                            onPlay = {
+                    LibrarySectionHero(
+                        style = LibrarySectionStyle.Favorites,
+                        title = playlist,
+                        subtitle = librarySongsSummary(songs.size, likeLength),
+                        artworkUrls = heroCovers,
+                        onPlay =
+                            if (songs.isEmpty()) null else ({
                                 playerConnection.playQueue(
                                     ListQueue(
                                         title = playlist,
                                         items = songs.map { it.toMediaItem() },
                                     ),
                                 )
-                            },
-                            onShuffle = {
+                            }),
+                        onShuffle =
+                            if (songs.isEmpty()) null else ({
                                 playerConnection.playQueue(
                                     ListQueue(
                                         title = playlist,
                                         items = songs.shuffled().map { it.toMediaItem() },
                                     ),
                                 )
-                            },
-                            actions = {
+                            }),
+                        actions =
+                            if (songs.isEmpty()) null else ({
                                 val heroActionLabel =
                                     stringResource(
                                         if (downloadState == HeaderDownloadState.Completed) R.string.remove_download else R.string.download,
@@ -479,17 +468,25 @@ fun AutoPlaylistScreen(
                                         }
                                     }
                                 }
-                            },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        top = systemBarsTopPadding + AppBarHeight + 8.dp,
-                                    ),
-                        )
-                    }
+                            }),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    top = systemBarsTopPadding + AppBarHeight + 8.dp,
+                                ),
+                    )
                 }
+            }
 
+            if (songs.isEmpty()) {
+                item(
+                    key = "empty",
+                    contentType = CONTENT_TYPE_EMPTY,
+                ) {
+                    LibraryEmptyState(R.drawable.favorite, stringResource(R.string.library_empty_songs))
+                }
+            } else {
                 item(
                     key = "sortHeader",
                     contentType = CONTENT_TYPE_HEADER,
@@ -521,6 +518,7 @@ fun AutoPlaylistScreen(
                         isActive = songWrapper.item.song.id == mediaMetadata?.id,
                         isPlaying = isPlaying,
                         showInLibraryIcon = true,
+                        showSongIconPlaceholder = true,
                         trailingContent = {
                             LibrarySongTrailing(songWrapper.item.song.duration) {
                                 menuState.show {
@@ -628,8 +626,10 @@ fun AutoPlaylistScreen(
                     text =
                         if (selection) {
                             pluralStringResource(R.plurals.n_song, selectedCount, selectedCount)
-                        } else {
+                        } else if (showTopBarTitle) {
                             playlist
+                        } else {
+                            stringResource(R.string.library)
                         },
                 )
             }

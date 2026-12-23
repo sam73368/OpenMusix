@@ -385,6 +385,7 @@ fun SmartPlaylistDetailScreen(
                     isActive = song.id == mediaMetadata?.id,
                     isPlaying = isPlaying,
                     showInLibraryIcon = true,
+                    showSongIconPlaceholder = true,
                     trailingContent = {
                         LibrarySongTrailing(song.song.duration) {
                             menuState.show {

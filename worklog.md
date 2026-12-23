@@ -8113,3 +8113,14 @@ Work Log:
 - `rememberNavigationLabelSize` gives one text size to all tabs so the longest label fits its tab, whatever the bar width setting and the font size. Used by the default, Liquid Glass and BitChord bars, same logic in the iOS `FloatingNavBar`.
 - No letter spacing in labels, default bar width 0.8 to 0.94 (as on iPhone).
 Stage Summary: version 24.0, notes in release-notes/24.0.md.
+
+---
+Task ID: LIBRARY-SECTIONS-24.5
+Agent: Claude (Samy's fork)
+Task: Samy: the Library main page was redone but its sub-sections had not changed; improve each of them.
+Work Log:
+- Shared parts in `LibrarySectionParts.kt`, used by Playlists, Songs, Albums, Artists, Spotify, Liked, Offline, Cached, Local files, Top, History and smart playlists (list and detail).
+- Bugs found on the way: an empty period in My top hid the period selector, Local files showed its title three times, Downloads used a pager that traps the D-pad on TV.
+- My top no longer fetches a canvas video for its first song.
+- iPhone: same parts in `LibraryParts.kt`, new Songs page, history entries now keep the time they were played.
+Stage Summary: version 24.5, notes in release-notes/24.5.md.

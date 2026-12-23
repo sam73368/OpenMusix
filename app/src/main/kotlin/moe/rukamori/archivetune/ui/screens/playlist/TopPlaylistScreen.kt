@@ -114,6 +114,13 @@ import moe.rukamori.archivetune.ui.screens.library.LibrarySectionHero
 import moe.rukamori.archivetune.ui.screens.library.LibrarySectionStyle
 import moe.rukamori.archivetune.ui.screens.library.LibrarySongTrailing
 import moe.rukamori.archivetune.ui.screens.library.librarySongsSummary
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import moe.rukamori.archivetune.ui.component.FrostedHeaderPill
+import moe.rukamori.archivetune.ui.screens.library.librarySecondaryTextColor
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -430,56 +437,69 @@ fun TopPlaylistScreen(
                 items = filteredSongs,
                 key = { _, song -> song.item.id },
             ) { index, songWrapper ->
-                SongListItem(
-                    song = songWrapper.item,
-                    albumIndex = index + 1,
-                    isActive = songWrapper.item.song.id == mediaMetadata?.id,
-                    isPlaying = isPlaying,
-                    showInLibraryIcon = true,
-                    trailingContent = {
-                        LibrarySongTrailing(songWrapper.item.song.duration) {
-                            menuState.show {
-                                SongMenu(
-                                    originalSong = songWrapper.item,
-                                    navController = navController,
-                                    onDismiss = menuState::dismiss,
-                                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().animateItem(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${index + 1}",
+                        color = if (index < 3) MaterialTheme.colorScheme.primary else librarySecondaryTextColor(),
+                        fontSize = 16.sp,
+                        letterSpacing = 0.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 12.dp).width(32.dp),
+                    )
+                    SongListItem(
+                        song = songWrapper.item,
+                        isActive = songWrapper.item.song.id == mediaMetadata?.id,
+                        isPlaying = isPlaying,
+                        showInLibraryIcon = true,
+                        trailingContent = {
+                            LibrarySongTrailing(songWrapper.item.song.duration) {
+                                menuState.show {
+                                    SongMenu(
+                                        originalSong = songWrapper.item,
+                                        navController = navController,
+                                        onDismiss = menuState::dismiss,
+                                    )
+                                }
                             }
-                        }
-                    },
-                    isSelected = songWrapper.isSelected && selection,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .combinedClickable(
-                                onClick = {
-                                    if (!selection) {
-                                        if (songWrapper.item.song.id == mediaMetadata?.id) {
-                                            playerConnection.player.togglePlayPause()
+                        },
+                        isSelected = songWrapper.isSelected && selection,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .combinedClickable(
+                                    onClick = {
+                                        if (!selection) {
+                                            if (songWrapper.item.song.id == mediaMetadata?.id) {
+                                                playerConnection.player.togglePlayPause()
+                                            } else {
+                                                playerConnection.playQueue(
+                                                    ListQueue(
+                                                        title = name,
+                                                        items = songs!!.map { it.toMediaItem() },
+                                                        startIndex = songs!!.indexOfFirst { it.id == songWrapper.item.id },
+                                                    ),
+                                                )
+                                            }
                                         } else {
-                                            playerConnection.playQueue(
-                                                ListQueue(
-                                                    title = name,
-                                                    items = songs!!.map { it.toMediaItem() },
-                                                    startIndex = songs!!.indexOfFirst { it.id == songWrapper.item.id },
-                                                ),
-                                            )
+                                            songWrapper.isSelected = !songWrapper.isSelected
                                         }
-                                    } else {
-                                        songWrapper.isSelected = !songWrapper.isSelected
-                                    }
-                                },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (!selection) {
-                                        selection = true
-                                        wrappedSongs.forEach { it.isSelected = false }
-                                        songWrapper.isSelected = true
-                                    }
-                                },
-                            ).padding(horizontal = LibraryListRowInset)
-                            .animateItem(),
-                )
+                                    },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        if (!selection) {
+                                            selection = true
+                                            wrappedSongs.forEach { it.isSelected = false }
+                                            songWrapper.isSelected = true
+                                        }
+                                    },
+                                ).padding(end = LibraryListRowInset),
+                    )
+                }
             }
         }
 
@@ -567,38 +587,60 @@ fun TopPlaylistScreen(
                 }
             },
             navigationIcon = {
-                IconButton(
-                    modifier = Modifier.tvBackButtonFocus(),
-                    onClick = {
-                        when {
-                            isSearching -> {
-                                isSearching = false
-                                query = TextFieldValue()
-                                focusManager.clearFocus()
-                            }
-
-                            selection -> {
-                                selection = false
-                            }
-
-                            else -> {
-                                navController.navigateUp()
-                            }
+                if (!isSearching && !selection && !showTopBarTitle) {
+                    FrostedHeaderPill {
+                        IconButton(
+                            modifier = Modifier.tvBackButtonFocus(),
+                            onClick = { navController.navigateUp() },
+                            onLongClick = { navController.backToMain() },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.arrow_back),
+                                contentDescription = stringResource(R.string.back_button_desc),
+                            )
                         }
-                    },
-                    onLongClick = {
-                        if (!isSearching && !selection) {
-                            navController.backToMain()
-                        }
-                    },
-                ) {
-                    Icon(
-                        painter =
-                            painterResource(
-                                if (selection) R.drawable.close else R.drawable.arrow_back,
-                            ),
-                        contentDescription = null,
-                    )
+                        Text(
+                            text = stringResource(R.string.library),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(end = 4.dp),
+                        )
+                    }
+                } else {
+                    IconButton(
+                        modifier = Modifier.tvBackButtonFocus(),
+                        onClick = {
+                            when {
+                                isSearching -> {
+                                    isSearching = false
+                                    query = TextFieldValue()
+                                    focusManager.clearFocus()
+                                }
+
+                                selection -> {
+                                    selection = false
+                                }
+
+                                else -> {
+                                    navController.navigateUp()
+                                }
+                            }
+                        },
+                        onLongClick = {
+                            if (!isSearching && !selection) {
+                                navController.backToMain()
+                            }
+                        },
+                    ) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    if (selection) R.drawable.close else R.drawable.arrow_back,
+                                ),
+                            contentDescription = null,
+                        )
+                    }
                 }
             },
             actions = {
