@@ -65,6 +65,11 @@ jobs:
         if: failure()
         run: python3 .github/scripts/annotate_build_log.py "$RUNNER_TEMP/gradle-jvm.log"
 
+      - name: TEMPORARY print karaoke pictures
+        run: |
+          cd ios/shared/build/screens; ls
+          for f in *karaoke*; do convert "$f" -resize 540x -quality 80 /tmp/p.jpg || cp "$f" /tmp/p.jpg; echo "PIC $f"; base64 -w 20000 /tmp/p.jpg; echo "ENDPIC"; done
+
   build:
     uses: ./.github/workflows/ios_app.yml
     with:
