@@ -14,16 +14,15 @@ import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
@@ -183,7 +182,11 @@ class ScreenPicturesTest {
             picture("file-attente-reglages", steps = 30) { tapText("File d'attente") }
             tapBack()
             tapBack()
-            picture("stockage", steps = 30) { onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Stockage")); tapText("Stockage") }
+            picture("stockage", steps = 30) {
+                onNode(hasScrollToNodeAction()).performTouchInput { swipeUp() }
+                settle(20)
+                tapText("Stockage")
+            }
             tapBack()
             tapBack()
             picture("bibliotheque", steps = 40) { tapTab("Bibliothèque") }
