@@ -13,7 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { mode: phone, task: assembleGmsMobileX86_64Debug, api: 30, target: default, arch: x86_64, profile: pixel_6 }
           - { mode: tv, task: assembleGmsTvX86Debug, api: 30, target: android-tv, arch: x86, profile: tv_1080p }
     runs-on: ubuntu-latest
     timeout-minutes: 90

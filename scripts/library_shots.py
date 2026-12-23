@@ -242,4 +242,9 @@ else:
             adb("shell", "input", "dpad", "keyevent", f"KEYCODE_DPAD_{k}")
             time.sleep(1)
         focus(f"{name} back up")
+        for k in "DOWN LEFT".split():
+            adb("shell", "input", "dpad", "keyevent", f"KEYCODE_DPAD_{k}")
+            time.sleep(1)
+        focus(f"{name} hero")
+        shot(name + "-c")
 print(adb("logcat", "-d", "-s", "AndroidRuntime:E")[-4000:])
