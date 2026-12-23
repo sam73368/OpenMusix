@@ -7,6 +7,23 @@
     <string name="library_top_hint">Plus écoutés</string>
     <string name="library_new_playlist">Nouvelle playlist</string>
     <string name="library_shuffle">Aléatoire</string>
+    <string name="library_filter_liked">Aimés</string>
+    <string name="library_filter_downloaded">Téléchargés</string>
+    <string name="library_filter_all">Tous</string>
+    <string name="library_filter_followed">Suivis</string>
+    <string name="library_period_all">Toujours</string>
+    <string name="library_period_day">24 h</string>
+    <string name="library_period_week">Semaine</string>
+    <string name="library_period_month">Mois</string>
+    <string name="library_period_year">Année</string>
+    <string name="library_top_empty">Aucun titre écouté pendant cette période.</string>
+    <string name="library_empty_songs">Aucun titre ici pour le moment.</string>
+    <string name="library_empty_albums">Aucun album ici pour le moment.</string>
+    <string name="library_empty_artists">Aucun artiste ici pour le moment.</string>
+    <string name="library_empty_playlists">Aucune playlist ici pour le moment.</string>
+    <string name="library_duration_days">%1$d j %2$d h</string>
+    <string name="library_duration_hours">%1$d h %2$d min</string>
+    <string name="library_duration_minutes">%1$d min</string>
     <plurals name="library_songs">
         <item quantity="one">%s titre</item>
         <item quantity="many">%s titres</item>
@@ -17,4 +34,5 @@
         <item quantity="many">%s écoutes</item>
         <item quantity="other">%s écoutes</item>
     </plurals>
+    <string name="library_scan_device">Analyser l\'appareil</string>
 </resources>

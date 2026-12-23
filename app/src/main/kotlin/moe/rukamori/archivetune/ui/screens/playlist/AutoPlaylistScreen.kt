@@ -18,7 +18,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -87,7 +86,6 @@ import moe.rukamori.archivetune.constants.YtmSyncKey
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.playback.queues.ListQueue
-import moe.rukamori.archivetune.ui.component.AppleMusicPlaylistHero
 import moe.rukamori.archivetune.ui.component.DefaultDialog
 import moe.rukamori.archivetune.ui.component.DraggableScrollbar
 import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
@@ -100,9 +98,7 @@ import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.glassSource
 import moe.rukamori.archivetune.ui.component.liquidGlassContentColor
 import moe.rukamori.archivetune.ui.player.LocalPlayerLyricsFullScreen
-import moe.rukamori.archivetune.ui.component.MediaDetailAction
 import moe.rukamori.archivetune.ui.component.SongListItem
-import moe.rukamori.archivetune.ui.component.SortHeader
 import moe.rukamori.archivetune.ui.component.rememberLayerBackdropSettled
 import moe.rukamori.archivetune.ui.component.rememberThrottledBackdrop
 import moe.rukamori.archivetune.ui.component.ObserveOpenSearchRequest
@@ -120,7 +116,6 @@ import moe.rukamori.archivetune.ui.utils.sendRemoveDownloads
 import moe.rukamori.archivetune.ui.utils.sendPauseRunningDownloads
 import moe.rukamori.archivetune.ui.utils.sendResumePausedDownloads
 import moe.rukamori.archivetune.ui.utils.navigateHome
-import moe.rukamori.archivetune.utils.makeTimeString
 import moe.rukamori.archivetune.utils.rememberEnumPreference
 import moe.rukamori.archivetune.utils.rememberPreference
 import moe.rukamori.archivetune.viewmodels.AutoPlaylistViewModel
@@ -129,6 +124,14 @@ import moe.rukamori.archivetune.ui.screens.ScreenHeaderHaze
 import moe.rukamori.archivetune.ui.screens.rememberScreenHeaderHaze
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import moe.rukamori.archivetune.ui.screens.library.LibraryControlRow
+import moe.rukamori.archivetune.ui.screens.library.LibraryHeroAction
+import moe.rukamori.archivetune.ui.screens.library.LibraryListRowInset
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionHero
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionStyle
+import moe.rukamori.archivetune.ui.screens.library.LibrarySongTrailing
+import moe.rukamori.archivetune.ui.screens.library.LibrarySortControls
+import moe.rukamori.archivetune.ui.screens.library.librarySongsSummary
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -169,6 +172,7 @@ fun AutoPlaylistScreen(
 
     val (ytmSync) = rememberPreference(YtmSyncKey, true)
 
+    val heroCovers = remember(songs) { songs.mapNotNull { it.song.thumbnailUrl }.distinct().take(2) }
     val likeLength = remember(songs) { songs.fastSumBy { it.song.duration } }
 
     val playlistId = viewModel.playlist
@@ -384,24 +388,11 @@ fun AutoPlaylistScreen(
                         key = "header",
                         contentType = CONTENT_TYPE_HEADER,
                     ) {
-                        val sectionLabelRes =
-                            if (playlistId == "liked") {
-                                R.string.liked
-                            } else {
-                                R.string.offline
-                            }
-                        AppleMusicPlaylistHero(
-                            sectionLabel = stringResource(sectionLabelRes),
+                        LibrarySectionHero(
+                            style = LibrarySectionStyle.Favorites,
                             title = playlist,
-                            subtitle =
-                                listOf(
-                                    pluralStringResource(
-                                        R.plurals.n_song,
-                                        songs.size,
-                                        songs.size,
-                                    ),
-                                    makeTimeString(likeLength * 1000L),
-                                ).joinToString(MediaDetailMetadataSeparator),
+                            subtitle = librarySongsSummary(songs.size, likeLength),
+                            artworkUrls = heroCovers,
                             onPlay = {
                                 playerConnection.playQueue(
                                     ListQueue(
@@ -418,16 +409,12 @@ fun AutoPlaylistScreen(
                                     ),
                                 )
                             },
-                            additionalActions = {
-                                val isCompleted = downloadState == HeaderDownloadState.Completed
-                                MediaDetailAction(
-                                    contentDescription =
-                                        if (isCompleted) {
-                                            R.string.remove_download
-                                        } else {
-                                            R.string.download
-                                        },
-                                    contentColor = Color.White,
+                            actions = {
+                                val heroActionLabel =
+                                    stringResource(
+                                        if (downloadState == HeaderDownloadState.Completed) R.string.remove_download else R.string.download,
+                                    )
+                                LibraryHeroAction(
                                     onClick = {
                                         val headerState = downloadState
                                         when (headerState) {
@@ -470,7 +457,8 @@ fun AutoPlaylistScreen(
                                         HeaderDownloadState.Completed -> {
                                             Icon(
                                                 painter = painterResource(R.drawable.offline),
-                                                contentDescription = null,
+                                                contentDescription = heroActionLabel,
+                                                tint = Color.White,
                                                 modifier = Modifier.size(22.dp),
                                             )
                                         }
@@ -484,7 +472,8 @@ fun AutoPlaylistScreen(
                                         HeaderDownloadState.None -> {
                                             Icon(
                                                 painter = painterResource(R.drawable.download),
-                                                contentDescription = null,
+                                                contentDescription = heroActionLabel,
+                                                tint = Color.White,
                                                 modifier = Modifier.size(22.dp),
                                             )
                                         }
@@ -505,24 +494,19 @@ fun AutoPlaylistScreen(
                     key = "sortHeader",
                     contentType = CONTENT_TYPE_HEADER,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 16.dp),
-                    ) {
-                        SortHeader(
-                            sortType = sortType,
-                            sortDescending = sortDescending,
-                            onSortTypeChange = onSortTypeChange,
-                            onSortDescendingChange = onSortDescendingChange,
-                            sortTypeText = { sortType ->
-                                when (sortType) {
-                                    AutoPlaylistSongSortType.CREATE_DATE -> R.string.sort_by_create_date
-                                    AutoPlaylistSongSortType.NAME -> R.string.sort_by_name
-                                    AutoPlaylistSongSortType.ARTIST -> R.string.sort_by_artist
-                                    AutoPlaylistSongSortType.PLAY_TIME -> R.string.sort_by_play_time
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
+                    LibraryControlRow {
+                        LibrarySortControls(
+                            options =
+                                listOf(
+                                    AutoPlaylistSongSortType.CREATE_DATE to stringResource(R.string.recently_added),
+                                    AutoPlaylistSongSortType.NAME to stringResource(R.string.sort_a_to_z),
+                                    AutoPlaylistSongSortType.ARTIST to stringResource(R.string.sort_artist),
+                                    AutoPlaylistSongSortType.PLAY_TIME to stringResource(R.string.most_played_sort),
+                                ),
+                            selected = sortType,
+                            onSelect = onSortTypeChange,
+                            descending = sortDescending,
+                            onDescendingChange = onSortDescendingChange,
                         )
                     }
                 }
@@ -538,21 +522,14 @@ fun AutoPlaylistScreen(
                         isPlaying = isPlaying,
                         showInLibraryIcon = true,
                         trailingContent = {
-                            androidx.compose.material3.IconButton(
-                                onClick = {
-                                    menuState.show {
-                                        SongMenu(
-                                            originalSong = songWrapper.item,
-                                            navController = navController,
-                                            onDismiss = menuState::dismiss,
-                                        )
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = null,
-                                )
+                            LibrarySongTrailing(songWrapper.item.song.duration) {
+                                menuState.show {
+                                    SongMenu(
+                                        originalSong = songWrapper.item,
+                                        navController = navController,
+                                        onDismiss = menuState::dismiss,
+                                    )
+                                }
                             }
                         },
                         isSelected = songWrapper.isSelected && selection,
@@ -588,7 +565,8 @@ fun AutoPlaylistScreen(
                                             songWrapper.isSelected = !songWrapper.isSelected
                                         }
                                     },
-                                ).animateItem(),
+                                ).padding(horizontal = LibraryListRowInset)
+                                .animateItem(),
                     )
                 }
             }
@@ -980,7 +958,6 @@ fun AutoPlaylistScreen(
 private const val CONTENT_TYPE_EMPTY = "empty"
 private const val CONTENT_TYPE_HEADER = "header"
 private const val CONTENT_TYPE_SONG = "song"
-private const val MediaDetailMetadataSeparator = "  •  "
 
 enum class PlaylistType {
     LIKE,

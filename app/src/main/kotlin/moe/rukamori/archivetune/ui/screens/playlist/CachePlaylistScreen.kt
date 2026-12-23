@@ -17,7 +17,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -90,16 +89,13 @@ import moe.rukamori.archivetune.constants.SongSortTypeKey
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.playback.queues.ListQueue
-import moe.rukamori.archivetune.ui.component.AppleMusicPlaylistHero
 import moe.rukamori.archivetune.ui.component.DraggableScrollbar
 import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
-import moe.rukamori.archivetune.ui.component.MediaDetailAction
 import moe.rukamori.archivetune.ui.component.IconButton
 import moe.rukamori.archivetune.ui.component.LiquidGlassActionPill
 import moe.rukamori.archivetune.ui.component.GlassPillTitleText
 import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.SongListItem
-import moe.rukamori.archivetune.ui.component.SortHeader
 import moe.rukamori.archivetune.ui.component.glassSource
 import moe.rukamori.archivetune.ui.component.liquidGlassContentColor
 import moe.rukamori.archivetune.ui.component.rememberLayerBackdropSettled
@@ -123,6 +119,14 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import moe.rukamori.archivetune.ui.screens.library.LibraryControlRow
+import moe.rukamori.archivetune.ui.screens.library.LibraryHeroAction
+import moe.rukamori.archivetune.ui.screens.library.LibraryListRowInset
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionHero
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionStyle
+import moe.rukamori.archivetune.ui.screens.library.LibrarySongTrailing
+import moe.rukamori.archivetune.ui.screens.library.LibrarySortControls
+import moe.rukamori.archivetune.ui.screens.library.librarySongsSummary
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -377,15 +381,11 @@ fun CachePlaylistScreen(
             } else {
                 if (filteredSongs.isNotEmpty() && !isSearching) {
                     item(key = "header") {
-                        AppleMusicPlaylistHero(
-                            sectionLabel = cachedLabel,
+                        LibrarySectionHero(
+                            style = LibrarySectionStyle.Cached,
                             title = cachedLabel,
-                            subtitle =
-                                pluralStringResource(
-                                    R.plurals.n_song,
-                                    filteredSongs.size,
-                                    filteredSongs.size,
-                                ),
+                            subtitle = librarySongsSummary(filteredSongs.size, filteredSongs.sumOf { it.item.song.duration.coerceAtLeast(0) }),
+                            artworkUrls = filteredSongs.mapNotNull { it.item.song.thumbnailUrl }.distinct().take(2),
                             onPlay = {
                                 playerConnection.playQueue(
                                     ListQueue(
@@ -402,18 +402,12 @@ fun CachePlaylistScreen(
                                     ),
                                 )
                             },
-                            additionalActions = {
-                                MediaDetailAction(
-                                    contentDescription = R.string.export_all_songs,
-                                    contentColor = Color.White,
+                            actions = {
+                                LibraryHeroAction(
+                                    iconRes = R.drawable.download,
+                                    description = stringResource(R.string.export_all_songs),
                                     onClick = { exportAllLauncher.launch(null) },
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.download),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
+                                )
                             },
                             modifier =
                                 Modifier
@@ -427,24 +421,19 @@ fun CachePlaylistScreen(
 
                 if (filteredSongs.isNotEmpty()) {
                     item(key = "sortHeader") {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(start = 16.dp),
-                        ) {
-                            SortHeader(
-                                sortType = sortType,
-                                sortDescending = sortDescending,
-                                onSortTypeChange = onSortTypeChange,
-                                onSortDescendingChange = onSortDescendingChange,
-                                sortTypeText = { sortType ->
-                                    when (sortType) {
-                                        SongSortType.CREATE_DATE -> R.string.sort_by_create_date
-                                        SongSortType.NAME -> R.string.sort_by_name
-                                        SongSortType.ARTIST -> R.string.sort_by_artist
-                                        SongSortType.PLAY_TIME -> R.string.sort_by_play_time
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
+                        LibraryControlRow {
+                            LibrarySortControls(
+                                options =
+                                    listOf(
+                                        SongSortType.CREATE_DATE to stringResource(R.string.recently_added),
+                                        SongSortType.NAME to stringResource(R.string.sort_a_to_z),
+                                        SongSortType.ARTIST to stringResource(R.string.sort_artist),
+                                        SongSortType.PLAY_TIME to stringResource(R.string.most_played_sort),
+                                    ),
+                                selected = sortType,
+                                onSelect = onSortTypeChange,
+                                descending = sortDescending,
+                                onDescendingChange = onSortDescendingChange,
                             )
                         }
                     }
@@ -458,7 +447,7 @@ fun CachePlaylistScreen(
                         isSelected = songWrapper.isSelected && selection,
                         showInLibraryIcon = true,
                         trailingContent = {
-                            androidx.compose.material3.IconButton(onClick = {
+                            LibrarySongTrailing(songWrapper.item.song.duration) {
                                 menuState.show {
                                     SongMenu(
                                         originalSong = songWrapper.item,
@@ -467,11 +456,6 @@ fun CachePlaylistScreen(
                                         isFromCache = true,
                                     )
                                 }
-                            }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = null,
-                                )
                             }
                         },
                         modifier =
@@ -506,7 +490,8 @@ fun CachePlaylistScreen(
                                             songWrapper.isSelected = true
                                         }
                                     },
-                                ).animateItem(),
+                                ).padding(horizontal = LibraryListRowInset)
+                                .animateItem(),
                     )
                 }
             }

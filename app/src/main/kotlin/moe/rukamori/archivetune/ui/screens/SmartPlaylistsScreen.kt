@@ -10,7 +10,6 @@
 
 package moe.rukamori.archivetune.ui.screens
 
-import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,31 +17,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +55,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalDatabase
-import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalPlayerConnection
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.db.entities.PlaylistEntity
@@ -77,13 +65,34 @@ import moe.rukamori.archivetune.smartplaylist.LikedFilter
 import moe.rukamori.archivetune.smartplaylist.PlayFilter
 import moe.rukamori.archivetune.smartplaylist.SmartRule
 import moe.rukamori.archivetune.smartplaylist.SmartSort
-import moe.rukamori.archivetune.ui.component.IconButton as ATIconButton
 import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.SongListItem
 import moe.rukamori.archivetune.ui.menu.SongMenu
-import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.viewmodels.SmartPlaylistsViewModel
 import java.time.LocalDateTime
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import moe.rukamori.archivetune.ui.screens.library.LibraryBarAction
+import moe.rukamori.archivetune.ui.screens.library.LibraryEmptyState
+import moe.rukamori.archivetune.ui.screens.library.LibraryHeroAction
+import moe.rukamori.archivetune.ui.screens.library.LibraryListRowInset
+import moe.rukamori.archivetune.ui.screens.library.LibraryPageGutter
+import moe.rukamori.archivetune.ui.screens.library.LibraryPageHeading
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionHero
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionStyle
+import moe.rukamori.archivetune.ui.screens.library.LibrarySongTrailing
+import moe.rukamori.archivetune.ui.screens.library.LibrarySubpage
+import moe.rukamori.archivetune.ui.screens.library.LibraryTitleFollowsListOnTv
+import moe.rukamori.archivetune.ui.screens.library.libraryPressable
+import moe.rukamori.archivetune.ui.screens.library.librarySecondaryTextColor
+import moe.rukamori.archivetune.ui.screens.library.librarySongsSummary
 
 const val SMART_PLAYLISTS_ROUTE = "smart_playlists"
 const val SMART_PLAYLIST_ROUTE_BASE = "smart_playlist"
@@ -152,80 +161,119 @@ fun SmartPlaylistsScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.smart_playlists_title)) },
-                navigationIcon = {
-                    ATIconButton(
-                        modifier = Modifier.tvBackButtonFocus(),
-                        onClick = navController::navigateUp,
-                        onLongClick = navController::backToMain,
-                    ) {
-                        Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
-                    }
-                },
-                actions = {
-                    androidx.compose.material3.IconButton(
-                        onClick = { editing = viewModel.newRule() },
-                    ) {
-                        Icon(painterResource(R.drawable.add), contentDescription = stringResource(R.string.create))
-                    }
-                },
-            )
+    val listState = rememberLazyListState()
+
+    LibrarySubpage(
+        navController = navController,
+        listState = listState,
+        actions = {
+            LibraryBarAction(R.drawable.add, stringResource(R.string.create)) { editing = viewModel.newRule() }
         },
-    ) { innerPadding ->
+    ) { contentPadding ->
+        LibraryTitleFollowsListOnTv(listState)
         LazyColumn(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding())
-                    .windowInsetsPadding(
-                        LocalPlayerAwareWindowInsets.current.only(
-                            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
-                        ),
-                    ),
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
         ) {
             item(key = "intro") {
-                Text(
-                    text = stringResource(R.string.smart_playlists_intro),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                Column(modifier = Modifier.padding(bottom = 10.dp)) {
+                    LibraryPageHeading(title = stringResource(R.string.smart_playlists_title), subtitle = null)
+                    Text(
+                        text = stringResource(R.string.smart_playlists_intro),
+                        color = librarySecondaryTextColor(),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        letterSpacing = 0.sp,
+                        modifier = Modifier.padding(horizontal = LibraryPageGutter, vertical = 6.dp),
+                    )
+                }
             }
             items(rules, key = { it.id }) { rule ->
-                ListItem(
-                    headlineContent = {
-                        Text(rule.displayName(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    supportingContent = {
-                        Text(rule.description(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    },
-                    trailingContent =
-                        if (rule.preset) {
-                            null
-                        } else {
-                            {
-                                Row {
-                                    androidx.compose.material3.IconButton(onClick = { editing = rule }) {
-                                        Icon(
-                                            painterResource(R.drawable.edit),
-                                            contentDescription = stringResource(R.string.edit),
-                                        )
-                                    }
-                                    androidx.compose.material3.IconButton(onClick = { pendingDelete = rule }) {
-                                        Icon(
-                                            painterResource(R.drawable.delete),
-                                            contentDescription = stringResource(R.string.delete),
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                    modifier = Modifier.clickable { navController.navigate(smartPlaylistRoute(rule.id)) },
+                SmartPlaylistRow(
+                    rule = rule,
+                    onOpen = { navController.navigate(smartPlaylistRoute(rule.id)) },
+                    onEdit = { editing = rule },
+                    onDelete = { pendingDelete = rule },
                 )
-                HorizontalDivider()
+            }
+        }
+    }
+}
+
+private fun SmartRule.iconRes(): Int =
+    when (id) {
+        "preset_rediscover" -> R.drawable.history
+        "preset_never_played" -> R.drawable.music_note
+        "preset_recently_added" -> R.drawable.library_add
+        "preset_obsessed" -> R.drawable.trending_up
+        "preset_liked_unheard" -> R.drawable.favorite
+        else -> R.drawable.auto_awesome
+    }
+
+@Composable
+private fun SmartPlaylistRow(
+    rule: SmartRule,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .padding(horizontal = 10.dp)
+                .fillMaxWidth()
+                .libraryPressable(shape = RoundedCornerShape(18.dp), onClick = onOpen)
+                .padding(start = LibraryPageGutter - 10.dp, end = 4.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(LibrarySectionStyle.Smart.brush),
+        ) {
+            Icon(
+                painter = painterResource(rule.iconRes()),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(
+                text = rule.displayName(),
+                fontSize = 16.sp,
+                lineHeight = 21.sp,
+                letterSpacing = 0.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = rule.description(),
+                color = librarySecondaryTextColor(),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                letterSpacing = 0.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (!rule.preset) {
+            androidx.compose.material3.IconButton(onClick = onEdit) {
+                Icon(
+                    painter = painterResource(R.drawable.edit),
+                    contentDescription = stringResource(R.string.edit),
+                    tint = librarySecondaryTextColor(),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            androidx.compose.material3.IconButton(onClick = onDelete) {
+                Icon(
+                    painter = painterResource(R.drawable.delete),
+                    contentDescription = stringResource(R.string.delete),
+                    tint = librarySecondaryTextColor(),
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
     }
@@ -252,124 +300,100 @@ fun SmartPlaylistDetailScreen(
     val coroutineScope = rememberCoroutineScope()
     val savedMessage = stringResource(R.string.smart_playlist_saved, title)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    ATIconButton(
-                        modifier = Modifier.tvBackButtonFocus(),
-                        onClick = navController::navigateUp,
-                        onLongClick = navController::backToMain,
-                    ) {
-                        Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
-                    }
-                },
-            )
-        },
-    ) { innerPadding ->
-        val list = songs
-        LazyColumn(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding())
-                    .windowInsetsPadding(
-                        LocalPlayerAwareWindowInsets.current.only(
-                            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
-                        ),
-                    ),
-        ) {
-            item(key = "header") {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    if (rule != null) {
-                        Text(
-                            rule.description(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (list != null) {
-                        Text(
-                            text = pluralStringResource(R.plurals.n_song, list.size, list.size),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        Row(
-                            modifier = Modifier.padding(top = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Button(
-                                enabled = list.isNotEmpty(),
-                                onClick = {
-                                    playerConnection.playQueue(
-                                        ListQueue(title = title, items = list.map { it.toMediaItem() }),
-                                    )
-                                },
-                            ) { Text(stringResource(R.string.play)) }
-                            OutlinedButton(
-                                enabled = list.isNotEmpty(),
-                                onClick = {
-                                    playerConnection.playQueue(
-                                        ListQueue(title = title, items = list.shuffled().map { it.toMediaItem() }),
-                                    )
-                                },
-                            ) { Text(stringResource(R.string.shuffle)) }
-                            OutlinedButton(
-                                enabled = list.isNotEmpty(),
-                                onClick = {
-                                    val ids = list.map { it.id }
-                                    coroutineScope.launch(Dispatchers.IO) {
-                                        val playlist =
-                                            PlaylistEntity(
-                                                name = title,
-                                                isEditable = true,
-                                                bookmarkedAt = LocalDateTime.now(),
-                                            )
-                                        database.withTransaction { insert(playlist) }
-                                        database.playlist(playlist.id).firstOrNull()?.let { created ->
-                                            database.addSongToPlaylist(created, ids)
-                                        }
-                                        launch(Dispatchers.Main) {
-                                            Toast.makeText(context, savedMessage, Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                },
-                            ) { Text(stringResource(R.string.smart_playlist_save)) }
-                        }
-                    }
-                }
+    val listState = rememberLazyListState()
+    val list = songs.orEmpty()
+    val totalDuration = remember(list) { list.sumOf { it.song.duration.coerceAtLeast(0) } }
+    val covers = remember(list) { list.mapNotNull { it.song.thumbnailUrl }.distinct().take(2) }
+    val saveAsPlaylist: () -> Unit = {
+        val ids = list.map { it.id }
+        coroutineScope.launch(Dispatchers.IO) {
+            val playlist =
+                PlaylistEntity(
+                    name = title,
+                    isEditable = true,
+                    bookmarkedAt = LocalDateTime.now(),
+                )
+            database.withTransaction { insert(playlist) }
+            database.playlist(playlist.id).firstOrNull()?.let { created ->
+                database.addSongToPlaylist(created, ids)
             }
-            if (list != null && list.isEmpty()) {
-                item(key = "empty") {
+            launch(Dispatchers.Main) {
+                Toast.makeText(context, savedMessage, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    LibrarySubpage(navController = navController, listState = listState) { contentPadding ->
+        LibraryTitleFollowsListOnTv(listState)
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            item(key = "hero") {
+                LibrarySectionHero(
+                    style = LibrarySectionStyle.Smart,
+                    title = title,
+                    subtitle = librarySongsSummary(list.size, totalDuration),
+                    artworkUrls = covers,
+                    onPlay =
+                        if (list.isEmpty()) {
+                            null
+                        } else {
+                            { playerConnection.playQueue(ListQueue(title = title, items = list.map { it.toMediaItem() })) }
+                        },
+                    onShuffle =
+                        if (list.isEmpty()) {
+                            null
+                        } else {
+                            { playerConnection.playQueue(ListQueue(title = title, items = list.shuffled().map { it.toMediaItem() })) }
+                        },
+                    actions =
+                        if (list.isEmpty()) {
+                            null
+                        } else {
+                            {
+                                LibraryHeroAction(
+                                    iconRes = R.drawable.playlist_add,
+                                    description = stringResource(R.string.smart_playlist_save),
+                                    onClick = saveAsPlaylist,
+                                )
+                            }
+                        },
+                )
+            }
+            if (rule != null) {
+                item(key = "description") {
                     Text(
-                        text = stringResource(R.string.smart_playlist_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
+                        text = rule.description(),
+                        color = librarySecondaryTextColor(),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        letterSpacing = 0.sp,
+                        modifier = Modifier.padding(horizontal = LibraryPageGutter, vertical = 12.dp),
                     )
                 }
             }
-            items(list.orEmpty(), key = { it.id }) { song ->
+            if (songs != null && list.isEmpty()) {
+                item(key = "empty") {
+                    LibraryEmptyState(R.drawable.auto_awesome, stringResource(R.string.smart_playlist_empty))
+                }
+            }
+            itemsIndexed(list, key = { _, song -> song.id }) { index, song ->
                 SongListItem(
                     song = song,
                     isActive = song.id == mediaMetadata?.id,
                     isPlaying = isPlaying,
                     showInLibraryIcon = true,
                     trailingContent = {
-                        androidx.compose.material3.IconButton(
-                            onClick = {
-                                menuState.show {
-                                    SongMenu(
-                                        originalSong = song,
-                                        navController = navController,
-                                        onDismiss = menuState::dismiss,
-                                    )
-                                }
-                            },
-                        ) {
-                            Icon(painterResource(R.drawable.more_vert), contentDescription = null)
+                        LibrarySongTrailing(song.song.duration) {
+                            menuState.show {
+                                SongMenu(
+                                    originalSong = song,
+                                    navController = navController,
+                                    onDismiss = menuState::dismiss,
+                                )
+                            }
                         }
                     },
                     modifier =
@@ -382,12 +406,12 @@ fun SmartPlaylistDetailScreen(
                                     playerConnection.playQueue(
                                         ListQueue(
                                             title = title,
-                                            items = list.orEmpty().map { it.toMediaItem() },
-                                            startIndex = list.orEmpty().indexOfFirst { it.id == song.id }.coerceAtLeast(0),
+                                            items = list.map { it.toMediaItem() },
+                                            startIndex = index,
                                         ),
                                     )
                                 }
-                            },
+                            }.padding(horizontal = LibraryListRowInset),
                 )
             }
         }
