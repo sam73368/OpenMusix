@@ -232,7 +232,7 @@ fun LibraryScreen(
             Modifier
                 .fillMaxSize()
                 .let { m -> if (libraryHazeState != null) m.hazeSource(libraryHazeState) else m }
-                .nestedScroll(titleRevealScrollConnection),
+                .then(if (isTv) Modifier else Modifier.nestedScroll(titleRevealScrollConnection)),
     ) {
 
         Column(

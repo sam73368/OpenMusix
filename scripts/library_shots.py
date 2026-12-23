@@ -106,7 +106,7 @@ def start(route):
 adb("shell", "cmd", "uimode", "night", "yes")
 adb("shell", "monkey", "-p", PKG, "1")
 time.sleep(30)
-for _ in range(12):
+for _ in range(25):
     if MODE == "tv":
         texts = [n.get("text") for n in nodes()]
         if any(w in texts for w in ("Next", "Skip for now", "Start listening")):
@@ -114,8 +114,10 @@ for _ in range(12):
             time.sleep(3)
             continue
         break
-    if not tap("Next", "Continue", "Skip for now", "Start listening", "Later", "Not now", "Close"):
+    if any(n.get("text") in ("Library", "Bibliothèque") for n in nodes()):
         break
+    if not tap("Next", "Suivant", "Continue", "Skip for now", "Passer pour l'instant", "Start listening", "Commencez à écouter", "Later", "Not now", "Close"):
+        time.sleep(5)
 start("library")
 shot("00")
 print(adb("shell", f"run-as {PKG} ls -la databases"))
@@ -153,7 +155,7 @@ if MODE == "phone":
     shot("08")
 else:
     focus("start")
-    for i, k in enumerate("RIGHT RIGHT DOWN DOWN RIGHT DOWN DOWN DOWN DOWN RIGHT DOWN DOWN DOWN DOWN DOWN UP UP UP UP UP UP UP UP UP UP UP RIGHT CENTER DOWN BACK LEFT LEFT LEFT".split(), 2):
+    for i, k in enumerate("RIGHT RIGHT CENTER DOWN DOWN DOWN DOWN UP UP UP UP UP BACK DOWN DOWN DOWN DOWN UP UP UP UP".split(), 2):
         adb("shell", "input", "dpad", "keyevent", "KEYCODE_BACK" if k == "BACK" else f"KEYCODE_DPAD_{k}")
         time.sleep(2 if k == "CENTER" else 1)
         focus(f"{i:02d} {k}")
