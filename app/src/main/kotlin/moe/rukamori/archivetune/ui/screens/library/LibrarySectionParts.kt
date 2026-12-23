@@ -56,9 +56,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -188,6 +193,7 @@ internal fun LibrarySectionHero(
     Column(
         modifier =
             modifier
+                .then(RevealWholeOnFocusElement)
                 .padding(horizontal = LibraryPageGutter)
                 .fillMaxWidth()
                 .clip(HeroShape)
@@ -270,6 +276,23 @@ internal fun LibrarySectionHero(
                 actions?.invoke(this)
             }
         }
+    }
+}
+
+private data object RevealWholeOnFocusElement : ModifierNodeElement<RevealWholeOnFocusNode>() {
+    override fun create() = RevealWholeOnFocusNode()
+
+    override fun update(node: RevealWholeOnFocusNode) = Unit
+}
+
+private class RevealWholeOnFocusNode :
+    Modifier.Node(),
+    BringIntoViewModifierNode {
+    override suspend fun bringIntoView(
+        childCoordinates: LayoutCoordinates,
+        boundsProvider: () -> Rect?,
+    ) {
+        bringIntoView()
     }
 }
 
