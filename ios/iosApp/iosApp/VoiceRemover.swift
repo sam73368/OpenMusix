@@ -481,6 +481,7 @@ final class VoiceRemoverSession {
     private var position = 0.0
     private var moved = false
     private var file: URL?
+    private var ownsFile = false
     private var fetchTask: Task<Void, Never>?
 
     // Worker thread only.
@@ -500,13 +501,19 @@ final class VoiceRemoverSession {
         fetchTask = Task.detached(priority: .userInitiated) { [weak self] in
             let url: URL?
             if let stream {
-                url = await Self.copy(of: stream, id: id)
+                url = await Self.copy(of: stream)
             } else {
                 url = try? await SongAudioFiles.fetch(videoId: id)
             }
-            guard let self, let url, !Task.isCancelled else { return }
+            guard let url else { return }
+            let mine = url.path.hasPrefix(FileManager.default.temporaryDirectory.path)
+            guard let self, !Task.isCancelled else {
+                if mine { try? FileManager.default.removeItem(at: url) }
+                return
+            }
             self.lock.lock()
             self.file = url
+            self.ownsFile = mine
             self.lock.unlock()
         }
     }
@@ -516,6 +523,7 @@ final class VoiceRemoverSession {
         reader?.cancelReading()
         if let analyzer { kk_analyzer_destroy(analyzer) }
         kk_store_destroy(store)
+        if ownsFile, let file { try? FileManager.default.removeItem(at: file) }
     }
 
     func cancel() { fetchTask?.cancel() }
@@ -544,14 +552,13 @@ final class VoiceRemoverSession {
     func coveredUntil(_ seconds: Double) -> Double { kk_store_covered_until(store, seconds) }
 
     /// A song that is not from YouTube (SoundCloud, Plex) needs its own copy: `AVAssetReader` only reads files.
-    private static func copy(of stream: String, id: String) async -> URL? {
+    private static func copy(of stream: String) async -> URL? {
         guard let source = URL(string: stream), source.pathExtension.lowercased() != "m3u8" else { return nil }
         if source.isFileURL { return source }
         guard let (temporary, response) = try? await URLSession.shared.download(from: source) else { return nil }
         let name = response.suggestedFilename ?? source.lastPathComponent
         let kind = (name as NSString).pathExtension
-        let target = FileManager.default.temporaryDirectory.appendingPathComponent("karaoke-song").appendingPathExtension(kind.isEmpty ? "mp3" : kind)
-        try? FileManager.default.removeItem(at: target)
+        let target = FileManager.default.temporaryDirectory.appendingPathComponent("karaoke-\(UUID().uuidString)").appendingPathExtension(kind.isEmpty ? "mp3" : kind)
         return (try? FileManager.default.moveItem(at: temporary, to: target)) == nil ? nil : target
     }
 
