@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
 import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
+import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.Navigator
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -47,6 +48,7 @@ fun EqualizerScreen(
 ) {
     val store = EqualizerStore.shared
     val settings by store.settings.collectAsState()
+    val karaoke = LocalSettings.current.settings.collectAsState().value.karaoke
     val profiles by store.profiles.collectAsState()
     val gains = Equalizer.normalizedGains(settings.gainsDb)
     var naming by remember { mutableStateOf(false) }
@@ -56,7 +58,7 @@ fun EqualizerScreen(
             row {
                 SwitchRow(
                     title = "Activer l'égaliseur",
-                    subtitle = "S'applique à YouTube Music, Plex et aux téléchargements. Les radios en direct ne passent pas par l'égaliseur.",
+                    subtitle = if (karaoke) "En pause pendant le mode karaoké. Tes réglages reviennent quand tu le désactives." else "S'applique à YouTube Music, Plex et aux téléchargements. Les radios en direct ne passent pas par l'égaliseur.",
                     checked = settings.enabled,
                     onChange = { value -> store.update { it.copy(enabled = value) } },
                 )

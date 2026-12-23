@@ -12,6 +12,7 @@ import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
@@ -196,9 +197,11 @@ fun MainViewController(
     )
     val discord = DiscordStore(platform, UserDefaultsStorage(), scope).also { DiscordStore.shared = it }
     scope.launch {
-        EqualizerStore.shared.settings.collect { current ->
-            val eq = Equalizer.toEngine(current)
-            engine.setEqualizer(eq.enabled, eq.gainsDb, eq.preampDb, eq.bassBoostDb, eq.balance)
+        // Karaoke pauses the equalizer without touching what is saved.
+        combine(EqualizerStore.shared.settings, settings.settings.map { it.karaoke }.distinctUntilChanged()) { current, karaoke ->
+            Equalizer.toEngine(current) to karaoke
+        }.collect { (eq, karaoke) ->
+            engine.setEqualizer(eq.enabled && !karaoke, eq.gainsDb, eq.preampDb, eq.bassBoostDb, eq.balance)
         }
     }
     scope.launch {

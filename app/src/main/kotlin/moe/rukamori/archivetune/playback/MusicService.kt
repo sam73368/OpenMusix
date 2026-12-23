@@ -158,9 +158,7 @@ import moe.rukamori.archivetune.constants.EnableVideoPlaybackKey
 import moe.rukamori.archivetune.constants.FloatDspEnabledKey
 import moe.rukamori.archivetune.constants.LastwaveAudioProcessingKey
 import moe.rukamori.archivetune.constants.SongSourceTidalTrackIdKey
-import moe.rukamori.archivetune.constants.TryptifyAudioProcessingKey
 import moe.rukamori.archivetune.constants.UsbExclusiveAudioKey
-import moe.rukamori.archivetune.constants.BitPerfectOutputKey
 import moe.rukamori.archivetune.constants.DolbyFfmpegDecoderKey
 import moe.rukamori.archivetune.constants.BitPerfectNativeRateKey
 import moe.rukamori.archivetune.constants.BIT_PERFECT_OUTPUT_DEFAULT
@@ -330,7 +328,6 @@ import moe.rukamori.archivetune.constants.ScrobbleDelayPercentKey
 import moe.rukamori.archivetune.constants.ScrobbleDelaySecondsKey
 import moe.rukamori.archivetune.constants.ScrobbleMinSongDurationKey
 import moe.rukamori.archivetune.constants.ShowLyricsKey
-import moe.rukamori.archivetune.constants.KaraokeModeKey
 import moe.rukamori.archivetune.constants.SkipSilenceKey
 import moe.rukamori.archivetune.constants.SmartTrimmerKey
 import moe.rukamori.archivetune.constants.StopMusicOnTaskClearKey
@@ -1768,7 +1765,7 @@ class MusicService :
             val prefs = dataStore.data.first()
             val repeatMode = prefs[RepeatModeKey] ?: REPEAT_MODE_OFF
             val volume = (prefs[PlayerVolumeKey] ?: 1f).coerceIn(0f, 1f)
-            val offload = prefs[AudioOffload] ?: false
+            val offload = prefs.offloadPlaying
             val crossfadePrefEnabled = prefs[CrossfadeEnabledKey] ?: false
             withContext(Dispatchers.Main) {
                 player.repeatMode = repeatMode
@@ -1936,7 +1933,7 @@ class MusicService :
             }
 
         dataStore.data
-            .map { it[KaraokeModeKey] ?: false }
+            .map { it.karaokeOn }
             .distinctUntilChanged()
             .collectLatest(scope) { KaraokeMode.enabled = it }
 
@@ -1974,12 +1971,13 @@ class MusicService :
             }
 
         combine(
-            dataStore.data.map { it[EqualizerBassEnhancerEnabledKey] ?: false },
+            dataStore.data.map { prefs ->
+                !prefs.karaokeOn && prefs[EqualizerBassEnhancerEnabledKey] ?: false && prefs[EqualizerAudioEffectsEnabledKey] ?: false
+            },
             dataStore.data.map { it[EqualizerBassEnhancerAmountKey] ?: BassEnhancerFilter.DEFAULT_AMOUNT_PERCENT },
             dataStore.data.map { it[EqualizerBassEnhancerFrequencyKey] ?: BassEnhancerFilter.DEFAULT_FREQUENCY_HZ },
-            dataStore.data.map { it[EqualizerAudioEffectsEnabledKey] ?: false },
-        ) { enabled, amountPercent, frequencyHz, audioEffectsEnabled ->
-            val amount = if (enabled && audioEffectsEnabled) amountPercent.coerceIn(0, 100) / 100f else 0f
+        ) { enabled, amountPercent, frequencyHz ->
+            val amount = if (enabled) amountPercent.coerceIn(0, 100) / 100f else 0f
             amount to frequencyHz.toFloat()
         }.distinctUntilChanged()
             .collectLatest(scope) { (amount, frequencyHz) ->
@@ -2023,7 +2021,7 @@ class MusicService :
             }
 
         combine(
-            dataStore.data.map { it[AudioOffload] ?: false },
+            dataStore.data.map { it.offloadPlaying },
             dataStore.data.map { it[CrossfadeEnabledKey] ?: false },
             dataStore.data.map { it[AutomixEnabledKey] ?: false },
         ) { offloadEnabled, crossfadeEnabled, automixEnabled ->
@@ -2094,7 +2092,7 @@ class MusicService :
             }
 
         combine(
-            dataStore.data.map { it[BitPerfectOutputKey] ?: BIT_PERFECT_OUTPUT_DEFAULT },
+            dataStore.data.map { it.bitPerfectPlaying(BIT_PERFECT_OUTPUT_DEFAULT) },
             dataStore.data.map { it[BitPerfectNativeRateKey] ?: BIT_PERFECT_NATIVE_RATE_DEFAULT },
         ) { bitPerfect, nativeRate ->
             bitPerfect to nativeRate
@@ -2139,8 +2137,8 @@ class MusicService :
             }
 
         combine(
-            dataStore.data.map { it[TryptifyAudioProcessingKey] ?: false },
-            dataStore.data.map { it[LastwaveAudioProcessingKey] ?: false },
+            dataStore.data.map { it.tryptifyPlaying },
+            dataStore.data.map { it.lastwavePlaying },
             tryptifyPreferences.multichannelDownmixEnabled,
             tryptifyPreferences.usbBitPerfectEnabled,
             tryptifyUsbRouter.usbOutputDevice,
@@ -2328,7 +2326,7 @@ class MusicService :
         }
 
         dataStore.data
-            .map(::readEqSettingsFromPrefs)
+            .map { readEqSettingsFromPrefs(it).pausedIf(it.karaokeOn) }
             .distinctUntilChanged()
             .collectLatest(scope) { settings ->
                 desiredEqSettings.value = settings
@@ -13230,11 +13228,11 @@ class MusicService :
                     }
                 }
             }.getOrNull() ?: return
-        val bitPerfect = prefs[BitPerfectOutputKey] ?: BIT_PERFECT_OUTPUT_DEFAULT
+        val bitPerfect = prefs.bitPerfectPlaying(BIT_PERFECT_OUTPUT_DEFAULT)
         BitPerfectRuntime.requested = bitPerfect
         BitPerfectRuntime.nativeSampleRatePreferred = prefs[BitPerfectNativeRateKey] ?: BIT_PERFECT_NATIVE_RATE_DEFAULT
-        val tryptify = prefs[TryptifyAudioProcessingKey] ?: false
-        val lastwave = (prefs[LastwaveAudioProcessingKey] ?: false) && !tryptify
+        val tryptify = prefs.tryptifyPlaying
+        val lastwave = prefs.lastwavePlaying && !tryptify
         tryptifyAudioProcessing = tryptify
         lastwaveAudioProcessing = lastwave
         floatDspEnabled = prefs[FloatDspEnabledKey] ?: false
