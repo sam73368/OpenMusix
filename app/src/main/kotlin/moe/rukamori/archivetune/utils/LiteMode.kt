@@ -51,7 +51,7 @@ object LiteMode {
     val hardwareBitmapsAllowed: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !isLite
 
-    const val PRIMARY_MIN_BUFFER_MS = 15_000
+    const val PRIMARY_MIN_BUFFER_MS = 22_000
     const val PRIMARY_MAX_BUFFER_MS = 40_000
 
     private val defaultsAppliedKey = booleanPreferencesKey("liteDefaultsApplied")

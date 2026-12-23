@@ -8025,3 +8025,17 @@ Work Log:
 - Samy then sent the APK's Apparence, Lecteur et audio and Stockage pages. `SettingsRows.kt` now has Android's group cards (`settingsGroup`), top bar, switch, folded descriptions and choice rows. `PlaybackSettingsScreen` is split into Android's sections, and `StorageSettings.kt` is new (image cache size and limit through Coil's disk cache, lyrics cache, downloads, free space). Rows without an iPhone equivalent are left out: song and video caches, storage folder choice, tablet mode, audiophile/USB.
 - Tests: `QueueReorderTest`, `movingSongsKeepsTheCurrentOne`, a real drag in `ScreenPicturesTest`. Nothing compiled locally, the AirPlay picker was not tried on a device.
 Stage Summary: version 21.1, notes in release-notes/21.1.md.
+
+---
+Task ID: KARAOKE-22.1
+Agent: Claude (Samy's fork)
+Task: Improve karaoke mode as much as possible, on phone, TV and iPhone.
+Work Log:
+- The old mode subtracted the mid channel above 150 Hz. Replaced by on-device voice separation: Spleeter 2 stems fp16 (FAST, 39 MB) everywhere, UVR-MDX-NET Karaoke 2 (HIGH, 53 MB, keeps backing vocals) on phones with 8 GB. ONNX Runtime 1.22.0 on Android; same version on iOS from Microsoft's NuGet package (`ios/scripts/fetch_onnxruntime.sh`; its Swift package repository is gone) and its C API (`karaoke_network.cpp`).
+- `native/karaoke/karaoke_engine.cpp` is shared; `karaoke_pitch.cpp` (Signalsmith) changes the key on iOS, Android reuses `StretchAudioProcessor`.
+- Accompaniment SDR on two speech-over-music mixes, streamed through the engine: old mode 2.2 / 0.3 dB, spectral filter 3.1 / 0.9, FAST 6.9 / 4.6, HIGH 8.1 / 7.4. HIGH on 128 frames (half the memory) was tried and rejected: unreliable quality.
+- New karaoke screen (word sweep, next lines, 3-2-1 countdown after breaks of 4 s, voice level, key, tempo, lyrics timing), opened from the player menu, the lyrics page and the TV player. The lyrics fetch of `LyricsScreen` moved to `lyrics/MissingLyrics.kt`, shared by both.
+- iOS: `VoiceRemover.swift`, `shared/karaoke`, `shared/ui/karaoke`. The equalizer tap moved to `PreEffects`.
+- Not tried on a device: real speed and memory of the networks, and how it sounds. A network that is too slow three times in a row is switched off (`markTooSlow`), choosing a quality in the settings gives it another chance.
+- Tests: `KaraokeTimelineTest` on both sides, karaoke pictures in `ScreenPicturesTest`, `karaoke_stage` in the TV crawl.
+Stage Summary: version 22.1, notes in release-notes/22.1.md.

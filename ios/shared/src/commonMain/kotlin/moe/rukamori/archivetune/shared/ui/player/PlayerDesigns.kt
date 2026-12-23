@@ -80,6 +80,7 @@ internal class PlayerFace(
     val onQueue: () -> Unit,
     val songActions: @Composable () -> Unit,
     val extras: @Composable () -> Unit,
+    val onKaraoke: (() -> Unit)? = null,
 ) {
     val title: String
         get() = song?.title.orEmpty()

@@ -297,6 +297,7 @@ internal fun ImmersivePage(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassCircle(AppIcons.Queue, "File d'attente", 42.dp, 20.dp, onClick = face.onQueue)
             face.onLyrics?.let { GlassCircle(AppIcons.LyricsBubble, "Paroles", 42.dp, 20.dp, onClick = it) }
+            face.onKaraoke?.let { GlassCircle(AppIcons.Mic, "Karaoké", 42.dp, 20.dp, onClick = it) }
             Box {
                 GlassCircle(AppIcons.Bedtime, "Minuterie", 42.dp, 20.dp, active = sleepAtSongEnd || sleepEndsAt != null) { sleepMenu = true }
                 SleepMenu(face.player, sleepMenu) { sleepMenu = false }
@@ -357,6 +358,21 @@ private fun AudioPill(
 }
 
 @Composable
+private fun KaraokePill(
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    Row(
+        modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(AppIcons.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Text("Karaoké", style = MaterialTheme.typography.labelLarge, color = Color.White)
+    }
+}
+
+@Composable
 internal fun LyricsPage(
     face: PlayerFace,
     palette: ArtworkPalette,
@@ -390,6 +406,7 @@ internal fun LyricsPage(
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.height(8.dp))
+            face.onKaraoke?.let { KaraokePill(it, Modifier.align(Alignment.CenterHorizontally)) }
             Progress(face, remaining = true)
             Transport(face)
             VolumeRow(face.player)

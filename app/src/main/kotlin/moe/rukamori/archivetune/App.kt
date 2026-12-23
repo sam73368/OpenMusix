@@ -177,6 +177,7 @@ class App :
         JapaneseLanguagePackManager.initialize(this)
         moe.rukamori.archivetune.lyrics.AiLyricsRomanization.attach(this)
         CanvasArtworkPlaybackCache.init(this)
+        moe.rukamori.archivetune.playback.karaoke.KaraokeModels.init(this)
     }
 
     private fun initializeCriticalSync() {
