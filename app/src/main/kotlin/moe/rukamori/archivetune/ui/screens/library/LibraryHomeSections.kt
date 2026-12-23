@@ -35,14 +35,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -202,6 +206,7 @@ private fun TopBarAction(
 @Composable
 internal fun LibraryCategoryChips(
     selected: LibraryFilter?,
+    chipToFocus: LibraryFilter?,
     playlistsCount: Int,
     albumsCount: Int,
     artistsCount: Int,
@@ -217,10 +222,10 @@ internal fun LibraryCategoryChips(
             CategoryChip(stringResource(R.string.playlists), playlistsCount, false) { onSelect(LibraryFilter.PLAYLISTS) }
         }
         item(key = LibraryFilter.SONGS) {
-            CategoryChip(stringResource(R.string.songs), null, selected == LibraryFilter.SONGS) { onSelect(LibraryFilter.SONGS) }
+            CategoryChip(stringResource(R.string.songs), null, selected == LibraryFilter.SONGS, chipToFocus == LibraryFilter.SONGS) { onSelect(LibraryFilter.SONGS) }
         }
         item(key = LibraryFilter.ALBUMS) {
-            CategoryChip(stringResource(R.string.albums), albumsCount, selected == LibraryFilter.ALBUMS) { onSelect(LibraryFilter.ALBUMS) }
+            CategoryChip(stringResource(R.string.albums), albumsCount, selected == LibraryFilter.ALBUMS, chipToFocus == LibraryFilter.ALBUMS) { onSelect(LibraryFilter.ALBUMS) }
         }
         item(key = LibraryFilter.ARTISTS) {
             CategoryChip(stringResource(R.string.artists), artistsCount, false) { onSelect(LibraryFilter.ARTISTS) }
@@ -238,12 +243,21 @@ private fun CategoryChip(
     label: String,
     count: Int?,
     isSelected: Boolean,
+    takesFocus: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(takesFocus) {
+        if (takesFocus) {
+            withFrameNanos { }
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
     val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
     Row(
         modifier =
             Modifier
+                .focusRequester(focusRequester)
                 .libraryPressable(shape = CircleShape, onClick = onClick)
                 .background(if (isSelected) MaterialTheme.colorScheme.primary else tileColor())
                 .heightIn(min = 44.dp)
@@ -251,9 +265,9 @@ private fun CategoryChip(
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = label, color = contentColor, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(text = label, color = contentColor, fontSize = 15.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         if (count != null && count > 0) {
-            Text(text = formattedCount(count), color = contentColor.copy(alpha = 0.6f), fontSize = 15.sp, maxLines = 1)
+            Text(text = formattedCount(count), color = contentColor.copy(alpha = 0.6f), fontSize = 15.sp, letterSpacing = 0.sp, maxLines = 1)
         }
         if (isSelected) {
             Icon(
@@ -293,6 +307,7 @@ internal fun LibraryFavoritesCard(
                 text = stringResource(R.string.favorites),
                 color = Color.White,
                 fontSize = 22.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 28.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -301,6 +316,7 @@ internal fun LibraryFavoritesCard(
                 text = librarySongsText(count),
                 color = Color.White.copy(alpha = 0.8f),
                 fontSize = 14.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 20.sp,
                 maxLines = 1,
             )
@@ -328,6 +344,7 @@ internal fun LibraryFavoritesCard(
                     text = stringResource(R.string.library_shuffle),
                     color = Color.White,
                     fontSize = 14.sp,
+                    letterSpacing = 0.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                 )
@@ -470,6 +487,7 @@ private fun TileCard(
                 text = tile.subtitle,
                 color = secondaryTextColor(),
                 fontSize = 12.5.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 17.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -505,6 +523,7 @@ internal fun LibrarySectionHeader(
             text = actionLabel,
             color = MaterialTheme.colorScheme.primary,
             fontSize = 14.sp,
+            letterSpacing = 0.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             modifier =
@@ -535,6 +554,7 @@ private fun CardTexts(
         text = title,
         color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
         fontSize = 15.sp,
+        letterSpacing = 0.sp,
         lineHeight = 21.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
@@ -545,6 +565,7 @@ private fun CardTexts(
         text = subtitle,
         color = secondaryTextColor(),
         fontSize = 13.sp,
+        letterSpacing = 0.sp,
         lineHeight = 18.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -616,6 +637,7 @@ internal fun LibraryNewPlaylistCard(onClick: () -> Unit) {
             text = stringResource(R.string.library_new_playlist),
             color = MaterialTheme.colorScheme.primary,
             fontSize = 14.sp,
+            letterSpacing = 0.sp,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
@@ -679,6 +701,7 @@ internal fun LibraryArtistCard(
             text = name,
             color = MaterialTheme.colorScheme.onBackground,
             fontSize = 13.5.sp,
+            letterSpacing = 0.sp,
             lineHeight = 19.sp,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
@@ -722,6 +745,7 @@ internal fun LibrarySongRow(
                 text = title,
                 color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
                 fontSize = 15.5.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 21.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -731,6 +755,7 @@ internal fun LibrarySongRow(
                 text = subtitle,
                 color = secondaryTextColor(),
                 fontSize = 13.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 18.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

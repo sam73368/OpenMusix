@@ -114,8 +114,8 @@ internal fun LibraryFavoritesCard(
             covers.getOrNull(0)?.let { Thumbnail(it, 88.dp, Modifier.align(Alignment.CenterEnd).offset(x = (-8).dp).rotate(6f), RoundedCornerShape(12.dp)) }
         }
         Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 14.dp)) {
-            Text("Favoris", color = Color.White, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
-            Text(songsText(count), color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, lineHeight = 20.sp)
+            Text("Favoris", color = Color.White, fontSize = 22.sp, letterSpacing = 0.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+            Text(songsText(count), color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, letterSpacing = 0.sp, lineHeight = 20.sp)
         }
         if (count > 0) {
             Row(
@@ -131,7 +131,7 @@ internal fun LibraryFavoritesCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(AppIcons.Shuffle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Text("Aléatoire", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("Aléatoire", color = Color.White, fontSize = 14.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium)
             }
             PlayBadge(50.dp, Color.White, FavoritesInk, onPlay, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 14.dp))
         }
@@ -193,7 +193,7 @@ private fun TileCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(tile.subtitle, color = secondaryTextColor(), fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tile.subtitle, color = secondaryTextColor(), fontSize = 12.5.sp, letterSpacing = 0.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -221,6 +221,7 @@ internal fun LibrarySectionHeader(
             "Tout voir",
             color = MaterialTheme.colorScheme.primary,
             fontSize = 14.sp,
+            letterSpacing = 0.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.clip(CircleShape).clickable(onClick = onSeeAll).padding(10.dp),
         )
@@ -256,6 +257,7 @@ internal fun LibraryCard(
             title,
             color = if (isActive) scheme.primary else scheme.onBackground,
             fontSize = 15.sp,
+            letterSpacing = 0.sp,
             lineHeight = 21.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -266,6 +268,7 @@ internal fun LibraryCard(
             subtitle,
             color = secondaryTextColor(),
             fontSize = 13.sp,
+            letterSpacing = 0.sp,
             lineHeight = 18.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -286,6 +289,7 @@ internal fun LibraryArtistCard(
             name,
             color = MaterialTheme.colorScheme.onBackground,
             fontSize = 13.5.sp,
+            letterSpacing = 0.sp,
             lineHeight = 19.sp,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
@@ -322,12 +326,13 @@ internal fun LibrarySongRow(
                 title,
                 color = if (isActive) scheme.primary else scheme.onBackground,
                 fontSize = 15.5.sp,
+                letterSpacing = 0.sp,
                 lineHeight = 21.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(subtitle, color = secondaryTextColor(), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = secondaryTextColor(), fontSize = 13.sp, letterSpacing = 0.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onMenu != null) {
             Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onMenu), contentAlignment = Alignment.Center) {

@@ -8054,6 +8054,18 @@ Work Log:
 Stage Summary: version 22.6, notes in release-notes/22.6.md.
 
 ---
+Task ID: KARAOKE-22.7
+Agent: Claude (Samy's fork)
+Task: Karaoke did nothing with Tryptify on. Samy: karaoke must switch all equalizers off for a while and bring back what was on.
+Work Log:
+- Cause: with Tryptify (also LastWave or bit-perfect) `BitPerfectSwitchingAudioSink` uses the sink whose chain has no `VocalReductionProcessor`. 22.6 did not fix that.
+- `KaraokeSoundPause.kt` gives the values the service applies: engines, bit-perfect and offload off, `EqSettings.pausedIf`, bass enhancer off. Balance, speed, pitch and the float limiter stay. Preferences are not written, so nothing can be lost if the app dies.
+- The equalizer window says it is paused. The karaoke switch no longer needs offload off.
+- iPhone: `setEqualizer` gets `enabled && !karaoke`.
+- Test: `KaraokeSoundPauseTest`. Not tried on a device.
+Stage Summary: version 22.7, notes in release-notes/22.7.md.
+
+---
 Task ID: LIBRARY-PAGE-23.6
 Agent: Claude (Samy's fork)
 Task: Redesign the whole Library page, on phone, TV and iPhone.

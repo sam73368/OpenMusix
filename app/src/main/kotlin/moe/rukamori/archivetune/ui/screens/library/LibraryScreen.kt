@@ -78,6 +78,7 @@ import moe.rukamori.archivetune.constants.ShowTagsInLibraryKey
 import moe.rukamori.archivetune.db.entities.TagEntity
 import moe.rukamori.archivetune.spotify.SpotifyLibraryViewModel
 import moe.rukamori.archivetune.ui.component.TagsManagementDialog
+import moe.rukamori.archivetune.ui.tv.LocalTvLayout
 import moe.rukamori.archivetune.utils.rememberEnumPreference
 import moe.rukamori.archivetune.utils.rememberPreference
 import moe.rukamori.archivetune.viewmodels.LibraryMixViewModel
@@ -127,24 +128,29 @@ fun LibraryScreen(
             initialPage = lastSelectedPage,
         ) { libraryFilters.size }
 
+    val isTv = LocalTvLayout.current
+    val libraryTitleReveal = LocalLibraryTitleReveal.current
+    var chipToFocus by remember { mutableStateOf<LibraryFilter?>(null) }
+
     LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage != lastSelectedPage) {
+        if (!isTv && pagerState.currentPage != lastSelectedPage) {
             lastSelectedPage = pagerState.currentPage
         }
     }
 
     val coroutineScope = rememberCoroutineScope()
-    BackHandler(enabled = pagerState.currentPage != 0) {
-        coroutineScope.launch {
-            pagerState.animateScrollToPage(0)
-        }
-    }
-
     val openPage: (LibraryFilter) -> Unit = { filter ->
-        coroutineScope.launch {
-            pagerState.animateScrollToPage(libraryFilters.indexOf(filter).coerceAtLeast(0))
+        val target = libraryFilters.indexOf(filter).coerceAtLeast(0)
+        if (isTv) {
+            chipToFocus = libraryFilters[if (target == 0) lastSelectedPage else target]
+            libraryTitleReveal.value = true
+            lastSelectedPage = target
+        } else {
+            coroutineScope.launch { pagerState.animateScrollToPage(target) }
         }
     }
+    val currentPage = if (isTv) lastSelectedPage else pagerState.currentPage
+    BackHandler(enabled = currentPage != 0) { openPage(LibraryFilter.LIBRARY) }
 
     val scrollToTop =
         navController.currentBackStackEntry
@@ -152,8 +158,8 @@ fun LibraryScreen(
             ?.getStateFlow("scrollToTop", false)
             ?.collectAsStateWithLifecycle()
     LaunchedEffect(scrollToTop?.value) {
-        if (scrollToTop?.value == true && pagerState.currentPage != 0) {
-            pagerState.animateScrollToPage(0)
+        if (scrollToTop?.value == true && currentPage != 0) {
+            openPage(LibraryFilter.LIBRARY)
             navController.currentBackStackEntry?.savedStateHandle?.set("scrollToTop", false)
         }
     }
@@ -166,6 +172,7 @@ fun LibraryScreen(
     val categoryChips: @Composable (LibraryFilter?) -> Unit = { selected ->
         LibraryCategoryChips(
             selected = selected,
+            chipToFocus = chipToFocus,
             playlistsCount = playlistsCount,
             albumsCount = albums.size,
             artistsCount = artists.size,
@@ -184,7 +191,6 @@ fun LibraryScreen(
 
     val libraryHazeState = LocalLibraryHazeState.current
 
-    val libraryTitleReveal = LocalLibraryTitleReveal.current
     val titleRevealScrollConnection =
         remember(libraryTitleReveal) {
 
@@ -246,10 +252,7 @@ fun LibraryScreen(
                         .weight(1f)
                         .fillMaxWidth(),
             ) {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
-                ) { page ->
+                val pageContent: @Composable (Int) -> Unit = { page ->
                     when (libraryFilters.getOrElse(page) { LibraryFilter.LIBRARY }) {
                         LibraryFilter.SONGS -> {
                             LibrarySongsScreen(
@@ -288,6 +291,14 @@ fun LibraryScreen(
                             )
                         }
                     }
+                }
+                if (isTv) {
+                    pageContent(lastSelectedPage)
+                } else {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page -> pageContent(page) }
                 }
             }
         }

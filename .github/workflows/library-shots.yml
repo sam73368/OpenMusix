@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { mode: phone, task: assembleGmsMobileX86_64Debug, api: 34, target: google_apis, arch: x86_64, profile: pixel_6 }
+          - { mode: phone, task: assembleGmsMobileX86_64Debug, api: 33, target: default, arch: x86_64, profile: pixel_6 }
           - { mode: tv, task: assembleGmsTvX86Debug, api: 30, target: android-tv, arch: x86, profile: tv_1080p }
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -51,6 +51,7 @@ jobs:
           arch: ${{ matrix.arch }}
           profile: ${{ matrix.profile }}
           disable-animations: true
+          cores: 4
           ram-size: 4096M
           heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
@@ -58,14 +59,15 @@ jobs:
           script: |
             adb install -r -g probe.apk
             python3 scripts/library_shots.py ${{ matrix.mode }}
+            adb devices || true
       - name: Print pictures
         if: always()
         run: |
           set +e; find shots -size -5k -delete
           montage shots/*.png -tile 4x -geometry 960x960\>+8+8 -background black sheet.jpg
           convert sheet.jpg -quality 72 sheet.jpg; ls -la sheet.jpg shots
-          echo "B64BEGIN sheet"; base64 -w 4000 sheet.jpg; echo "B64END"
-          if [ "${{ matrix.mode }}" = phone ]; then for f in 01 02; do convert shots/$f.png -quality 88 $f.jpg; echo "B64BEGIN $f"; base64 -w 4000 $f.jpg; echo "B64END"; done; fi
+          echo "B64BEGIN sheet"; base64 -w 4000 sheet.jpg; echo; echo "B64END"
+          if true; then for f in 01 02 03; do [ -f shots/$f.png ] || continue; convert shots/$f.png -quality 88 $f.jpg; echo "B64BEGIN $f"; base64 -w 4000 $f.jpg; echo "B64END"; done; fi
   iphone:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -80,4 +82,4 @@ jobs:
         working-directory: ios/shared/build/screens
         run: |
           ls -la
-          for f in *bibliotheque*.png; do echo "B64BEGIN $f"; base64 -w 4000 "$f"; echo "B64END"; done
+          for f in *bibliotheque*.png; do echo "B64BEGIN $f"; base64 -w 4000 "$f"; echo; echo "B64END"; done

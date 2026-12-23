@@ -118,7 +118,7 @@ fun LibraryScreen(
                 listOf(
                     LibraryTile(LibrarySection.DOWNLOADS.label, songsText(downloaded.size), AppIcons.Offline, LibraryAccent.Green) { open(LibrarySection.DOWNLOADS) },
                     LibraryTile(LibrarySection.PLEX.label, songsText(plexIndex.tracks.size), AppIcons.Folder, LibraryAccent.Blue) { open(LibrarySection.PLEX) },
-                    LibraryTile(LibrarySection.TOP.label, "Tes plus écoutées", AppIcons.TrendingUp, LibraryAccent.Orange) { open(LibrarySection.TOP) },
+                    LibraryTile(LibrarySection.TOP.label, "Plus écoutés", AppIcons.TrendingUp, LibraryAccent.Orange) { open(LibrarySection.TOP) },
                     LibraryTile(LibrarySection.HISTORY.label, songsText(data.history.size), AppIcons.History, LibraryAccent.Violet) { open(LibrarySection.HISTORY) },
                     LibraryTile("Intelligentes", "Playlists auto", AppIcons.AutoAwesome, LibraryAccent.Pink) { open(LibrarySection.SMART) },
                     LibraryTile(LibrarySection.STATS.label, "Tes écoutes", AppIcons.BarChart, LibraryAccent.Amber) { open(LibrarySection.STATS) },
@@ -222,7 +222,7 @@ private fun LibraryChip(
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = content, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        if (count != null && count > 0) Text(groupedCount(count), color = content.copy(alpha = 0.6f), fontSize = 15.sp, lineHeight = 22.sp, maxLines = 1)
+        Text(label, color = content, fontSize = 15.sp, letterSpacing = 0.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        if (count != null && count > 0) Text(groupedCount(count), color = content.copy(alpha = 0.6f), fontSize = 15.sp, letterSpacing = 0.sp, lineHeight = 22.sp, maxLines = 1)
     }
 }

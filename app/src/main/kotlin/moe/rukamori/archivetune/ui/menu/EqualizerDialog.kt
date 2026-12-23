@@ -136,6 +136,7 @@ import moe.rukamori.archivetune.constants.EqualizerAudioEffectsEnabledKey
 import moe.rukamori.archivetune.constants.EqualizerBassEnhancerAmountKey
 import moe.rukamori.archivetune.constants.EqualizerBassEnhancerEnabledKey
 import moe.rukamori.archivetune.constants.EqualizerBassEnhancerFrequencyKey
+import moe.rukamori.archivetune.constants.KaraokeModeKey
 import moe.rukamori.archivetune.constants.LastwaveAudioProcessingKey
 import moe.rukamori.archivetune.constants.TryptifyAudioProcessingKey
 import moe.rukamori.archivetune.playback.BassEnhancerFilter
@@ -300,6 +301,7 @@ private fun AudioEffectsContent(
 
     var selectedTab by rememberSaveable { mutableStateOf(0) }
 
+    val (karaokeOn) = rememberPreference(KaraokeModeKey, defaultValue = false)
     val (tryptifyAudioProcessing) = rememberPreference(TryptifyAudioProcessingKey, defaultValue = false)
     val (lastwaveAudioProcessing) = rememberPreference(LastwaveAudioProcessingKey, defaultValue = false)
 
@@ -386,6 +388,15 @@ private fun AudioEffectsContent(
                     contentDescription = stringResource(R.string.eq_close),
                 )
             }
+        }
+
+        if (karaokeOn) {
+            Text(
+                text = stringResource(R.string.karaoke_equalizers_paused),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
         }
 
         Row(
