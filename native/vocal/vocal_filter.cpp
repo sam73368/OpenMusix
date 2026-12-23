@@ -85,9 +85,14 @@ inline float smoothStep(float from, float to, float x) {
     return t * t * (3.f - 2.f * t);
 }
 
+// Share of the common sound taken out at most. A full cut leaves holes that are heard as damage.
+constexpr float kDepth = 0.8f;
+// The cut follows the song slowly. When it follows every moment of the voice, the music under the
+// voice comes and goes with it and sounds choppy.
+constexpr float kFollow = 0.12f;
 // Spectra looked at after the one being played, to decide what is shared by both channels.
 constexpr int kAhead = 2;
-constexpr int kSpan = 2 * kAhead + 1;
+constexpr int kSpan = kAhead + 1;
 
 }  // namespace
 
@@ -102,19 +107,15 @@ struct VocalFilter {
           scratch(size),
           overlap(size_t(size) * 2, 0.f),
           block(size_t(hop) * 2),
-          sumPower(bins),
-          sumCross(bins),
-          before(bins) {
+          power(bins),
+          cross(bins) {
         for (int i = 0; i < size; i++) window[i] = float(std::sin(kPi * i / size));
         for (int b = 0; b < bins; b++) {
             const float hz = float(double(b) * rate / size);
-            band[b] = smoothStep(110.f, 210.f, hz) * (1.f - 0.15f * smoothStep(7000.f, 14000.f, hz));
+            // Only where a voice sings: bass, kick and cymbals stay whole.
+            band[b] = kDepth * smoothStep(130.f, 230.f, hz) * (1.f - smoothStep(6000.f, 9500.f, hz));
         }
-        for (Frame &frame : frames) {
-            frame.spectrum.resize(size);
-            frame.power.resize(bins);
-            frame.cross.resize(bins);
-        }
+        for (std::vector<Complex> &spectrum : spectra) spectrum.resize(size);
         // The first window ends one hop into the song.
         input.assign(size_t(size - hop) * 2, 0.f);
     }
@@ -163,77 +164,47 @@ struct VocalFilter {
         return done;
     }
 
-    struct Frame {
-        std::vector<Complex> spectrum;
-        std::vector<float> power;
-        std::vector<float> cross;
-        float hit = 0;
-    };
-
     // Takes one window in, and gives out the block of the window kAhead steps earlier.
     void step() {
-        analyze(frames[blocksDone % kSpan]);
+        analyze(spectra[blocksDone % kSpan]);
         blocksDone++;
-        if (blocksDone > kAhead) synthesize(frames[(blocksDone - 1 - kAhead) % kSpan]);
+        if (blocksDone > kAhead) synthesize(spectra[(blocksDone - 1 - kAhead) % kSpan]);
         blockLeft = blocksDone > kLead ? hop : 0;
     }
 
-    void analyze(Frame &frame) {
+    void analyze(std::vector<Complex> &spectrum) {
         const float *in = input.data() + head * 2;
         for (int i = 0; i < size; i++) {
-            frame.spectrum[i] = Complex(in[2 * i] * window[i], in[2 * i + 1] * window[i]);
+            spectrum[i] = Complex(in[2 * i] * window[i], in[2 * i + 1] * window[i]);
         }
         head += hop;
-        fft.forward(frame.spectrum.data());
+        fft.forward(spectrum.data());
 
-        float total = 0;
         for (int b = 0; b < bins; b++) {
             Complex left, right;
-            splitStereo(frame.spectrum.data(), size, b, left, right);
-            frame.power[b] = std::norm(left) + std::norm(right);
-            frame.cross[b] = 2.f * (left.real() * right.real() + left.imag() * right.imag());
-            total += frame.power[b];
+            splitStereo(spectrum.data(), size, b, left, right);
+            power[b] += kFollow * (std::norm(left) + std::norm(right) - power[b]);
+            cross[b] += kFollow * (2.f * (left.real() * right.real() + left.imag() * right.imag()) - cross[b]);
         }
-        // Many notes rising together is a drum hit, which usually sits in the centre like the voice.
-        const float quiet = 1e-6f * total;
-        int loud = 0, rising = 0;
-        for (int b = 0; b < bins; b++) {
-            if (band[b] > 0.3f && frame.power[b] > quiet) {
-                loud++;
-                if (frame.power[b] > 5.f * before[b]) rising++;
-            }
-            before[b] = 0.55f * before[b] + 0.45f * frame.power[b];
-        }
-        frame.hit = loud > 32 ? smoothStep(0.25f, 0.6f, float(rising) / float(loud)) : 0.f;
     }
 
-    void synthesize(const Frame &frame) {
+    void synthesize(const std::vector<Complex> &spectrum) {
         // About 60 ms to follow the switch, without a click.
         shown += std::min(0.2f, std::max(-0.2f, amount - shown));
-        transient = std::max(frame.hit, transient * 0.6f);
-
-        std::fill(sumPower.begin(), sumPower.end(), 0.f);
-        std::fill(sumCross.begin(), sumCross.end(), 0.f);
         double same = 0, all = 0;
-        for (const Frame &near : frames) {
-            for (int b = 0; b < bins; b++) {
-                sumPower[b] += near.power[b];
-                sumCross[b] += near.cross[b];
-            }
-        }
         for (int b = 0; b < bins; b++) {
-            same += sumCross[b];
-            all += sumPower[b];
+            same += cross[b];
+            all += power[b];
         }
         if (all > 0) mono += 0.01f * (float(same / all) - mono);
-        // In a mono recording everything is shared: removing it all would mute the song.
-        const float strength = shown * (1.f - 0.4f * transient) * (1.f - 0.4f * smoothStep(0.995f, 0.9995f, mono));
+        // In a mono recording everything is shared: a full cut would muffle the whole song.
+        const float strength = shown * (1.f - 0.5f * smoothStep(0.985f, 0.998f, mono));
 
         for (int b = 0; b < bins; b++) {
             const int mirror = (size - b) & (size - 1);
             Complex left, right;
-            splitStereo(frame.spectrum.data(), size, b, left, right);
-            const float shared = sumPower[b] > 0 ? sumCross[b] / sumPower[b] : 0.f;
+            splitStereo(spectrum.data(), size, b, left, right);
+            const float shared = power[b] > 0 ? cross[b] / power[b] : 0.f;
             const Complex vocal = 0.5f * strength * band[b] * smoothStep(0.3f, 0.8f, shared) * (left + right);
             left -= vocal;
             right -= vocal;
@@ -262,9 +233,9 @@ struct VocalFilter {
     std::vector<Complex> scratch;
     std::vector<float> overlap;
     std::vector<float> block;
-    std::vector<float> sumPower, sumCross;
-    std::vector<float> before;
-    Frame frames[kSpan];
+    // What the last tenth of a second looked like, note by note.
+    std::vector<float> power, cross;
+    std::vector<Complex> spectra[kSpan];
 
     std::vector<float> input;
     size_t head = 0;
@@ -276,7 +247,6 @@ struct VocalFilter {
 
     float amount = 1.f;
     float shown = 0.f;
-    float transient = 0.f;
     float mono = 0.8f;
 };
 

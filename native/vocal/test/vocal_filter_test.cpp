@@ -75,6 +75,28 @@ double kept(const Wave &left, const Wave &right) {
     return std::sqrt(after / before);
 }
 
+// Quietest tenth of a second of the left channel compared with the loudest one, with the voice
+// itself taken out of the result (the instrument on the left plays at 3000 Hz, the voice 30 Hz away).
+double steadiness(const Wave &side, const Wave &centre) {
+    const int rate = 44100, part = rate / 10;
+    const std::vector<float> in =
+        song(rate, rate * 2, [&](double t) { return side(t) + centre(t); }, [&](double t) { return centre(t); });
+    const std::vector<float> out = filtered(in, rate, 1.f, 1000);
+    double low = 1e9, high = 0;
+    for (int at = rate / 2; at + part <= rate * 3 / 2; at += part) {
+        double re = 0, im = 0;
+        for (int i = at; i < at + part; i++) {
+            const double angle = 2 * 3.14159265358979 * 3000 * i / rate;
+            re += out[size_t(i) * 2] * std::cos(angle);
+            im += out[size_t(i) * 2] * std::sin(angle);
+        }
+        const double level = std::hypot(re, im);
+        low = std::min(low, level);
+        high = std::max(high, level);
+    }
+    return low / high;
+}
+
 }  // namespace
 
 int main() {
@@ -94,6 +116,11 @@ int main() {
     check(kept(voice, kSilence) > 0.95, "an instrument on one side is left alone");
     check(kept(voice, [&](double t) { return -voice(t); }) > 0.95, "opposite phase is left alone");
     check(kept(tone(60), tone(60)) > 0.95, "bass in the centre is left alone");
+    check(kept(tone(12000), tone(12000)) > 0.95, "cymbals in the centre are left alone");
+    // The voice comes and goes in the centre; what is left of the guitar beside it must not follow.
+    const Wave close = tone(3030);
+    const Wave singing = [&](double t) { return std::fmod(t, 0.5) < 0.25 ? 3.f * close(t) : 0.f; };
+    check(steadiness(guitar, singing) > 0.9, "the guitar stays steady while the voice comes and goes");
     // Next to a guitar on the left, the centre voice goes and the guitar stays: its level is 0.707 of the mix.
     check(std::fabs(kept(both, voice) - 0.707) < 0.05, "the centre voice is removed from under a guitar");
     if (failures == 0) std::printf("all good\n");
