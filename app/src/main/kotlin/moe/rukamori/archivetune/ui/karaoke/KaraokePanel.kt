@@ -279,23 +279,31 @@ private fun KaraokeStepper(
     onMore: () -> Unit,
     onActivity: () -> Unit,
 ) {
+    val amount: @Composable () -> Unit = {
+        Text(
+            text = value,
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.widthIn(min = 54.dp),
+        )
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Three of these must fit side by side on a phone held upright.
+        if (!tv) amount()
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (tv) 0.dp else 8.dp),
+        ) {
             StepButton(tv, "−", stringResource(R.string.karaoke_less, label)) {
                 onLess()
                 onActivity()
             }
-            Text(
-                text = value,
-                color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.widthIn(min = 54.dp),
-            )
+            if (tv) amount()
             StepButton(tv, "+", stringResource(R.string.karaoke_more, label)) {
                 onMore()
                 onActivity()

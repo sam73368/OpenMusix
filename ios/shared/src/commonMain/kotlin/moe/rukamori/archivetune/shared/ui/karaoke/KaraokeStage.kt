@@ -324,12 +324,13 @@ private fun Stepper(
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, maxLines = 1)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Three of these must fit side by side on a phone held upright.
+        Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 52.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StepButton("−", "$label : moins") {
                 onLess()
                 onActivity()
             }
-            Text(value, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 52.dp))
             StepButton("+", "$label : plus") {
                 onMore()
                 onActivity()
