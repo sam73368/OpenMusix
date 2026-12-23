@@ -151,6 +151,8 @@ RADIO_REGION_KEYS = ["RIGHT", "DOWN", "RIGHT", "CENTER", "RIGHT", "CENTER", "LEF
 
 # Podcasts tab on TV: rail -> list, Discover, countries, featured shows, a theme, the list, a show's page.
 PODCAST_KEYS = ["RIGHT", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "RIGHT", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "CENTER", "DOWN", "DOWN", "DOWN", "DOWN", "CENTER", "RIGHT", "LEFT", "BACK", "BACK"]
+# Follow a show, come back on it, open a theme, then the "For you" page.
+PODCAST_FOLLOW_KEYS = ["RIGHT", "DOWN", "DOWN", "DOWN", "CENTER", "RIGHT", "CENTER", "BACK", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "UP", "UP", "UP", "UP", "LEFT", "CENTER", "DOWN", "DOWN", "DOWN", "CENTER"]
 
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),
@@ -164,6 +166,7 @@ SCENARIOS = [
     ("player_queue", f"artist/{ARTIST}", QUEUE_KEYS, "all"),
     ("radio_tab", "radio", RADIO_KEYS, "all"),
     ("podcasts_tab", "podcasts", PODCAST_KEYS, "all"),
+    ("podcasts_follow", "podcasts", PODCAST_FOLLOW_KEYS, "all"),
     ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
     # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.
     # The pill sits above the first category: UP from Account, OK opens the TV keyboard, type "CACHE".

@@ -55,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +87,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalPlayerConnection
@@ -124,6 +126,9 @@ import moe.rukamori.archivetune.utils.rememberPreference
 private val PagePadding = 16.dp
 private const val FEATURED_COUNT = 10
 private const val NEW_BADGE_MAX = 9
+
+/** The rail takes the focus when a page closes: ask after it. */
+private const val RETURN_FOCUS_DELAY_MS = 250L
 
 /** Text over a theme's color. */
 private val OnTile = Color.White
@@ -200,7 +205,14 @@ fun PodcastsScreen(
         }
     val horizontalPadding = if (tv) 24.dp else 0.dp
 
-    val openShow: (PodcastShow) -> Unit = { navController.navigate(podcastRoute(it.id)) }
+    // On TV, coming back from a show puts the remote back on it.
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    val returnTo = remember { mutableStateOf(opened) }
+    LaunchedEffect(Unit) { opened = null }
+    val openShow: (String, PodcastShow) -> Unit = { from, show ->
+        opened = "${from}_${show.id}"
+        navController.navigate(podcastRoute(show.id))
+    }
     val toggleFollow: (PodcastShow) -> Unit = { followedJson = PodcastLists.toggle(followedJson, it) }
     val play: (PodcastEpisodeRef, List<PodcastEpisodeRef>) -> Unit = { episode, following ->
         if (nowPlaying?.id == episode.id) {
@@ -238,8 +250,9 @@ fun PodcastsScreen(
                     french = french,
                     tv = tv,
                     followedIds = followedIds,
+                    returnTo = returnTo,
                     onRetry = { viewModel.onQueryChange(query) },
-                    onOpen = openShow,
+                    onOpen = { openShow("results", it) },
                     onToggleFollow = toggleFollow,
                 )
                 return@LazyColumn
@@ -280,7 +293,9 @@ fun PodcastsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(followed, key = { it.id }) { show ->
-                                CoverCard(show, 92.dp, tv, badge = newBadge(waiting[show.id] ?: 0)) { openShow(show) }
+                                CoverCard(show, 92.dp, tv, returnTo, "followed_${show.id}", newBadge(waiting[show.id] ?: 0)) {
+                                    openShow("followed", show)
+                                }
                             }
                         }
                     }
@@ -315,7 +330,7 @@ fun PodcastsScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         itemsIndexed(top.take(FEATURED_COUNT), key = { _, show -> show.id }) { _, show ->
-                            CoverCard(show, 152.dp, tv) { openShow(show) }
+                            CoverCard(show, 152.dp, tv, returnTo, "featured_${show.id}") { openShow("featured", show) }
                         }
                     }
                 }
@@ -345,10 +360,11 @@ fun PodcastsScreen(
                 french = french,
                 tv = tv,
                 followedIds = followedIds,
+                returnTo = returnTo,
                 onRetry = {
                     if (theme == null) viewModel.showArea(area) else viewModel.showTheme(area, theme)
                 },
-                onOpen = openShow,
+                onOpen = { openShow("list", it) },
                 onToggleFollow = toggleFollow,
             )
         }
@@ -398,6 +414,23 @@ internal fun Modifier.podcastClickable(
     val focus = rememberTvFocusState()
     val ringed = if (tv) tvFocusRing(focus, corner, 2.dp).onFocusChanged { focus.focused = it.isFocused } else this
     return ringed.clip(RoundedCornerShape(corner)).clickable(onClick = onClick)
+}
+
+/** Takes the focus once, when the page comes back from the show opened here. */
+@Composable
+private fun Modifier.returnFocus(
+    tv: Boolean,
+    returnTo: MutableState<String?>,
+    key: String,
+): Modifier {
+    if (!tv || returnTo.value != key) return this
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(RETURN_FOCUS_DELAY_MS)
+        runCatching { requester.requestFocus() }
+        returnTo.value = null
+    }
+    return focusRequester(requester)
 }
 
 @Composable
@@ -716,10 +749,12 @@ private fun CoverCard(
     show: PodcastShow,
     size: Dp,
     tv: Boolean,
+    returnTo: MutableState<String?>,
+    returnKey: String,
     badge: String? = null,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.width(size).podcastClickable(tv, 16.dp, onClick)) {
+    Column(Modifier.width(size).returnFocus(tv, returnTo, returnKey).podcastClickable(tv, 16.dp, onClick)) {
         Box {
             PodcastArtwork(show.artwork, size, 16.dp)
             if (badge != null) {
@@ -820,6 +855,7 @@ private fun LazyListScope.shows(
     french: Boolean,
     tv: Boolean,
     followedIds: Set<String>,
+    returnTo: MutableState<String?>,
     onRetry: () -> Unit,
     onOpen: (PodcastShow) -> Unit,
     onToggleFollow: (PodcastShow) -> Unit,
@@ -857,6 +893,8 @@ private fun LazyListScope.shows(
                     show = show,
                     rank = if (ranked) index + 1 else null,
                     followed = show.id in followedIds,
+                    returnTo = returnTo,
+                    returnKey = "${key}_${show.id}",
                     french = french,
                     tv = tv,
                     onToggleFollow = { onToggleFollow(show) },
@@ -882,6 +920,8 @@ private fun ShowRow(
     show: PodcastShow,
     rank: Int?,
     followed: Boolean,
+    returnTo: MutableState<String?>,
+    returnKey: String,
     french: Boolean,
     tv: Boolean,
     onToggleFollow: () -> Unit,
@@ -893,6 +933,7 @@ private fun ShowRow(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp)
+                .returnFocus(tv, returnTo, returnKey)
                 .podcastClickable(tv, 16.dp, onClick)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {

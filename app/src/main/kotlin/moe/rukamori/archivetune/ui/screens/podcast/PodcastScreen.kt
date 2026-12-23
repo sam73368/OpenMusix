@@ -31,9 +31,7 @@ import moe.rukamori.archivetune.podcast.PodcastLists
 import moe.rukamori.archivetune.podcast.PodcastShow
 import moe.rukamori.archivetune.ui.tv.LocalTvLayout
 import moe.rukamori.archivetune.utils.rememberPreference
-import moe.rukamori.archivetune.ui.tv.tvSkipFocus
 import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
-import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import moe.rukamori.archivetune.ui.tv.tvFocusRing
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +48,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -68,6 +67,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -175,6 +175,9 @@ private fun PodcastScreenContent(
     onLoadMore: () -> Unit,
     onPlayEpisode: (String, Boolean) -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    // The bar only covers the page once its cover and title have scrolled away.
+    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     Box(modifier = Modifier.fillMaxSize()) {
         when (state) {
             PodcastScreenState.Loading -> {
@@ -204,18 +207,23 @@ private fun PodcastScreenContent(
             is PodcastScreenState.Success -> {
                 PodcastSuccessContent(
                     uiState = state.uiState,
+                    listState = listState,
                     onLoadMore = onLoadMore,
                     onPlayEpisode = onPlayEpisode,
                 )
             }
         }
 
-        PodcastTopAppBar(
-            title = (state as? PodcastScreenState.Success)?.uiState?.title.orEmpty(),
-            onBack = onBack,
-            onHome = onHome,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
+        // The remote has its own Back key, and the rail leads home.
+        if (!LocalTvLayout.current) {
+            PodcastTopAppBar(
+                title = (state as? PodcastScreenState.Success)?.uiState?.title.orEmpty().takeIf { scrolled }.orEmpty(),
+                opaque = scrolled,
+                onBack = onBack,
+                onHome = onHome,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
         SnackbarHost(
             hostState = snackbarHostState,
             modifier =
@@ -229,10 +237,10 @@ private fun PodcastScreenContent(
 @Composable
 private fun PodcastSuccessContent(
     uiState: PodcastUiState,
+    listState: LazyListState,
     onLoadMore: () -> Unit,
     onPlayEpisode: (String, Boolean) -> Unit,
 ) {
-    val listState = rememberLazyListState()
     val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
     val bottomPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val context = LocalContext.current
@@ -664,6 +672,7 @@ private fun EpisodeDownloadButton(
 @Composable
 private fun PodcastTopAppBar(
     title: String,
+    opaque: Boolean,
     onBack: () -> Unit,
     onHome: () -> Unit,
     modifier: Modifier = Modifier,
@@ -677,7 +686,7 @@ private fun PodcastTopAppBar(
             )
         },
         navigationIcon = {
-            IconButton(modifier = Modifier.tvBackButtonFocus(), onClick = onBack) {
+            IconButton(onClick = onBack) {
                 Icon(
                     painter = painterResource(R.drawable.arrow_back),
                     contentDescription = stringResource(R.string.back_button_desc),
@@ -685,7 +694,7 @@ private fun PodcastTopAppBar(
             }
         },
         actions = {
-            IconButton(modifier = Modifier.tvSkipFocus(), onClick = onHome) {
+            IconButton(onClick = onHome) {
                 Icon(
                     painter = painterResource(R.drawable.home_outlined),
                     contentDescription = stringResource(R.string.home),
@@ -694,8 +703,7 @@ private fun PodcastTopAppBar(
         },
         colors =
             TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                containerColor = if (opaque) MaterialTheme.colorScheme.surface else Color.Transparent,
             ),
         modifier = modifier,
     )
