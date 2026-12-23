@@ -76,7 +76,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -281,8 +283,17 @@ fun BitChordNavBar(
                         },
                 horizontalArrangement = Arrangement.spacedBy(BitChordTabSpacing),
             ) {
+                val labelStyle = MaterialTheme.typography.labelSmall
+                val labelSize =
+                    rememberNavigationLabelSize(
+                        labels = (0 until itemCount).map { itemLabel(it) },
+                        tabWidthPx = with(density) { tabWidthDp.toPx() },
+                        style = labelStyle,
+                        maxSize = labelStyle.fontSize,
+                    )
                 for (index in 0 until itemCount) {
                     BitChordNavBarItem(
+                        labelSize = labelSize,
                         label = itemLabel(index),
                         icon = itemIcon(index),
                         selected = index == selectedIndex,
@@ -308,6 +319,7 @@ private fun Modifier.borderGuard(): Modifier =
 @Composable
 private fun BitChordNavBarItem(
     label: String,
+    labelSize: TextUnit,
     icon: ImageVector,
     selected: Boolean,
     onSelect: () -> Unit,
@@ -353,6 +365,8 @@ private fun BitChordNavBarItem(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
+            fontSize = labelSize,
+            letterSpacing = 0.sp,
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

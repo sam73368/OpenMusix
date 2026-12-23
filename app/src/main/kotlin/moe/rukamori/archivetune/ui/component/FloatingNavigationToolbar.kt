@@ -146,8 +146,6 @@ val LocalNavigationBarBackdrop = compositionLocalOf<NavigationBarBackdrop?> { nu
 
 private val NavigationItemsMaxWidth = 408.dp
 
-/** Five tabs: "Bibliothèque" must fit in a fifth of a small phone. */
-private val NavigationLabelSize = 10.5.sp
 private val NavigationItemVerticalPadding = 8.dp
 
 private val SukiSUBarHeight = 64.dp
@@ -340,6 +338,7 @@ fun FloatingNavigationToolbar(
     val itemsRowLeftInContainerState = remember { mutableFloatStateOf(0f) }
     var tabWidthPx by tabWidthPxState
     var totalWidthPx by totalWidthPxState
+    val labelSize = rememberNavigationLabelSize(items.map { stringResource(it.titleId) }, tabWidthPx)
 
     var itemsRowLeftInContainer by itemsRowLeftInContainerState
     val rubberBandPx = with(density) { 4.dp.toPx() }
@@ -781,7 +780,8 @@ fun FloatingNavigationToolbar(
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 overflow = TextOverflow.Visible,
-                                                fontSize = NavigationLabelSize,
+                                                fontSize = labelSize,
+                                                letterSpacing = 0.sp,
                                                 modifier = Modifier.offset(y = (-4).dp),
 
                                                 fontWeight = FontWeight.Normal,
@@ -794,7 +794,8 @@ fun FloatingNavigationToolbar(
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 overflow = TextOverflow.Visible,
-                                                fontSize = NavigationLabelSize,
+                                                fontSize = labelSize,
+                                                letterSpacing = 0.sp,
                                             )
                                         }
                                     }
@@ -933,6 +934,8 @@ fun FloatingNavigationToolbar(
                                 text = stringResource(displayScreen.titleId),
 
                                 color = pillContentColor,
+                                fontSize = labelSize,
+                                letterSpacing = 0.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

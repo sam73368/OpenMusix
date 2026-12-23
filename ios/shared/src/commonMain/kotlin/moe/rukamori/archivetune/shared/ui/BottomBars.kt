@@ -67,8 +67,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.rukamori.archivetune.shared.covers.albumCover
@@ -126,6 +128,8 @@ private data class NavItem(
     val selectedIcon: ImageVector,
 )
 
+private val NavLabelMaxSize = 10.5.sp
+
 private val navItems =
     listOf(
         NavItem(Tab.HOME, "Accueil", AppIcons.Home, AppIcons.HomeFilled),
@@ -159,6 +163,7 @@ fun FloatingNavBar(
     val color = if (scheme.background == Color.Black) Color.Black else scheme.surfaceContainer
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val width = ((maxWidth - 24.dp) * 0.94f).coerceAtMost(408.dp)
+        val labelSize = navLabelSize((width - 12.dp) / navItems.size)
         Row(
             modifier =
                 Modifier
@@ -171,15 +176,31 @@ fun FloatingNavBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             navItems.forEach { item ->
-                NavBarItem(item, selected = navigator.tab.value == item.tab) { navigator.selectTab(item.tab) }
+                NavBarItem(item, labelSize, selected = navigator.tab.value == item.tab) { navigator.selectTab(item.tab) }
             }
         }
     }
 }
 
+/** One text size for all tabs, small enough for "Bibliothèque" to stay inside its own (same as Android). */
+@Composable
+private fun navLabelSize(tabWidth: Dp): TextUnit {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = MaterialTheme.typography.labelMedium.copy(fontSize = NavLabelMaxSize, letterSpacing = 0.sp)
+    val widest =
+        remember(style, measurer, density) {
+            navItems.maxOf { measurer.measure(it.label, style, softWrap = false, maxLines = 1).size.width }
+        }
+    if (widest <= 0) return NavLabelMaxSize
+    val room = with(density) { (tabWidth - 4.dp).toPx() }
+    return NavLabelMaxSize * (room / widest).coerceIn(0.5f, 1f)
+}
+
 @Composable
 private fun RowScope.NavBarItem(
     item: NavItem,
+    labelSize: TextUnit,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -212,7 +233,7 @@ private fun RowScope.NavBarItem(
         Text(
             item.label,
             style = MaterialTheme.typography.labelMedium,
-            fontSize = 10.5.sp,
+            fontSize = labelSize,
             letterSpacing = 0.sp,
             color = tint,
             maxLines = 1,

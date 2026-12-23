@@ -8077,3 +8077,12 @@ Work Log:
 - TV crawl: page, search, show page, playback and download button work with the remote. Fixed there: title over the show page, show name shown twice, focus lost when coming back from a show.
 - Tests: `PodcastFeedTest` on both sides, `LivePodcastTest`, podcast pictures in `ScreenPicturesTest`. Not tried on a real phone or iPhone.
 Stage Summary: version 23.2, notes in release-notes/23.2.md.
+
+---
+Task ID: NAV-LABELS-23.3
+Agent: Claude (Samy's fork)
+Task: Bottom bar labels overlapped since the fifth tab (found on a phone emulator, French).
+Work Log:
+- `rememberNavigationLabelSize` gives one text size to all tabs so the longest label fits its tab, whatever the bar width setting and the font size. Used by the default, Liquid Glass and BitChord bars, same logic in the iOS `FloatingNavBar`.
+- No letter spacing in labels, default bar width 0.8 to 0.94 (as on iPhone).
+Stage Summary: version 23.3, notes in release-notes/23.3.md.

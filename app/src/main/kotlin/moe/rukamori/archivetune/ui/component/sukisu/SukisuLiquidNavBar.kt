@@ -93,6 +93,7 @@ import moe.rukamori.archivetune.constants.HideNavigationBarLabelsKey
 import moe.rukamori.archivetune.ui.component.InnerShadow
 import moe.rukamori.archivetune.ui.component.LiquidGlassDragAnimation
 import moe.rukamori.archivetune.ui.component.innerShadow
+import moe.rukamori.archivetune.ui.component.rememberNavigationLabelSize
 import moe.rukamori.archivetune.ui.screens.Screens
 import moe.rukamori.archivetune.utils.isLowRamDevice
 import moe.rukamori.archivetune.utils.rememberPreference
@@ -323,6 +324,8 @@ fun SukisuLiquidNavBar(
         }
     }
 
+    val labelSize = rememberNavigationLabelSize(items.map { stringResource(it.titleId) }, tabWidthPx)
+
     @Composable
     fun sukisuItemLabel(screen: Screens) {
         val nightGlassLabelStyle =
@@ -341,8 +344,8 @@ fun SukisuLiquidNavBar(
             text = stringResource(screen.titleId),
             maxLines = 1,
             softWrap = false,
-            // Five tabs: "Bibliothèque" must fit in a fifth of a small phone.
-            fontSize = 10.5.sp,
+            fontSize = labelSize,
+            letterSpacing = 0.sp,
             modifier = Modifier.offset(y = (-4).dp),
             fontWeight = FontWeight.Normal,
             style = nightGlassLabelStyle,

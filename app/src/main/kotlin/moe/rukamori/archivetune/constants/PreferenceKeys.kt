@@ -1106,7 +1106,7 @@ enum class NavigationBarCompactBehavior {
 val NavigationBarCompactBehaviorKey = stringPreferencesKey("navigationBarCompactBehavior")
 
 val NavigationBarWidthKey = floatPreferencesKey("navigationBarWidth")
-const val NAVIGATION_BAR_WIDTH_DEFAULT = 0.8f
+const val NAVIGATION_BAR_WIDTH_DEFAULT = 0.94f
 
 val NavigationBarHeightKey = floatPreferencesKey("navigationBarHeight")
 const val NAVIGATION_BAR_HEIGHT_DEFAULT = 1.0f
