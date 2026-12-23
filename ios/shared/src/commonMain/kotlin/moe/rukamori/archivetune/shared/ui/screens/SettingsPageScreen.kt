@@ -58,7 +58,7 @@ fun SettingsPageScreen(
             }
             SettingsPage.APPEARANCE -> {
                 settingsGroup("Sections") {
-                    row { ActionRow("Thème", "${ThemeCatalog.label(settings.themeId)} · ${ThemeCatalog.darkMode(settings.darkMode).label}", icon = AppIcons.Palette) { navigator.push(Screen.Themes) } }
+                    row { ActionRow("Thème", "${ThemeCatalog.label(settings.themeId)} · ${ThemeCatalog.darkMode(settings.darkMode).label}", icon = AppIcons.Swatches) { navigator.push(Screen.Themes) } }
                     row { ActionRow("Lecteur", "Style du lecteur, arrière-plan et curseurs", icon = AppIcons.MusicNote) { navigator.push(Screen.PlayerLook) } }
                 }
                 settingsGroup("Accueil") {
