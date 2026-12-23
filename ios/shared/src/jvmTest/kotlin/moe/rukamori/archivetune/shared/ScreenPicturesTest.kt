@@ -203,25 +203,25 @@ class ScreenPicturesTest {
             picture("bibliotheque", steps = 60) { tapTab("Bibliothèque") }
             picture("bibliotheque-suite", steps = 60) { onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeUp() } }
             picture("balados", steps = 240) { tapTab("Balados") }
-            picture("balados-theme", steps = 90) { onAllNodesWithText("Actualités").onFirst().performClick() }
+            picture("balados-theme", steps = 60) { onAllNodesWithText("Actualités").onFirst().performClick() }
             tapBack()
-            picture("balados-suite", steps = 60) { runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(PODCAST_SHELVES) } }
+            picture("balados-suite", steps = 40) { runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(PODCAST_SHELVES) } }
             val shows = (PodcastsModel.shared.featured.value as? ShowsState.Loaded)?.shows.orEmpty()
             println("screen podcasts: ${shows.size} shows, ${shows.take(5).map { it.title }}")
-            picture("balados-canada", steps = 240) {
+            picture("balados-canada", steps = 100) {
                 runOnUiThread {
                     PodcastsModel.shared.listState.requestScrollToItem(0)
                     PodcastLibrary.shared.chooseArea(PodcastArea.CANADA)
                 }
             }
             runOnUiThread { PodcastLibrary.shared.chooseArea(PodcastArea.QUEBEC) }
-            picture("balados-pour-toi", steps = 240) {
+            picture("balados-pour-toi", steps = 160) {
                 runOnUiThread {
                     shows.take(6).reversed().forEach(PodcastLibrary.shared::toggle)
                     PodcastsModel.shared.forYou.value = true
                 }
             }
-            picture("balados-reprendre", steps = 60) {
+            picture("balados-reprendre", steps = 40) {
                 runOnUiThread {
                     PodcastsModel.shared.newEpisodes.value.take(2).forEach { episode ->
                         PodcastLibrary.shared.recordPlay(episode.toSongItem())
@@ -229,7 +229,7 @@ class ScreenPicturesTest {
                     }
                 }
             }
-            picture("balado", steps = 160) { tapText(shows.first().title) }
+            picture("balado", steps = 100) { tapText(shows.first().title) }
             tapBack()
             picture("radio", steps = 60) { tapTab("Radio") }
             picture("recherche", steps = 60) { tapTab("Recherche") }
