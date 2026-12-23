@@ -309,9 +309,10 @@
     <string name="car_mode_desc">Huge buttons, screen stays on</string>
     <string name="car_mode_exit">Exit car mode</string>
     <string name="karaoke_mode">Karaoke mode</string>
-    <string name="karaoke_mode_desc">Reduces the lead vocal (the centre of the stereo mix) so you can sing along. Works best on studio recordings; it has no effect with Audio offload or bit-perfect output.</string>
+    <string name="karaoke_mode_desc">Reduces the lead vocal (the centre of the stereo mix) so you can sing along. Works best on studio recordings; equalizers, Tryptify, LastWave, bit-perfect output and audio offload pause meanwhile, then come back as you left them.</string>
     <string name="karaoke_mode_desc_short">Reduce the lead vocal</string>
-    <string name="karaoke_mode_on">On - tap to turn off</string>
+    <string name="karaoke_mode_on">On, equalizers paused - tap to turn off</string>
+    <string name="karaoke_equalizers_paused">Paused by karaoke mode. Your settings come back when you turn it off.</string>
     <string name="ai_playlist_create_on_youtube">Also create it on my YouTube Music account</string>
     <string name="smart_playlist_save">Save</string>
     <string name="smart_playlist_saved">Saved as a regular playlist: %1$s</string>

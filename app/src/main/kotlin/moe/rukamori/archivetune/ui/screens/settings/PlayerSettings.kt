@@ -622,7 +622,6 @@ fun PlayerSettings(
                             icon = { Icon(painterResource(R.drawable.mic), null) },
                             checked = karaokeMode,
                             onCheckedChange = onKaraokeModeChange,
-                            isEnabled = !audioOffload,
                         )
                     }
                 }
