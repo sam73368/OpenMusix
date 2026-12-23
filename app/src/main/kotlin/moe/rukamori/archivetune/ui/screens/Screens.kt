@@ -47,6 +47,13 @@ sealed class Screens(
         route = "radio",
     )
 
+    object Podcasts : Screens(
+        titleId = R.string.podcasts_tab,
+        iconIdInactive = R.drawable.podcasts,
+        iconIdActive = R.drawable.podcasts_filled,
+        route = "podcasts",
+    )
+
     object MoodAndGenres : Screens(
         titleId = R.string.mood_and_genres,
         iconIdInactive = R.drawable.style,
@@ -56,7 +63,7 @@ sealed class Screens(
 
     companion object {
 
-        val MainScreens: List<Screens> by lazy { listOf(Home, Search, Library, Radio) }
-        val TvMainScreens: List<Screens> by lazy { listOf(Home, Search, Library, Radio) }
+        val MainScreens: List<Screens> by lazy { listOf(Home, Search, Library, Podcasts, Radio) }
+        val TvMainScreens: List<Screens> by lazy { listOf(Home, Search, Library, Podcasts, Radio) }
     }
 }

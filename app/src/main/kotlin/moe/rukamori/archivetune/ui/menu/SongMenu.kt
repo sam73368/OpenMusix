@@ -94,6 +94,8 @@ import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.models.toMediaMetadata
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.playback.queues.YouTubeQueue
+import moe.rukamori.archivetune.podcast.albumRoute
+import moe.rukamori.archivetune.podcast.songLink
 import moe.rukamori.archivetune.telegram.isTelegramMediaId
 import moe.rukamori.archivetune.ui.component.ListDialog
 import moe.rukamori.archivetune.ui.component.LocalBottomSheetPageState
@@ -785,7 +787,7 @@ fun SongMenu(
                             )
 
                             ListItem(
-                                headlineContent = { Text(text = stringResource(R.string.view_album)) },
+                                headlineContent = { Text(text = stringResource(if (song.song.isPodcast) R.string.podcasts_open_show else R.string.view_album)) },
                                 leadingContent = {
                                     Icon(
                                         painter = painterResource(R.drawable.album),
@@ -795,7 +797,7 @@ fun SongMenu(
                                 modifier =
                                     Modifier.clickable {
                                         onDismiss()
-                                        navController.navigate("album/${song.song.albumId}")
+                                        navController.navigate(albumRoute(song.song.albumId.orEmpty()))
                                     },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             )
@@ -923,7 +925,7 @@ fun SongMenu(
                                             Intent().apply {
                                                 action = Intent.ACTION_SEND
                                                 type = "text/plain"
-                                                putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                                                putExtra(Intent.EXTRA_TEXT, songLink(song.id))
                                             }
                                         context.startActivity(Intent.createChooser(intent, null))
                                     }
@@ -1313,7 +1315,7 @@ fun SongMenu(
                                     modifier =
                                         Modifier.clickable {
                                             onDismiss()
-                                            val url = "https://music.youtube.com/watch?v=${song.id}"
+                                            val url = songLink(song.id)
                                             if (externalDownloaderPackage.isBlank()) {
                                                 Toast
                                                     .makeText(

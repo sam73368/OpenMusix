@@ -20,8 +20,11 @@ import moe.rukamori.archivetune.extensions.metadata
 import moe.rukamori.archivetune.plex.PlexPlayState
 import moe.rukamori.archivetune.plex.PlexTimeline
 import moe.rukamori.archivetune.plex.isPlexMediaId
+import moe.rukamori.archivetune.podcast.PodcastEpisodeRef
 import moe.rukamori.archivetune.podcast.PodcastProgress
+import moe.rukamori.archivetune.podcast.PodcastRecents
 import moe.rukamori.archivetune.podcast.podcastShowKey
+import moe.rukamori.archivetune.podcast.toEpisodeRef
 
 /**
  * Follows the position of what plays, for the two things that need it: remembering where a podcast
@@ -37,6 +40,8 @@ class PlaybackProgressTracker(
         val mediaId: String,
         val isPodcast: Boolean,
         metadataDurationMs: Long,
+        /** What the podcast page needs to offer the episode again. */
+        val episode: PodcastEpisodeRef?,
     ) {
         var positionMs = 0L
         var durationMs = metadataDurationMs
@@ -86,6 +91,7 @@ class PlaybackProgressTracker(
                 mediaId = item.mediaId,
                 isPodcast = isPodcast,
                 metadataDurationMs = (metadata?.duration ?: 0).coerceAtLeast(0) * 1000L,
+                episode = metadata?.takeIf { isPodcast }?.toEpisodeRef(),
             )
         if (isPodcast && reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
             scope.launch {
@@ -110,6 +116,7 @@ class PlaybackProgressTracker(
         ticker = null
         val current = tracked ?: return
         if (isPlaying) {
+            if (!current.started) current.episode?.let { PodcastRecents.record(context, it) }
             current.started = true
             ticker =
                 scope.launch {

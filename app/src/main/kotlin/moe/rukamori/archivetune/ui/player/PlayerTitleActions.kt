@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import moe.rukamori.archivetune.models.MediaMetadata
+import moe.rukamori.archivetune.podcast.albumRoute
 import moe.rukamori.archivetune.ui.component.BottomSheetState
 
 @Immutable
@@ -76,7 +77,7 @@ fun rememberPlayerTitleActions(
                         currentEntry?.destination?.route == "album/{albumId}" &&
                             currentEntry?.arguments?.getString("albumId") == album.id
                     if (!isSameAlbum) {
-                        navController.navigate("album/${album.id}")
+                        navController.navigate(albumRoute(album.id))
                     }
                 }
         }

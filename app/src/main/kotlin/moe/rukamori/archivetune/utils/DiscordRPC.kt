@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.utils
 
 import android.content.Context
+import moe.rukamori.archivetune.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.radio.isRadioMediaId
 import me.bush.translator.Language
 import me.bush.translator.Translator
@@ -462,11 +463,11 @@ class DiscordRPC(
 
     private fun Song.youtubeMusicUrl(): String? =
         song.id
-            .takeUnless { song.isLocal || it.isLocalMediaId() || (it.isTelegramMediaId() || it.isPlexMediaId() || it.isRadioMediaId()) }
+            .takeUnless { song.isLocal || it.isLocalMediaId() || (it.isTelegramMediaId() || it.isPlexMediaId() || it.isRadioMediaId() || it.isPodcastMediaId()) }
             ?.let { "https://music.youtube.com/watch?v=$it" }
 
     private fun Song.discordArtistMusicUrl(): String? {
-        if (song.isLocal || song.id.isLocalMediaId() || (song.id.isTelegramMediaId() || song.id.isPlexMediaId() || song.id.isRadioMediaId())) return null
+        if (song.isLocal || song.id.isLocalMediaId() || (song.id.isTelegramMediaId() || song.id.isPlexMediaId() || song.id.isRadioMediaId() || song.id.isPodcastMediaId())) return null
 
         return artists.firstNotNullOfOrNull { artist ->
             (artist.channelId ?: artist.id)

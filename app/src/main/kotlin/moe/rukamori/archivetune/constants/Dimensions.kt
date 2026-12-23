@@ -26,7 +26,7 @@ val NavigationBarHeight = 78.dp
 
 val FloatingNavigationBarHorizontalPadding = 24.dp
 val FloatingNavigationBarBottomPadding = 16.dp
-val FloatingNavigationBarMaxWidth = 360.dp
+val FloatingNavigationBarMaxWidth = 408.dp
 val MiniPlayerHeight = 70.dp
 val MiniPlayerCompactHeight = 64.dp
 val MiniPlayerBottomSpacing = 4.dp

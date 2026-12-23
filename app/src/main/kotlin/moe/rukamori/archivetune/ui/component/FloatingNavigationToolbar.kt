@@ -94,6 +94,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.Dispatchers
@@ -143,7 +144,10 @@ class NavigationBarBackdrop(
 
 val LocalNavigationBarBackdrop = compositionLocalOf<NavigationBarBackdrop?> { null }
 
-private val NavigationItemsMaxWidth = 360.dp
+private val NavigationItemsMaxWidth = 408.dp
+
+/** Five tabs: "Bibliothèque" must fit in a fifth of a small phone. */
+private val NavigationLabelSize = 10.5.sp
 private val NavigationItemVerticalPadding = 8.dp
 
 private val SukiSUBarHeight = 64.dp
@@ -775,6 +779,9 @@ fun FloatingNavigationToolbar(
                                             Text(
                                                 text = stringResource(screen.titleId),
                                                 maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Visible,
+                                                fontSize = NavigationLabelSize,
                                                 modifier = Modifier.offset(y = (-4).dp),
 
                                                 fontWeight = FontWeight.Normal,
@@ -785,6 +792,9 @@ fun FloatingNavigationToolbar(
                                             Text(
                                                 text = stringResource(screen.titleId),
                                                 maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Visible,
+                                                fontSize = NavigationLabelSize,
                                             )
                                         }
                                     }

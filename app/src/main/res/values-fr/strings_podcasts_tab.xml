@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="podcasts_tab">Balados</string>
+    <string name="podcasts_search_hint">Balado, sujet ou adresse RSS</string>
+    <string name="podcasts_for_you">Pour toi</string>
+    <string name="podcasts_discover">Découvrir</string>
+    <string name="podcasts_continue">Reprendre l’écoute</string>
+    <string name="podcasts_followed">Mes balados</string>
+    <string name="podcasts_new">Nouveaux épisodes</string>
+    <string name="podcasts_today">Aujourd’hui</string>
+    <string name="podcasts_this_week">Cette semaine</string>
+    <string name="podcasts_older">Plus tôt</string>
+    <string name="podcasts_no_new">Aucun nouvel épisode depuis 30 jours.</string>
+    <string name="podcasts_featured">À la une</string>
+    <string name="podcasts_themes">Thèmes</string>
+    <string name="podcasts_top">Les plus écoutés</string>
+    <string name="podcasts_quebec">Balados du Québec</string>
+    <string name="podcasts_results">Résultats</string>
+    <string name="podcasts_follow">Suivre</string>
+    <string name="podcasts_unfollow">Ne plus suivre</string>
+    <string name="podcasts_empty_title">Tes balados seront ici</string>
+    <string name="podcasts_empty_text">Suis un balado pour voir ses nouveaux épisodes et reprendre là où tu étais rendu.</string>
+    <string name="podcasts_failed">Les balados n’ont pas pu être chargés.</string>
+    <string name="podcasts_retry">Réessayer</string>
+    <string name="podcasts_nothing_found">Aucun balado trouvé.</string>
+    <string name="podcasts_open_address">Ouvrir cette adresse RSS</string>
+    <string name="podcasts_open_show">Voir le balado</string>
+    <string name="podcasts_filter_all">Tous</string>
+    <string name="podcasts_filter_unplayed">Non écoutés</string>
+    <string name="podcasts_filter_started">Commencés</string>
+    <string name="podcasts_sort_newest">Plus récents</string>
+    <string name="podcasts_sort_oldest">Plus anciens</string>
+    <string name="podcasts_filter_empty">Aucun épisode ici.</string>
+    <string name="podcasts_download">Télécharger l’épisode</string>
+    <string name="podcasts_downloaded">Téléchargé. Supprimer le téléchargement</string>
+    <string name="podcasts_feed_failed">Le flux de ce balado n’a pas pu être lu.</string>
+</resources>

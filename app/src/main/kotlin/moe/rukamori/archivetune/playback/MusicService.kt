@@ -444,6 +444,10 @@ import moe.rukamori.archivetune.plex.isPlexMediaId
 import moe.rukamori.archivetune.radio.RADIO_MEDIA_ID_SCHEME
 import moe.rukamori.archivetune.radio.RadioDataSource
 import moe.rukamori.archivetune.radio.RadioStreamResolver
+import moe.rukamori.archivetune.podcast.PODCAST_MEDIA_ID_SCHEME
+import moe.rukamori.archivetune.podcast.PodcastDataSource
+import moe.rukamori.archivetune.podcast.isPodcastMediaId
+import moe.rukamori.archivetune.podcast.podcastAudioUrl
 import moe.rukamori.archivetune.radio.isRadioMediaId
 import moe.rukamori.archivetune.utils.isLowDataModeActive
 import moe.rukamori.archivetune.utils.reportException
@@ -3755,7 +3759,7 @@ class MusicService :
                         }.getOrNull()
                     }
                 }
-                if (mediaId.isTelegramMediaId() || mediaId.isLocalMediaId() || mediaId.isSpotifyOnlyId() || mediaId.isRadioMediaId()) {
+                if (mediaId.isTelegramMediaId() || mediaId.isLocalMediaId() || mediaId.isSpotifyOnlyId() || mediaId.isRadioMediaId() || mediaId.isPodcastMediaId()) {
                     return@AutoMixAnalyzer null
                 }
                 runCatching {
@@ -5958,7 +5962,7 @@ class MusicService :
         mediaId: String,
         playbackData: YTPlayerUtils.PlaybackData? = null,
     ) {
-        if (mediaId.isRadioMediaId()) return
+        if (mediaId.isRadioMediaId() || mediaId.isPodcastMediaId()) return
         val song = database.song(mediaId).first()
         val mediaMetadata =
             withContext(Dispatchers.Main) {
@@ -6251,7 +6255,7 @@ class MusicService :
         val currentMediaId = currentMediaMetadata.id
         if (currentSong.value?.song?.isLocal == true ||
             currentMediaId.isLocalMediaId() ||
-            (currentMediaId.isTelegramMediaId() || currentMediaId.isPlexMediaId() || currentMediaId.isRadioMediaId())
+            (currentMediaId.isTelegramMediaId() || currentMediaId.isPlexMediaId() || currentMediaId.isRadioMediaId() || currentMediaId.isPodcastMediaId())
         ) {
             return
         }
@@ -7621,7 +7625,7 @@ class MusicService :
         }
 
     private suspend fun registerRemotePlaybackHistory(mediaId: String): Boolean {
-        if (mediaId.isRadioMediaId()) return false
+        if (mediaId.isRadioMediaId() || mediaId.isPodcastMediaId()) return false
         if (!dataStore.get(SyncPlaybackToYouTubeHistoryKey, true)) {
             Timber.tag("MusicService").d("Skipping remote YouTube history for %s (sync disabled)", mediaId)
             return false
@@ -7988,7 +7992,7 @@ class MusicService :
 
     private fun maybeAddSmartShuffleSuggestion(seedMediaId: String?) {
         val seed = seedMediaId?.trim()?.takeIf { it.isNotBlank() } ?: return
-        if (seed.isLocalMediaId() || (seed.isTelegramMediaId() || seed.isPlexMediaId() || seed.isRadioMediaId())) return
+        if (seed.isLocalMediaId() || (seed.isTelegramMediaId() || seed.isPlexMediaId() || seed.isRadioMediaId() || seed.isPodcastMediaId())) return
         smartShuffleTransitions++
         val every = dataStore.get(SmartShuffleEveryKey, SMART_SHUFFLE_EVERY).coerceIn(2, 8)
         if (smartShuffleTransitions % every != 0) return
@@ -8050,7 +8054,7 @@ class MusicService :
         }
         nextMediaItemPrefetchJob?.cancel()
 
-        if (mediaId.isLocalMediaId() || (mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId())) return
+        if (mediaId.isLocalMediaId() || (mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId() || mediaId.isPodcastMediaId())) return
 
         val prefetchAuthFingerprint = YouTube.currentPlaybackAuthState().streamCacheFingerprint
         if (playbackUrlCache[mediaId]?.isValidFor(
@@ -9224,6 +9228,15 @@ class MusicService :
         val tidalProgressiveDashFactory = TidalProgressiveDashDataSource.Factory(mediaOkHttpClient)
         val soundCloudHlsFactory = SoundCloudHlsDataSource.Factory(mediaOkHttpClient)
         val radioFactory = RadioDataSource.Factory()
+        val podcastFactory = PodcastDataSource.Factory()
+        // Downloads first. Nothing goes in the song cache: many hosts insert other ads at each request.
+        val podcastCachedFactory =
+            CacheDataSource
+                .Factory()
+                .setCache(downloadCache)
+                .setUpstreamDataSourceFactory(podcastFactory)
+                .setCacheWriteDataSinkFactory(null)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
         val deezerFactory =
             CacheDataSource
@@ -9268,6 +9281,7 @@ class MusicService :
                 soundCloudHlsFactory = soundCloudHlsFactory,
                 echoFactory = if (bypassCache) echoUncachedFactory else echoFactory,
                 radioFactory = radioFactory,
+                podcastFactory = if (bypassCache) podcastFactory else podcastCachedFactory,
             ).also { it.addTransferListener(PlaybackLoadActivity) }
         }
     }
@@ -9500,6 +9514,9 @@ class MusicService :
             val streamUrl =
                 runCatching { RadioStreamResolver.resolve(mediaItem.mediaId) }.getOrNull() ?: return mediaItem
             return mediaItem.buildUpon().setUri(streamUrl).build()
+        }
+        if (mediaItem.mediaId.isPodcastMediaId()) {
+            return mediaItem.buildUpon().setUri(podcastAudioUrl(mediaItem.mediaId)).build()
         }
         if (castMediaId.isPlexMediaId() || uri.scheme.equals(moe.rukamori.archivetune.plex.PLEX_MEDIA_ID_SCHEME, true)) {
             val plexId = if (castMediaId.isPlexMediaId()) castMediaId else uri.toString()
@@ -9752,7 +9769,7 @@ class MusicService :
     }
 
     fun refreshSourcesForSong(mediaId: String) {
-        if (mediaId.isLocalMediaId() || (mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId())) return
+        if (mediaId.isLocalMediaId() || (mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId() || mediaId.isPodcastMediaId())) return
         scope.launch(Dispatchers.IO) {
             evictDirectStreamCache(mediaId)
 
@@ -9980,7 +9997,7 @@ class MusicService :
         isPrefetch: Boolean = false,
         mode: SourceResolveMode = SourceResolveMode.NORMAL,
     ): DataSpec? {
-        if (mediaId.isLocalMediaId() || (mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId())) {
+        if (mediaId.isLocalMediaId() || (mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId() || mediaId.isPodcastMediaId())) {
             Timber.tag("MusicService").d("Multi-source skip: %s is a local/telegram media id", mediaId)
             return null
         }
@@ -11654,7 +11671,7 @@ class MusicService :
 
     private fun prefersStudioAudio(mediaId: String): Boolean =
         !mediaId.isLocalMediaId() &&
-            !(mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId()) &&
+            !(mediaId.isTelegramMediaId() || mediaId.isPlexMediaId() || mediaId.isRadioMediaId() || mediaId.isPodcastMediaId()) &&
             dataStore.get(HideVideoKey, true) &&
             !UserChosenClips.contains(mediaId) &&
             isMusicVideoPlayback(mediaId)
@@ -12544,6 +12561,7 @@ class MusicService :
             normalizedScheme == "android.resource" ||
             normalizedScheme == "telegram" ||
             normalizedScheme == RADIO_MEDIA_ID_SCHEME ||
+            normalizedScheme == PODCAST_MEDIA_ID_SCHEME ||
             normalizedScheme == DeezerCrypto.SCHEME ||
             normalizedScheme == TidalAudioProvider.PROGRESSIVE_DASH_SCHEME ||
             normalizedScheme == SoundCloudAudioProvider.HLS_SCHEME ||
@@ -12779,6 +12797,7 @@ class MusicService :
         private val soundCloudHlsFactory: DataSource.Factory,
         private val echoFactory: DataSource.Factory,
         private val radioFactory: DataSource.Factory,
+        private val podcastFactory: DataSource.Factory,
     ) : DataSource {
         private val transferListeners = mutableListOf<TransferListener>()
         private var delegate: DataSource? = null
@@ -12810,6 +12829,8 @@ class MusicService :
                 ) {
                     // Live radio (and its HLS playlists/segments): uncached, never through the song resolver.
                     radioFactory
+                } else if (normalizedScheme == PODCAST_MEDIA_ID_SCHEME) {
+                    podcastFactory
                 } else if (normalizedScheme == "telegram") {
                     telegramFactory
                 } else if (normalizedScheme == DeezerCrypto.SCHEME) {
@@ -13822,7 +13843,7 @@ class MusicService :
     private fun String?.isRemotePresenceId(): Boolean {
         val id = this?.trim()?.takeIf { it.isNotBlank() } ?: return false
         return !id.isLocalMediaId() &&
-            !(id.isTelegramMediaId() || id.isPlexMediaId() || id.isRadioMediaId()) &&
+            !(id.isTelegramMediaId() || id.isPlexMediaId() || id.isRadioMediaId() || id.isPodcastMediaId()) &&
             !id.startsWith("LOCAL_ARTIST_") &&
             !id.startsWith("LA") &&
             !id.contains("privately_owned_artist", ignoreCase = true)

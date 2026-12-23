@@ -77,6 +77,9 @@ import moe.rukamori.archivetune.audiosource.SongSourceQobuzTrackId
 import moe.rukamori.archivetune.constants.SongSourceOverrideKey
 import moe.rukamori.archivetune.constants.SongSourceQobuzBackupVideoIdKey
 import moe.rukamori.archivetune.constants.SongSourceQobuzTrackIdKey
+import moe.rukamori.archivetune.podcast.PODCAST_MEDIA_ID_SCHEME
+import moe.rukamori.archivetune.podcast.PodcastDataSource
+import moe.rukamori.archivetune.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.utils.AuthScopedCacheValue
 import moe.rukamori.archivetune.utils.PoolAccountManager
 import moe.rukamori.archivetune.utils.PreferenceStore
@@ -306,6 +309,8 @@ class DownloadUtil
         )
 
         fun currentSourceDownloadTarget(mediaId: String): DownloadTarget {
+            // An episode has one source, its publisher.
+            if (mediaId.isPodcastMediaId()) return DownloadTarget(DownloadSource.YOUTUBE_MUSIC, mediaId, emptyList())
             val songPrefs = readSongSourcePreferences(mediaId)
             val overrideSource = songPrefs.overrideSource
                 ?.let(::downloadSourceForAudioSource)
@@ -526,6 +531,8 @@ class DownloadUtil
 
         private val plexDownloadDataSourceFactory = moe.rukamori.archivetune.plex.PlexDataSource.Factory(context)
 
+        private val podcastDownloadDataSourceFactory = PodcastDataSource.Factory()
+
         private val deezerDownloadDataSourceFactory =
             CacheDataSource
                 .Factory()
@@ -549,6 +556,7 @@ class DownloadUtil
                     telegramFactory = telegramDataSourceFactory,
                     deezerFactory = deezerDownloadDataSourceFactory,
                     plexFactory = plexDownloadDataSourceFactory,
+                    podcastFactory = podcastDownloadDataSourceFactory,
                 )
             }
 
@@ -689,6 +697,7 @@ class DownloadUtil
             }
 
         suspend fun prewarmSongForDownload(mediaId: String): String? {
+            if (mediaId.isPodcastMediaId()) return null
             if (PoolAccountManager.isEnabled) {
                 runCatching {
                     kotlinx.coroutines.withTimeout(POOL_REFRESH_TIMEOUT_MS) {
@@ -1232,6 +1241,7 @@ class DownloadUtil
             private val telegramFactory: DataSource.Factory,
             private val deezerFactory: DataSource.Factory,
             private val plexFactory: DataSource.Factory,
+            private val podcastFactory: DataSource.Factory,
         ) : DataSource {
             private val transferListeners = mutableListOf<TransferListener>()
             private var delegate: DataSource? = null
@@ -1247,6 +1257,7 @@ class DownloadUtil
                     when (scheme) {
                         "telegram" -> telegramFactory
                         moe.rukamori.archivetune.plex.PLEX_MEDIA_ID_SCHEME -> plexFactory
+                        PODCAST_MEDIA_ID_SCHEME -> podcastFactory
                         DeezerCrypto.SCHEME -> deezerFactory
                         else -> youtubeFactory
                     }

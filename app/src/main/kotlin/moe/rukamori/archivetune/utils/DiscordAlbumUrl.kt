@@ -8,12 +8,13 @@
 package moe.rukamori.archivetune.utils
 
 import moe.rukamori.archivetune.db.entities.Song
+import moe.rukamori.archivetune.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.radio.isRadioMediaId
 import moe.rukamori.archivetune.telegram.isTelegramMediaId
 import moe.rukamori.archivetune.plex.isPlexMediaId
 
 internal fun Song.discordAlbumMusicUrl(): String? =
-    if (song.isLocal || song.id.isLocalMediaId() || (song.id.isTelegramMediaId() || song.id.isPlexMediaId() || song.id.isRadioMediaId())) {
+    if (song.isLocal || song.id.isLocalMediaId() || (song.id.isTelegramMediaId() || song.id.isPlexMediaId() || song.id.isRadioMediaId() || song.id.isPodcastMediaId())) {
         null
     } else {
         album

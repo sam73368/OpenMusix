@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.playback
 
 import android.content.ContentResolver
+import moe.rukamori.archivetune.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.radio.isRadioMediaId
 import android.content.Context
 import android.net.Uri
@@ -1846,7 +1847,7 @@ class MediaLibrarySessionCallback
                                     database.checkInPlaylist(playlistId, currentSongId) == 0 &&
                                     (
                                         playlistEntity.browseId == null ||
-                                            !(currentSongId.isLocalMediaId() || (currentSongId.isTelegramMediaId() || currentSongId.isPlexMediaId() || currentSongId.isRadioMediaId()))
+                                            !(currentSongId.isLocalMediaId() || (currentSongId.isTelegramMediaId() || currentSongId.isPlexMediaId() || currentSongId.isRadioMediaId() || currentSongId.isPodcastMediaId()))
                                     )
                             if (canAddCurrentSong) {
                                 add(
@@ -2290,7 +2291,7 @@ class MediaLibrarySessionCallback
                 val browseId = playlist.playlist.browseId
                 val setVideoId =
                     if (browseId != null) {
-                        if (songId.isLocalMediaId() || (songId.isTelegramMediaId() || songId.isPlexMediaId() || songId.isRadioMediaId())) return@withContext false
+                        if (songId.isLocalMediaId() || (songId.isTelegramMediaId() || songId.isPlexMediaId() || songId.isRadioMediaId() || songId.isPodcastMediaId())) return@withContext false
                         YouTube.addToPlaylist(browseId, songId).getOrNull() ?: return@withContext false
                     } else {
                         null
