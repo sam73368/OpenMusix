@@ -27,16 +27,12 @@ import kotlin.coroutines.cancellation.CancellationException
 data class AlbumView(
     val replacements: Map<String, AlbumItem> = emptyMap(),
     val overrides: Map<String, ArtistAlbumGrouping.Override> = emptyMap(),
-    val otherVersions: List<AlbumItem> = emptyList(),
 ) {
     fun apply(albums: List<AlbumItem>): List<AlbumItem> = albums.map { replacements[it.id] ?: it }.distinctBy { it.id }
 
     fun newestFirst(albums: List<AlbumItem>): List<AlbumItem> = ArtistAlbumGrouping.newestFirst(apply(albums), overrides)
 
-    fun groups(albums: List<AlbumItem>): List<ArtistAlbumGrouping.Group> = ArtistAlbumGrouping.group(
-            ArtistAlbumGrouping.withEditions(albums, replacements, otherVersions),
-            ArtistAlbumGrouping.withOtherVersions(overrides, otherVersions),
-        )
+    fun groups(albums: List<AlbumItem>): List<ArtistAlbumGrouping.Group> = ArtistAlbumGrouping.group(apply(albums), overrides)
 }
 
 val ArtistAlbumGrouping.Kind.label: String
@@ -47,7 +43,6 @@ val ArtistAlbumGrouping.Kind.label: String
             ArtistAlbumGrouping.Kind.COMPILATIONS -> "Compilations"
             ArtistAlbumGrouping.Kind.EPS -> "EP"
             ArtistAlbumGrouping.Kind.SINGLES -> "Singles"
-            ArtistAlbumGrouping.Kind.OTHER_VERSIONS -> "Autres versions"
         }
 
 fun <T : YTItem> List<T>.cleanForDisplay(): List<T> = filterVideo().dropCleanTwins()
@@ -79,7 +74,6 @@ fun rememberAlbumView(
                 AlbumView(
                     edition.replacements,
                     ArtistAlbumGrouping.withEditionBases(musicBrainz, edition.baseOf),
-                    edition.otherVersions,
                 )
         }
         publish()
