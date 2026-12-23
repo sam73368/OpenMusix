@@ -106,18 +106,29 @@ def start(route):
 adb("shell", "cmd", "uimode", "night", "yes")
 adb("shell", "monkey", "-p", PKG, "1")
 time.sleep(30)
-for _ in range(25):
-    if MODE == "tv":
-        texts = [n.get("text") for n in nodes()]
-        if any(w in texts for w in ("Next", "Skip for now", "Start listening")):
-            adb("shell", "input", "dpad", "keyevent", "KEYCODE_DPAD_CENTER")
-            time.sleep(3)
-            continue
-        break
-    if any(n.get("text") in ("Library", "Bibliothèque") for n in nodes()):
-        break
-    if not tap("Next", "Suivant", "Continue", "Skip for now", "Passer pour l'instant", "Start listening", "Commencez à écouter", "Later", "Not now", "Close"):
-        time.sleep(5)
+STEPS = ("Next", "Suivant", "Continue", "Continuer", "Skip for now", "Passer pour l'instant", "Start listening", "Commencez à écouter", "Later", "Plus tard", "Not now", "Pas maintenant", "Close", "Fermer", "Dismiss")
+
+
+def onboard():
+    clear = 0
+    for _ in range(40):
+        labels = [n.get("text") or n.get("content-desc") for n in nodes()]
+        if any(x in labels for x in STEPS):
+            clear = 0
+            if MODE == "tv" and any(w in labels for w in ("Next", "Skip for now", "Start listening")):
+                adb("shell", "input", "dpad", "keyevent", "KEYCODE_DPAD_CENTER")
+                time.sleep(3)
+            else:
+                tap(*STEPS)
+        else:
+            clear += 1
+            if clear == 3:
+                print("onboarded", labels[:12])
+                return
+            time.sleep(4)
+
+
+onboard()
 start("library")
 shot("00")
 print(adb("shell", f"run-as {PKG} ls -la databases"))
@@ -128,9 +139,7 @@ except Exception as e:
 if MODE == "phone":
     print(adb("shell", "cmd", "locale", "set-app-locales", PKG, "--user", "0", "--locales", "fr-CA"))
 start("library")
-LATER = ("Plus tard", "Pas maintenant", "Fermer", "Later", "Not now", "Close", "Dismiss")
-tap(*LATER)
-tap(*LATER)
+onboard()
 time.sleep(12)
 shot("01")
 if MODE == "phone":

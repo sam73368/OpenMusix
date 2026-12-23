@@ -207,6 +207,7 @@ private fun TopBarAction(
 internal fun LibraryCategoryChips(
     selected: LibraryFilter?,
     chipToFocus: LibraryFilter?,
+    onChipFocused: () -> Unit,
     playlistsCount: Int,
     albumsCount: Int,
     artistsCount: Int,
@@ -222,10 +223,10 @@ internal fun LibraryCategoryChips(
             CategoryChip(stringResource(R.string.playlists), playlistsCount, false) { onSelect(LibraryFilter.PLAYLISTS) }
         }
         item(key = LibraryFilter.SONGS) {
-            CategoryChip(stringResource(R.string.songs), null, selected == LibraryFilter.SONGS, chipToFocus == LibraryFilter.SONGS) { onSelect(LibraryFilter.SONGS) }
+            CategoryChip(stringResource(R.string.songs), null, selected == LibraryFilter.SONGS, chipToFocus == LibraryFilter.SONGS, onChipFocused) { onSelect(LibraryFilter.SONGS) }
         }
         item(key = LibraryFilter.ALBUMS) {
-            CategoryChip(stringResource(R.string.albums), albumsCount, selected == LibraryFilter.ALBUMS, chipToFocus == LibraryFilter.ALBUMS) { onSelect(LibraryFilter.ALBUMS) }
+            CategoryChip(stringResource(R.string.albums), albumsCount, selected == LibraryFilter.ALBUMS, chipToFocus == LibraryFilter.ALBUMS, onChipFocused) { onSelect(LibraryFilter.ALBUMS) }
         }
         item(key = LibraryFilter.ARTISTS) {
             CategoryChip(stringResource(R.string.artists), artistsCount, false) { onSelect(LibraryFilter.ARTISTS) }
@@ -244,6 +245,7 @@ private fun CategoryChip(
     count: Int?,
     isSelected: Boolean,
     takesFocus: Boolean = false,
+    onFocused: () -> Unit = {},
     onClick: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -251,6 +253,7 @@ private fun CategoryChip(
         if (takesFocus) {
             withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
+            onFocused()
         }
     }
     val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground

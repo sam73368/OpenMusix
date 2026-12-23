@@ -173,6 +173,7 @@ fun LibraryScreen(
         LibraryCategoryChips(
             selected = selected,
             chipToFocus = chipToFocus,
+            onChipFocused = { chipToFocus = null },
             playlistsCount = playlistsCount,
             albumsCount = albums.size,
             artistsCount = artists.size,
