@@ -10,8 +10,6 @@ packages:
   YouTubeKit:
     url: https://github.com/alexeichhorn/YouTubeKit
     from: "0.4.0"
-  OnnxRuntime:
-    path: ../OnnxRuntime
 settings:
   base:
     MARKETING_VERSION: "22.1"
@@ -26,7 +24,8 @@ targets:
       - path: ../../native/karaoke
     dependencies:
       - package: YouTubeKit
-      - package: OnnxRuntime
+      - framework: ../build/onnxruntime/onnxruntime.xcframework
+        embed: false
       - sdk: CoreML.framework
     info:
       path: iosApp/Info.plist
