@@ -162,7 +162,7 @@ fun FloatingNavBar(
     val shape = RoundedCornerShape(28.dp)
     val color = if (scheme.background == Color.Black) Color.Black else scheme.surfaceContainer
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val width = ((maxWidth - 24.dp) * 0.94f).coerceAtMost(408.dp)
+        val width = (maxWidth - 24.dp).coerceAtMost(600.dp)
         val labelSize = navLabelSize((width - 12.dp) / navItems.size)
         Row(
             modifier =

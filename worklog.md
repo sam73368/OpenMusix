@@ -8115,7 +8115,15 @@ Work Log:
 Stage Summary: version 24.0, notes in release-notes/24.0.md.
 
 ---
-Task ID: LIBRARY-SECTIONS-24.5
+Task ID: NAV-WIDTH-24.1
+Agent: Claude (Samy's fork)
+Task: Samy: make the bottom bar span the whole screen.
+Work Log:
+- Default width 100 % between the mini player's 12 dp margins, cap raised from 408 to 600 dp. New preference name, so a width saved or reset at 80 % for four tabs does not stay. Same on iPhone.
+Stage Summary: version 24.1, notes in release-notes/24.1.md.
+
+---
+Task ID: LIBRARY-SECTIONS-24.6
 Agent: Claude (Samy's fork)
 Task: Samy: the Library main page was redone but its sub-sections had not changed; improve each of them.
 Work Log:
@@ -8123,4 +8131,4 @@ Work Log:
 - Bugs found on the way: an empty period in My top hid the period selector, Local files showed its title three times, Downloads used a pager that traps the D-pad on TV.
 - My top no longer fetches a canvas video for its first song.
 - iPhone: same parts in `LibraryParts.kt`, new Songs page, history entries now keep the time they were played.
-Stage Summary: version 24.5, notes in release-notes/24.5.md.
+Stage Summary: version 24.6, notes in release-notes/24.6.md.

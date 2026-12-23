@@ -144,7 +144,6 @@ class NavigationBarBackdrop(
 
 val LocalNavigationBarBackdrop = compositionLocalOf<NavigationBarBackdrop?> { null }
 
-private val NavigationItemsMaxWidth = 408.dp
 
 private val NavigationItemVerticalPadding = 8.dp
 
@@ -621,7 +620,7 @@ fun FloatingNavigationToolbar(
                     Row(
                         modifier =
                             Modifier
-                                .widthIn(max = NavigationItemsMaxWidth)
+                                .widthIn(max = FloatingNavigationBarMaxWidth)
                                 .fillMaxWidth()
                                 .fillMaxHeight()
                                 .padding(

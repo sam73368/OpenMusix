@@ -3862,8 +3862,8 @@ class MainActivity : ComponentActivity() {
                                                         Modifier
                                                             .align(Alignment.BottomCenter)
                                                             .padding(
-                                                                start = navBarHorizontalPadding,
-                                                                end = navBarHorizontalPadding,
+                                                                start = NavigationBarHorizontalPadding,
+                                                                end = NavigationBarHorizontalPadding,
                                                                 bottom = bottomInset + floatingBarsBottomPadding,
                                                             ),
                                                     isSelected = { screen ->
@@ -3889,8 +3889,8 @@ class MainActivity : ComponentActivity() {
                                                     Modifier
                                                         .align(Alignment.BottomCenter)
                                                         .padding(
-                                                            start = navBarHorizontalPadding,
-                                                            end = navBarHorizontalPadding,
+                                                            start = NavigationBarHorizontalPadding,
+                                                            end = NavigationBarHorizontalPadding,
                                                             bottom = bottomInset + floatingBarsBottomPadding,
                                                         ).height(navVisibleHeight),
                                                 isSelected = { screen ->
