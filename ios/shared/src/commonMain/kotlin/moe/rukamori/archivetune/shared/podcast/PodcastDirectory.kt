@@ -149,15 +149,23 @@ class PodcastDirectory(
                     .map { publisher ->
                         async {
                             gate.withPermit {
-                                val url = PodcastCatalog.searchUrl(publisher.term, "CA", byPublisher = true, limit = 100)
-                                text(url)?.let(PodcastCatalog::parseShows)?.filter { publisher.owns(it.show.author) }
+                                publisher.terms
+                                    .mapNotNull { term ->
+                                        text(PodcastCatalog.searchUrl(term, "CA", byPublisher = true, limit = 200))?.let(PodcastCatalog::parseShows)
+                                    }.takeIf { it.isNotEmpty() }
+                                    ?.flatten()
+                                    ?.distinctBy { it.show.id }
+                                    ?.filter { publisher.owns(it.show.author) }
                             }
                         }
                     }.awaitAll()
             }
         // A list with holes would be kept for hours: better to try again.
         if (found.count { it == null } > found.size / 2) return null
-        return PodcastCatalog.interleave(found.filterNotNull()).map { it.show }
+        // The shows still going first: a publisher's list keeps those that ended years ago.
+        val since = platform.now() / 1000L - ACTIVE_SECONDS
+        val (active, ended) = found.filterNotNull().map { shows -> shows.partition { it.updatedAt >= since } }.unzip()
+        return (PodcastCatalog.interleave(active) + PodcastCatalog.interleave(ended)).map { it.show }.distinctBy { it.id }
     }
 
     suspend fun search(
@@ -275,6 +283,7 @@ class PodcastDirectory(
         const val FEED_LIFE_MS = 10 * 60_000L
         const val LATEST_LIFE_MS = 30 * 60_000L
         const val NEW_EPISODE_SECONDS = 30 * 86_400L
+        const val ACTIVE_SECONDS = 45 * 86_400L
         const val LATEST_CACHE = "podcasts_latest.json"
     }
 }

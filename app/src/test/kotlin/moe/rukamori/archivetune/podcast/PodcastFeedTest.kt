@@ -113,6 +113,29 @@ class PodcastFeedTest {
     }
 
     @Test
+    fun quebecListsActiveShowsFirst() {
+        fun page(vararg shows: String) = shows.joinToString(",", """{"results":[""", "]}")
+
+        fun show(
+            id: Int,
+            author: String,
+            last: String,
+        ) = """{"collectionId":$id,"collectionName":"$id","artistName":"$author","feedUrl":"https://a/$id","releaseDate":"$last"}"""
+        val pages =
+            PodcastCatalog.quebecPublishers.flatMap { it.terms }.associate { term ->
+                PodcastCatalog.searchUrl(term, "CA", byPublisher = true, limit = 200) to
+                    when (term) {
+                        "Radio-Canada" -> page(show(1, "Radio-Canada", "2019-01-01T00:00:00Z"), show(2, "Radio-Canada", "2026-12-22T10:00:00Z"))
+                        "QUB" -> page(show(3, "QUB radio", "2026-12-20T10:00:00Z"), show(4, "Un autre", "2026-12-20T10:00:00Z"))
+                        "QUB radio" -> page(show(3, "QUB radio", "2026-12-20T10:00:00Z"), show(5, "QUB radio", "2026-12-20T10:00:00Z"))
+                        else -> page()
+                    }
+            }
+        val directory = PodcastDirectory(FakePlatform(pages, time = 1_798_000_000_000L))
+        runBlocking { assertEquals(listOf("2", "3", "5", "1"), directory.chart(PodcastArea.QUEBEC, null)?.map { it.title }) }
+    }
+
+    @Test
     fun recognizesAnAddress() {
         assertEquals("https://a.example/feed", PodcastCatalog.typedFeed(" https://a.example/feed "))
         assertEquals("https://a.example/feed", PodcastCatalog.typedFeed("feed://a.example/feed"))

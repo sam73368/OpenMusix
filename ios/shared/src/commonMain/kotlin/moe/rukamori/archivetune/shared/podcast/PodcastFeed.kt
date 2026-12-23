@@ -417,11 +417,13 @@ object PodcastCatalog {
     data class Found(
         val collectionId: String,
         val show: PodcastShow,
+        /** Date of its last episode, in seconds since 1970. */
+        val updatedAt: Long = 0L,
     )
 
-    /** [term] is searched among the authors; an author must contain one of [names] (lower case). */
+    /** [terms] are searched among the authors; an author must contain one of [names] (lower case). */
     class Publisher(
-        val term: String,
+        val terms: List<String>,
         private vararg val names: String,
     ) {
         fun owns(author: String): Boolean = names.any { it in author.lowercase() }
@@ -430,14 +432,19 @@ object PodcastCatalog {
     /** Publishers whose shows make the Québec page: Apple has no chart for Québec. */
     val quebecPublishers =
         listOf(
-            Publisher("Radio-Canada", "radio-canada", "ohdio"),
-            Publisher("QUB", "qub"),
-            Publisher("98.5", "98.5", "cogeco"),
-            Publisher("La Presse", "la presse"),
-            Publisher("Télé-Québec", "télé-québec"),
-            Publisher("Le Devoir", "le devoir"),
-            Publisher("URBANIA", "urbania"),
-            Publisher("Savoir média", "savoir média", "savoir media"),
+            Publisher(listOf("Radio-Canada"), "radio-canada", "ohdio"),
+            // One search gives a hundred shows at most, QUB has more.
+            Publisher(listOf("QUB", "QUB radio"), "qub"),
+            Publisher(listOf("Cogeco"), "cogeco"),
+            Publisher(listOf("La Presse"), "la presse"),
+            Publisher(listOf("Télé-Québec"), "télé-québec"),
+            Publisher(listOf("Le Devoir"), "le devoir"),
+            Publisher(listOf("URBANIA"), "urbania"),
+            Publisher(listOf("Savoir média"), "savoir média", "savoir media"),
+            Publisher(listOf("BPM Sports"), "bpm sports"),
+            Publisher(listOf("Transistor Média"), "transistor média"),
+            Publisher(listOf("Magnéto"), "magnéto"),
+            Publisher(listOf("Mike Ward"), "mike ward"),
         )
 
     fun searchUrl(
@@ -482,6 +489,7 @@ object PodcastCatalog {
                                 PodcastTheme.entries.firstOrNull { it.genreId == id }?.name
                             },
                     ),
+                updatedAt = PodcastDates.parse(entry.text("releaseDate")),
             )
         }.distinctBy { it.show.id }
     }
