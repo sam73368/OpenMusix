@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -126,6 +127,9 @@ private fun PodcastFeed.shownEpisodes(
 
 /** Under this many episodes, looking is faster than typing. */
 private const val SEARCHABLE_EPISODES = 12
+
+/** How far the page scrolls before the show's name passes under the bar. */
+private val TitleOffset = 256.dp
 
 private enum class EpisodeFilter(
     val label: String,
@@ -228,7 +232,10 @@ fun PodcastScreen(
     }
 
     val listState = rememberLazyListState()
-    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    val titleAt = with(LocalDensity.current) { TitleOffset.roundToPx() }
+    val scrolled by remember(titleAt) {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > titleAt }
+    }
     val strength = animateFloatAsState(if (scrolled) 0.45f else 1f, tween(400))
     // The newest episode stands out while the list starts with it.
     val newestShown = filter == EpisodeFilter.ALL && !oldestFirst && search.isBlank()

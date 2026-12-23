@@ -72,6 +72,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -190,8 +191,11 @@ private fun PodcastScreenContent(
     onPlayEpisode: (String, Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    // The bar only covers the page once its cover and title have scrolled away.
-    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    // The bar covers the page once the show's name reaches it.
+    val titleAt = with(LocalDensity.current) { TitleOffset.roundToPx() }
+    val scrolled by remember(titleAt) {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > titleAt }
+    }
     val strength = animateFloatAsState(if (scrolled) 0.45f else 1f, tween(400), label = "podcastLight")
     val tv = LocalTvLayout.current
     val waited = remember { state is PodcastScreenState.Loading }
@@ -923,6 +927,9 @@ private fun PodcastTopAppBar(
 }
 
 private const val PaginationThreshold = 4
+
+/** How far the page scrolls before the show's name passes under the bar. */
+private val TitleOffset = 256.dp
 
 /** Under this many episodes, looking is faster than typing. */
 private const val SearchableEpisodes = 12
