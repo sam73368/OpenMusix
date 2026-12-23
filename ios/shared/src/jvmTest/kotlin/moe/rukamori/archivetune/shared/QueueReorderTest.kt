@@ -59,6 +59,7 @@ class QueueReorderTest {
         runComposeUiTest {
             val songs = songs("a", "b", "c", "d")
             var move: QueueMove? = null
+            mainClock.autoAdvance = false
             setContent {
                 val list = rememberLazyListState()
                 val reorder = rememberQueueReorder(list, songs, itemsAbove = 2)
@@ -70,14 +71,15 @@ class QueueReorderTest {
                     }
                 }
             }
+            mainClock.advanceTimeByFrame()
             val handle = onAllNodesWithContentDescription("Déplacer", useUnmergedTree = true)[0]
             handle.performTouchInput { down(center) }
             repeat(10) {
                 handle.performTouchInput { moveBy(Offset(0f, 14f)) }
-                waitForIdle()
+                mainClock.advanceTimeByFrame()
             }
             onAllNodesWithContentDescription("Déplacer", useUnmergedTree = true)[0].performTouchInput { up() }
-            waitForIdle()
+            mainClock.advanceTimeByFrame()
             assertEquals(QueueMove(0, 2), move)
         }
 }
