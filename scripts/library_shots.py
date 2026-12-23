@@ -233,12 +233,12 @@ else:
         start(route)
         focus(name + " start")
         shot(name)
-        for k in "DOWN RIGHT RIGHT DOWN RIGHT DOWN DOWN RIGHT LEFT LEFT".split():
+        for k in "DOWN RIGHT DOWN DOWN DOWN".split():
             adb("shell", "input", "dpad", "keyevent", f"KEYCODE_DPAD_{k}")
             time.sleep(1)
             focus(f"{name} {k}")
         shot(name + "-b")
-        for k in "UP UP UP UP UP".split():
+        for k in "UP UP UP UP UP UP RIGHT".split():
             adb("shell", "input", "dpad", "keyevent", f"KEYCODE_DPAD_{k}")
             time.sleep(1)
         focus(f"{name} back up")
