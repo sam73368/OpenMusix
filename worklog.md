@@ -8064,3 +8064,16 @@ Work Log:
 - iPhone: `setEqualizer` gets `enabled && !karaoke`.
 - Test: `KaraokeSoundPauseTest`. Not tried on a device.
 Stage Summary: version 22.7, notes in release-notes/22.7.md.
+
+---
+Task ID: PODCASTS-23.2
+Agent: Claude (Samy's fork)
+Task: A podcasts tab in the bottom bar, on phone, TV and iPhone, clear despite the amount of content.
+Work Log:
+- Catalog from Apple's public podcast search and charts, episodes from each show's own RSS feed. Rules in AGENTS.md ("Podcasts tab").
+- Follows, new episodes, resume, per-show speed, downloads. YouTube Music shows keep working in the same show page.
+- Québec has no chart at Apple: the list is built from 12 publishers, active shows (last 45 days) first. "98.5" matched a Boston station, "Cogeco" does not.
+- Checked against the live catalog from CI (the sandbox cannot reach Apple): 233 Québec shows before widening, QUB nearly complete (about 98), Radio-Canada only 15 shows with their latest 10 or so episodes; the rest of OHdio has no public feed. All but one of 40 feeds parsed, audio addresses answered.
+- TV crawl: page, search, show page, playback and download button work with the remote. Fixed there: title over the show page, show name shown twice, focus lost when coming back from a show.
+- Tests: `PodcastFeedTest` on both sides, `LivePodcastTest`, podcast pictures in `ScreenPicturesTest`. Not tried on a real phone or iPhone.
+Stage Summary: version 23.2, notes in release-notes/23.2.md.

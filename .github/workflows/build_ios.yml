@@ -72,14 +72,6 @@ jobs:
         if: failure()
         run: python3 .github/scripts/annotate_build_log.py "$RUNNER_TEMP/gradle-jvm.log"
 
-      - name: TEMP show screens
-        if: always()
-        run: |
-          grep -rhoE "(PROBE|screen podcasts|screen balad|::notice title=live-podcasts).*" ios/shared/build/test-results/jvmTest/*.xml || true
-          for f in ios/shared/build/screens/sheet.jpg $(ls ios/shared/build/screens/*balado*.png); do
-            echo "PICTURE-START $(basename "$f")"; base64 -w 4000 "$f"; echo "PICTURE-END"
-          done
-
   build:
     uses: ./.github/workflows/ios_app.yml
     with:
