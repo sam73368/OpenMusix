@@ -33,7 +33,11 @@ import kotlinx.coroutines.runBlocking
 import moe.rukamori.archivetune.innertube.SearchFilter
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.AlbumItem
+import moe.rukamori.archivetune.innertube.models.ArtistItem
+import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.automix.AutoMixPlan
+import moe.rukamori.archivetune.shared.library.FollowedArtist
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.platform.ArtworkPixelsCallback
@@ -178,6 +182,7 @@ class ScreenPicturesTest {
             }
         val library = LibraryStore(InMemoryStorage())
         songs.take(8).forEach(library::recordPlay)
+        fillLibrary(library, songs)
         val player = PlayerController(SilentEngine(), MainScope())
         SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 10.minutes, Density(2f)).runTest {
             mainClock.autoAdvance = false
@@ -197,7 +202,8 @@ class ScreenPicturesTest {
             }
             tapBack()
             tapBack()
-            picture("bibliotheque", steps = 40) { tapTab("Bibliothèque") }
+            picture("bibliotheque", steps = 60) { tapTab("Bibliothèque") }
+            picture("bibliotheque-suite", steps = 60) { onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeUp() } }
             picture("balados", steps = 240) { tapTab("Balados") }
             picture("balados-themes", steps = 60) {
                 onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Thèmes"))).performTouchInput { swipeUp() }
@@ -257,6 +263,18 @@ class ScreenPicturesTest {
             assertNotEquals(before, after)
             assertEquals(songs[1].id, player.currentSong?.id)
         }
+    }
+
+    private fun fillLibrary(
+        library: LibraryStore,
+        songs: List<SongItem>,
+    ) = runBlocking {
+        songs.take(6).forEach(library::toggleLike)
+        YouTube.search("Orelsan", SearchFilter.FILTER_ALBUM).getOrNull()?.items.orEmpty().filterIsInstance<AlbumItem>().take(5).forEach(library::toggleAlbum)
+        YouTube.search("Stromae", SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty().filterIsInstance<ArtistItem>().take(5).forEach {
+            library.toggleArtist(FollowedArtist(it.id, it.title, it.thumbnail))
+        }
+        YouTube.search("Chanson française", SearchFilter.FILTER_COMMUNITY_PLAYLIST).getOrNull()?.items.orEmpty().filterIsInstance<PlaylistItem>().take(5).forEach(library::togglePlaylist)
     }
 
     private fun SkikoComposeUiTest.tapBack() {
