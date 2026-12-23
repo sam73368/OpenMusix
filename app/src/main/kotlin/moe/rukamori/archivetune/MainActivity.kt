@@ -1582,6 +1582,21 @@ class MainActivity : ComponentActivity() {
                         focusSearchInput()
                     }
 
+                    var searchSourceToRestore by rememberSaveable { mutableStateOf<SearchSource?>(null) }
+                    val openLibrarySearch: () -> Unit = {
+                        if (searchSource != SearchSource.LOCAL) {
+                            searchSourceToRestore = searchSource
+                            searchSource = SearchSource.LOCAL
+                        }
+                        openSearch()
+                    }
+                    LaunchedEffect(active) {
+                        if (!active) {
+                            searchSourceToRestore?.let { searchSource = it }
+                            searchSourceToRestore = null
+                        }
+                    }
+
                     val onSearch: (String) -> Unit = { rawQuery ->
                         val query = rawQuery.trim()
                         if (query.isNotEmpty()) {
@@ -1599,6 +1614,7 @@ class MainActivity : ComponentActivity() {
 
                     val selectSearchSource: (SearchSource, SearchProvider) -> Unit = { scope, provider ->
                         searchSource = scope
+                        searchSourceToRestore = null
                         if (scope == SearchSource.ONLINE) {
                             searchProvider = provider
                         }
@@ -3272,14 +3288,15 @@ class MainActivity : ComponentActivity() {
                                                                         translationY =
                                                                             (1f - libraryTitleSlideFraction) * -32.dp.toPx()
                                                                     },
-                                                            contentAlignment = Alignment.Center,
+                                                            contentAlignment = Alignment.CenterStart,
                                                         ) {
                                                             Text(
                                                                 text = stringResource(R.string.library),
+                                                                modifier = Modifier.padding(start = 4.dp),
                                                                 color = MaterialTheme.colorScheme.onBackground,
                                                                 fontWeight = FontWeight.Bold,
-                                                                fontSize = 38.sp,
-                                                                lineHeight = 44.sp,
+                                                                fontSize = 32.sp,
+                                                                lineHeight = 40.sp,
                                                                 letterSpacing = (-0.5).sp,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis,
@@ -3293,6 +3310,13 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 },
                                                 actions = {
+                                                    if (isLibraryRoute && !isTvDevice) {
+                                                        moe.rukamori.archivetune.ui.screens.library.LibraryTopBarActions(
+                                                            visible = libraryTitleRevealed,
+                                                            titleAlpha = { libraryTitleAlpha },
+                                                            onSearch = openLibrarySearch,
+                                                        )
+                                                    }
                                                     val showSettingsBadge = BuildConfig.UPDATER_AVAILABLE &&
                                                         latestUpdateChannel == effectiveUpdateChannel &&
                                                         Updater.isUpdateAvailable(latestVersionName, BuildConfig.VERSION_NAME)

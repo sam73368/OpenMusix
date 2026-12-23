@@ -98,7 +98,7 @@ import androidx.compose.runtime.setValue
 @Composable
 fun LibraryAlbumsScreen(
     navController: NavController,
-    onDeselect: () -> Unit,
+    header: @Composable () -> Unit,
     viewModel: LibraryAlbumsViewModel = hiltViewModel(),
 ) {
     val menuState = LocalMenuState.current
@@ -165,6 +165,8 @@ fun LibraryAlbumsScreen(
                         top = systemBarsTopPadding + AppBarHeight + LibraryHeaderContentPadding,
                     ),
         ) {
+            header()
+
             Row(
                 modifier =
                     Modifier

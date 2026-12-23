@@ -45,6 +45,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.LaunchedEffect
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,9 +76,12 @@ import moe.rukamori.archivetune.constants.LibraryFilter
 import moe.rukamori.archivetune.constants.ShowSpotifyPlaylistsKey
 import moe.rukamori.archivetune.constants.ShowTagsInLibraryKey
 import moe.rukamori.archivetune.db.entities.TagEntity
+import moe.rukamori.archivetune.spotify.SpotifyLibraryViewModel
 import moe.rukamori.archivetune.ui.component.TagsManagementDialog
+import moe.rukamori.archivetune.ui.tv.LocalTvLayout
 import moe.rukamori.archivetune.utils.rememberEnumPreference
 import moe.rukamori.archivetune.utils.rememberPreference
+import moe.rukamori.archivetune.viewmodels.LibraryMixViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -87,7 +91,11 @@ internal val LibraryPullToRefreshIndicatorOffset = 0.dp
 val LocalLibraryTitleReveal = staticCompositionLocalOf { mutableStateOf(false) }
 
 @Composable
-fun LibraryScreen(navController: NavController) {
+fun LibraryScreen(
+    navController: NavController,
+    mixViewModel: LibraryMixViewModel = hiltViewModel(),
+    spotifyLibraryViewModel: SpotifyLibraryViewModel = hiltViewModel(),
+) {
     val defaultFilter by rememberEnumPreference(ChipSortTypeKey, LibraryFilter.LIBRARY)
     val database = LocalDatabase.current
     val (selectedTagIds, onSelectedTagIdsChange) = rememberPlaylistTagFilterState(database)
@@ -97,7 +105,7 @@ fun LibraryScreen(navController: NavController) {
     var showTagsManagementDialog by rememberSaveable { mutableStateOf(false) }
     val activeSelectedTagIds = if (showTagsInLibrary) selectedTagIds else emptySet()
     val libraryFilters =
-        remember(showSpotifyPlaylists) {
+        remember {
             listOf(
                 LibraryFilter.LIBRARY,
                 LibraryFilter.SONGS,
@@ -120,22 +128,70 @@ fun LibraryScreen(navController: NavController) {
             initialPage = lastSelectedPage,
         ) { libraryFilters.size }
 
+    val isTv = LocalTvLayout.current
+    val libraryTitleReveal = LocalLibraryTitleReveal.current
+    var chipToFocus by remember { mutableStateOf<LibraryFilter?>(null) }
+
     LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage != lastSelectedPage) {
+        if (!isTv && pagerState.currentPage != lastSelectedPage) {
             lastSelectedPage = pagerState.currentPage
         }
     }
 
     val coroutineScope = rememberCoroutineScope()
-    BackHandler(enabled = pagerState.currentPage != 0) {
-        coroutineScope.launch {
-            pagerState.animateScrollToPage(0)
+    val openPage: (LibraryFilter) -> Unit = { filter ->
+        val target = libraryFilters.indexOf(filter).coerceAtLeast(0)
+        if (isTv) {
+            chipToFocus = libraryFilters[if (target == 0) lastSelectedPage else target]
+            libraryTitleReveal.value = true
+            lastSelectedPage = target
+        } else {
+            coroutineScope.launch { pagerState.animateScrollToPage(target) }
         }
+    }
+    val currentPage = if (isTv) lastSelectedPage else pagerState.currentPage
+    BackHandler(enabled = currentPage != 0) { openPage(LibraryFilter.LIBRARY) }
+
+    val scrollToTop =
+        navController.currentBackStackEntry
+            ?.savedStateHandle
+            ?.getStateFlow("scrollToTop", false)
+            ?.collectAsStateWithLifecycle()
+    LaunchedEffect(scrollToTop?.value) {
+        if (scrollToTop?.value == true && currentPage != 0) {
+            openPage(LibraryFilter.LIBRARY)
+            navController.currentBackStackEntry?.savedStateHandle?.set("scrollToTop", false)
+        }
+    }
+
+    val playlists by mixViewModel.playlists.collectAsStateWithLifecycle()
+    val artists by mixViewModel.artists.collectAsStateWithLifecycle()
+    val albums by mixViewModel.albums.collectAsStateWithLifecycle()
+    val spotifyPlaylists by spotifyLibraryViewModel.playlists.collectAsStateWithLifecycle()
+    val playlistsCount = remember(playlists) { playlists.count { it.isShownInLibrary() } }
+    val categoryChips: @Composable (LibraryFilter?) -> Unit = { selected ->
+        LibraryCategoryChips(
+            selected = selected,
+            chipToFocus = chipToFocus,
+            onChipFocused = { chipToFocus = null },
+            playlistsCount = playlistsCount,
+            albumsCount = albums.size,
+            artistsCount = artists.size,
+            spotifyCount = if (showSpotifyPlaylists) spotifyPlaylists.size else null,
+            onSelect = { filter ->
+                when (filter) {
+                    LibraryFilter.PLAYLISTS -> navController.navigate("library_playlists")
+                    LibraryFilter.ARTISTS -> navController.navigate("library_artists")
+                    LibraryFilter.SPOTIFY -> navController.navigate("library_spotify_playlists")
+                    selected -> openPage(LibraryFilter.LIBRARY)
+                    else -> openPage(filter)
+                }
+            },
+        )
     }
 
     val libraryHazeState = LocalLibraryHazeState.current
 
-    val libraryTitleReveal = LocalLibraryTitleReveal.current
     val titleRevealScrollConnection =
         remember(libraryTitleReveal) {
 
@@ -177,7 +233,7 @@ fun LibraryScreen(navController: NavController) {
             Modifier
                 .fillMaxSize()
                 .let { m -> if (libraryHazeState != null) m.hazeSource(libraryHazeState) else m }
-                .nestedScroll(titleRevealScrollConnection),
+                .then(if (isTv) Modifier else Modifier.nestedScroll(titleRevealScrollConnection)),
     ) {
 
         Column(
@@ -191,95 +247,59 @@ fun LibraryScreen(navController: NavController) {
                         ),
                     ),
         ) {
-            val coroutineScope = rememberCoroutineScope()
-
             Box(
                 modifier =
                     Modifier
                         .weight(1f)
                         .fillMaxWidth(),
             ) {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
-                ) { page ->
-                when (libraryFilters.getOrElse(page) { LibraryFilter.LIBRARY }) {
-                    LibraryFilter.LIBRARY -> {
-                        LibraryMixScreen(
-                            navController = navController,
-                            filterContent =
-                                if (showTagsInLibrary) {
-                                    {
-                                        PlaylistTagFilterRow(
-                                            tags = allTags,
-                                            selectedTagIds = selectedTagIds,
-                                            onSelectedTagIdsChange = onSelectedTagIdsChange,
-                                            onManageTagsClick = { showTagsManagementDialog = true },
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            selectedTagIds = activeSelectedTagIds,
-                            showSpotify = showSpotifyPlaylists,
-                            onTabSelected = { targetFilter ->
-                                coroutineScope.launch {
-                                    val targetPage = libraryFilters.indexOf(targetFilter)
-                                    pagerState.animateScrollToPage(targetPage.takeIf { it >= 0 } ?: 0)
-                                }
-                            },
-                        )
-                    }
+                val pageContent: @Composable (Int) -> Unit = { page ->
+                    when (libraryFilters.getOrElse(page) { LibraryFilter.LIBRARY }) {
+                        LibraryFilter.SONGS -> {
+                            LibrarySongsScreen(
+                                navController = navController,
+                                header = { categoryChips(LibraryFilter.SONGS) },
+                            )
+                        }
 
-                    LibraryFilter.SONGS -> {
-                        LibrarySongsScreen(
-                            navController = navController,
-                            onDeselect = {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(0)
-                                }
-                            },
-                        )
-                    }
+                        LibraryFilter.ALBUMS -> {
+                            LibraryAlbumsScreen(
+                                navController = navController,
+                                header = { categoryChips(LibraryFilter.ALBUMS) },
+                            )
+                        }
 
-                    LibraryFilter.ALBUMS -> {
-                        LibraryAlbumsScreen(
-                            navController = navController,
-                            onDeselect = {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(0)
-                                }
-                            },
-                        )
-                    }
-
-                    else -> {
-                        LibraryMixScreen(
-                            navController = navController,
-                            filterContent =
-                                if (showTagsInLibrary) {
-                                    {
-                                        PlaylistTagFilterRow(
-                                            tags = allTags,
-                                            selectedTagIds = selectedTagIds,
-                                            onSelectedTagIdsChange = onSelectedTagIdsChange,
-                                            onManageTagsClick = { showTagsManagementDialog = true },
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            selectedTagIds = activeSelectedTagIds,
-                            showSpotify = showSpotifyPlaylists,
-                            onTabSelected = { targetFilter ->
-                                coroutineScope.launch {
-                                    val targetPage = libraryFilters.indexOf(targetFilter)
-                                    pagerState.animateScrollToPage(targetPage.takeIf { it >= 0 } ?: 0)
-                                }
-                            },
-                        )
+                        else -> {
+                            LibraryMixScreen(
+                                navController = navController,
+                                categoryChips = { categoryChips(null) },
+                                tagFilter =
+                                    if (showTagsInLibrary && allTags.isNotEmpty()) {
+                                        {
+                                            PlaylistTagFilterRow(
+                                                tags = allTags,
+                                                selectedTagIds = selectedTagIds,
+                                                onSelectedTagIdsChange = onSelectedTagIdsChange,
+                                                onManageTagsClick = { showTagsManagementDialog = true },
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                selectedTagIds = activeSelectedTagIds,
+                                onShowAlbums = { openPage(LibraryFilter.ALBUMS) },
+                                viewModel = mixViewModel,
+                            )
+                        }
                     }
                 }
+                if (isTv) {
+                    pageContent(lastSelectedPage)
+                } else {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page -> pageContent(page) }
                 }
             }
         }
@@ -299,7 +319,7 @@ internal fun PlaylistTagFilterRow(
             modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp),
-        contentPadding = PaddingValues(horizontal = 24.dp),
+        contentPadding = PaddingValues(horizontal = LibraryPageGutter),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

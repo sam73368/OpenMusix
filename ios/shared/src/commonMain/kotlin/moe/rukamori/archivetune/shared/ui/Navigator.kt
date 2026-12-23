@@ -44,7 +44,7 @@ enum class LibrarySection(
     ARTISTS("Artistes"),
     ALBUMS("Albums"),
     LIKED("Favoris"),
-    DOWNLOADS("Hors Ligne"),
+    DOWNLOADS("Hors ligne"),
     PLEX("Plex"),
     YOUTUBE("YouTube Music"),
     TOP("Mon top 50"),
