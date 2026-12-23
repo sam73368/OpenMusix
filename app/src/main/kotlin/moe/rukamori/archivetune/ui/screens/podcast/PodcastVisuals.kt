@@ -63,12 +63,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.size.Precision
 import kotlinx.coroutines.delay
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.podcast.EpisodeProgress
 import moe.rukamori.archivetune.podcast.PodcastTheme
 import moe.rukamori.archivetune.podcast.podcastCover
 import moe.rukamori.archivetune.ui.screens.HomeShimmerBox
+import moe.rukamori.archivetune.ui.tv.LocalTvLayout
 import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
 import moe.rukamori.archivetune.ui.tv.tvFocusRing
 
@@ -181,6 +183,9 @@ internal fun MeltedCover(
                 .Builder(context)
                 .data(podcastCover(url, 100))
                 .size(MELTED_PIXELS)
+                // Else the cache may answer with the full cover, already read for the page.
+                .precision(Precision.EXACT)
+                .memoryCacheKey("melted:$url")
                 .build()
         }
     AsyncImage(
@@ -201,6 +206,7 @@ internal fun AmbientBackdrop(
     strength: () -> Float,
     modifier: Modifier = Modifier,
 ) {
+    val tv = LocalTvLayout.current
     Box(
         modifier =
             modifier
@@ -220,6 +226,13 @@ internal fun AmbientBackdrop(
                         ),
                         blendMode = BlendMode.DstIn,
                     )
+                    // The page stops at the TV's safe margin: the light fades before it.
+                    if (tv) {
+                        drawRect(
+                            Brush.horizontalGradient(0.8f to Color.Black, 1f to Color.Transparent),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
                 },
     ) {
         Crossfade(targetState = artwork to tint, animationSpec = tween(700), label = "podcastBackdrop") { (cover, color) ->

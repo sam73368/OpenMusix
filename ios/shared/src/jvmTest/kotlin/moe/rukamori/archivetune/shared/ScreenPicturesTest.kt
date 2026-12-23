@@ -12,10 +12,8 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -205,17 +203,9 @@ class ScreenPicturesTest {
             picture("bibliotheque", steps = 60) { tapTab("Bibliothèque") }
             picture("bibliotheque-suite", steps = 60) { onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeUp() } }
             picture("balados", steps = 240) { tapTab("Balados") }
-            picture("balados-suite", steps = 90) {
-                onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Thèmes"))).performTouchInput { swipeUp() }
-            }
-            picture("balados-theme", steps = 90) { onAllNodesWithText("Humour").onFirst().performClick() }
+            picture("balados-theme", steps = 90) { onAllNodesWithText("Actualités").onFirst().performClick() }
             tapBack()
-            picture("balados-etageres", steps = 90) {
-                onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput {
-                    swipeUp()
-                    swipeUp()
-                }
-            }
+            picture("balados-suite", steps = 60) { runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(PODCAST_SHELVES) } }
             val shows = (PodcastsModel.shared.featured.value as? ShowsState.Loaded)?.shows.orEmpty()
             println("screen podcasts: ${shows.size} shows, ${shows.take(5).map { it.title }}")
             picture("balados-canada", steps = 240) {
@@ -303,6 +293,9 @@ class ScreenPicturesTest {
         const val DRAG_STEPS = 12
         const val DRAG_STEP = 30f
         const val STEP_MS = 50L
+
+        // Under the spotlight and the themes.
+        const val PODCAST_SHELVES = 5
         const val POSITION_MS = 42_000L
     }
 }

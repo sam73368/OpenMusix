@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -191,6 +193,15 @@ private fun PodcastScreenContent(
     // The bar only covers the page once its cover and title have scrolled away.
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val strength = animateFloatAsState(if (scrolled) 0.45f else 1f, tween(400), label = "podcastLight")
+    val tv = LocalTvLayout.current
+    val waited = remember { state is PodcastScreenState.Loading }
+    val playRequester = remember { FocusRequester() }
+    if (tv && waited && state is PodcastScreenState.Success) {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { playRequester.requestFocus() }
+        }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         AmbientBackdrop(
             artwork = (state as? PodcastScreenState.Success)?.uiState?.thumbnailUrl,
@@ -200,7 +211,8 @@ private fun PodcastScreenContent(
         )
         when (state) {
             PodcastScreenState.Loading -> {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                // Holds the remote's focus, which would go to the rail on an empty page.
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center).then(if (tv) Modifier.focusable() else Modifier))
             }
 
             PodcastScreenState.Empty -> {
@@ -227,6 +239,7 @@ private fun PodcastScreenContent(
                 PodcastSuccessContent(
                     uiState = state.uiState,
                     listState = listState,
+                    playRequester = playRequester,
                     onLoadMore = onLoadMore,
                     onPlayEpisode = onPlayEpisode,
                 )
@@ -234,7 +247,7 @@ private fun PodcastScreenContent(
         }
 
         // The remote has its own Back key, and the rail leads home.
-        if (!LocalTvLayout.current) {
+        if (!tv) {
             PodcastTopAppBar(
                 title = (state as? PodcastScreenState.Success)?.uiState?.title.orEmpty().takeIf { scrolled }.orEmpty(),
                 opaque = scrolled,
@@ -257,6 +270,7 @@ private fun PodcastScreenContent(
 private fun PodcastSuccessContent(
     uiState: PodcastUiState,
     listState: LazyListState,
+    playRequester: FocusRequester,
     onLoadMore: () -> Unit,
     onPlayEpisode: (String, Boolean) -> Unit,
 ) {
@@ -344,6 +358,7 @@ private fun PodcastSuccessContent(
                 followed = isFollowed,
                 speed = if (tv || showKey == null) null else speeds[showKey] ?: 1f,
                 tv = tv,
+                playRequester = playRequester,
                 onPlay = playShow,
                 onSpeed = { speed -> showKey?.let { PodcastSpeeds.set(context, it, speed) } },
                 onToggleFollow = {
@@ -443,6 +458,7 @@ private fun ShowHeader(
     followed: Boolean,
     speed: Float?,
     tv: Boolean,
+    playRequester: FocusRequester,
     onPlay: () -> Unit,
     onSpeed: (Float) -> Unit,
     onToggleFollow: () -> Unit,
@@ -459,11 +475,11 @@ private fun ShowHeader(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 32.dp, top = topPadding + 24.dp, bottom = 16.dp),
         ) {
-            PodcastArtwork(cover, 200.dp, 24.dp, Modifier.shadow(16.dp, RoundedCornerShape(24.dp)))
+            PodcastArtwork(cover, 176.dp, 24.dp, Modifier.shadow(16.dp, RoundedCornerShape(24.dp)))
             Column(Modifier.weight(1f)) {
                 ShowTexts(uiState, details, TextAlign.Start)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 16.dp)) {
-                    Pill(true, playLabel, true, icon = if (playing) R.drawable.pause else R.drawable.play, onClick = onPlay)
+                    Pill(true, playLabel, true, Modifier.focusRequester(playRequester), icon = if (playing) R.drawable.pause else R.drawable.play, onClick = onPlay)
                     Pill(
                         selected = false,
                         text = stringResource(if (followed) R.string.podcasts_followed_state else R.string.podcasts_follow),

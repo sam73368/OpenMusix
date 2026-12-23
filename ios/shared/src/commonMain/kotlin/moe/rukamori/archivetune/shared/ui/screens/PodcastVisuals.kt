@@ -61,6 +61,7 @@ import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import coil3.size.Precision
 import moe.rukamori.archivetune.shared.podcast.EpisodeProgress
 import moe.rukamori.archivetune.shared.podcast.PodcastTheme
 import moe.rukamori.archivetune.shared.podcast.podcastCover
@@ -139,6 +140,9 @@ internal fun MeltedCover(
                 .Builder(context)
                 .data(podcastCover(url, 100))
                 .size(MELTED_PIXELS)
+                // Else the cache may answer with the full cover, already read for the page.
+                .precision(Precision.EXACT)
+                .memoryCacheKey("melted:$url")
                 .build()
         }
     AsyncImage(

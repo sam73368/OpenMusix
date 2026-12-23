@@ -866,7 +866,7 @@ private fun WallCover(
             maxLines = 2,
             minLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = if (tv) 8.dp else 4.dp, end = if (tv) 8.dp else 4.dp, top = 8.dp, bottom = 4.dp),
         )
     }
 }

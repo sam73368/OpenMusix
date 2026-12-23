@@ -780,6 +780,8 @@ internal fun CoverCard(
     onFocus: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    // The remote's ring hugs the card: the text keeps clear of it.
+    val inset = if (tv) 8.dp else 4.dp
     Column(Modifier.width(size).returnFocus(tv, returnTo, returnKey).podcastClickable(tv, 18.dp, onFocus, onClick)) {
         PodcastArtwork(show.artwork, size, 18.dp)
         Text(
@@ -787,7 +789,7 @@ internal fun CoverCard(
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+            modifier = Modifier.padding(start = inset, end = inset, top = 8.dp),
         )
         Text(
             text = show.author,
@@ -795,7 +797,7 @@ internal fun CoverCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = inset, end = inset, bottom = if (tv) 8.dp else 4.dp),
         )
     }
 }

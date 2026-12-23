@@ -60,7 +60,7 @@ jobs:
         if: always()
         run: |
           set +e; find shots -size -5k -delete
-          montage shots/*.png -tile 4x -geometry 1100x1100\>+8+8 -background black sheet.jpg
+          montage shots/*.png -tile 4x -geometry 800x1600\>+8+8 -background black sheet.jpg
           convert sheet.jpg -quality 72 sheet.jpg; ls -la sheet.jpg shots
           echo "B64BEGIN sheet"; base64 -w 4000 sheet.jpg; echo; echo "B64END"
           if true; then for f in none; do [ -f shots/$f.png ] || continue; convert shots/$f.png -quality 88 $f.jpg; echo "B64BEGIN $f"; base64 -w 4000 $f.jpg; echo "B64END"; done; fi
