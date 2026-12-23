@@ -8064,3 +8064,15 @@ Work Log:
 - iPhone: `setEqualizer` gets `enabled && !karaoke`.
 - Test: `KaraokeSoundPauseTest`. Not tried on a device.
 Stage Summary: version 22.7, notes in release-notes/22.7.md.
+
+---
+Task ID: KARAOKE-22.8
+Agent: Claude (Samy's fork)
+Task: Samy: karaoke is awful, choppy, and the song loses a lot of quality.
+Work Log:
+- 22.6 was tuned on voice level and SDR only. A new measure (how much each octave of the output moves against the music, frame to frame, in dB) shows the problem: 21.1 mode 0.91, 22.6 filter 1.60. It also took 5 to 11 dB out of centred instruments on three of five mixes.
+- New tuning: the decision follows the song with a time constant of about 100 ms, no more drum and per-moment rules, at most 80 % of the common sound, only 130 Hz to 9.5 kHz, half strength in near mono recordings. Movement 0.68. SDR on the two real songs 6.2 to 7.5 and 10.4 to 10.2. Price: the voice goes down 8 and 12 dB there instead of 12 and 31.
+- Same results after a 128 kbit/s Opus round trip.
+- Skip silence sits after the filter in the chain and could cut passages left almost empty: paused during karaoke. Not confirmed as something Samy had on.
+- `vocal_filter_test.cpp` checks steadiness and cymbals; both checks fail on the 22.6 filter. Not tried on a device.
+Stage Summary: version 22.8, notes in release-notes/22.8.md.
