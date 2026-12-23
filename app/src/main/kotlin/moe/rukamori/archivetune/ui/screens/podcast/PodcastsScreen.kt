@@ -211,9 +211,14 @@ fun PodcastsScreen(
     LaunchedEffect(Unit) { opened = null }
     val openShow: (String, PodcastShow) -> Unit = { from, show ->
         opened = "${from}_${show.id}"
+        chosenPage = forYou
         navController.navigate(podcastRoute(show.id))
     }
-    val toggleFollow: (PodcastShow) -> Unit = { followedJson = PodcastLists.toggle(followedJson, it) }
+    // A first follow must not swap the page under the finger.
+    val toggleFollow: (PodcastShow) -> Unit = {
+        chosenPage = forYou
+        followedJson = PodcastLists.toggle(followedJson, it)
+    }
     val play: (PodcastEpisodeRef, List<PodcastEpisodeRef>) -> Unit = { episode, following ->
         if (nowPlaying?.id == episode.id) {
             playerConnection.player.togglePlayPause()

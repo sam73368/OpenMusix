@@ -119,7 +119,15 @@ fun PodcastsScreen(
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val openShow: (PodcastShow) -> Unit = { navigator.push(Screen.Podcast(it.id)) }
+    val openShow: (PodcastShow) -> Unit = {
+        model.forYou.value = forYou
+        navigator.push(Screen.Podcast(it.id))
+    }
+    // A first follow must not swap the page under the finger.
+    val toggleFollow: (PodcastShow) -> Unit = {
+        model.forYou.value = forYou
+        library.toggle(it)
+    }
     val play: (PodcastEpisodeRef, List<PodcastEpisodeRef>) -> Unit = { episode, following ->
         player.playShow((listOf(episode) + following).distinctBy { it.id }.map { it.toSongItem() }, 0, episode.showTitle)
     }
@@ -137,7 +145,7 @@ fun PodcastsScreen(
         val found = results
         if (found != null) {
             title("results", "Résultats")
-            shows("results", found, ranked = false, followedIds, onRetry = { model.onQueryChange(query) }, openShow, library::toggle)
+            shows("results", found, ranked = false, followedIds, onRetry = { model.onQueryChange(query) }, openShow, toggleFollow)
             return@LazyColumn
         }
 
@@ -222,7 +230,7 @@ fun PodcastsScreen(
             followedIds = followedIds,
             onRetry = { if (theme == null) model.showArea(area) else model.showTheme(theme) },
             onOpen = openShow,
-            onToggleFollow = library::toggle,
+            onToggleFollow = toggleFollow,
         )
     }
 }

@@ -151,8 +151,8 @@ RADIO_REGION_KEYS = ["RIGHT", "DOWN", "RIGHT", "CENTER", "RIGHT", "CENTER", "LEF
 
 # Podcasts tab on TV: rail -> list, Discover, countries, featured shows, a theme, the list, a show's page.
 PODCAST_KEYS = ["RIGHT", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "RIGHT", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "CENTER", "DOWN", "DOWN", "DOWN", "DOWN", "CENTER", "RIGHT", "LEFT", "BACK", "BACK"]
-# Follow a show, come back on it, open a theme, then the "For you" page.
-PODCAST_FOLLOW_KEYS = ["RIGHT", "DOWN", "DOWN", "DOWN", "CENTER", "RIGHT", "CENTER", "BACK", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "UP", "UP", "UP", "UP", "LEFT", "CENTER", "DOWN", "DOWN", "DOWN", "CENTER"]
+# Follow a show, come back on it, pick a theme, open one of its shows, come back, then the "For you" page.
+PODCAST_FOLLOW_KEYS = ["RIGHT", "DOWN", "DOWN", "DOWN", "CENTER", "RIGHT", "CENTER", "BACK", "RIGHT", "DOWN", "CENTER", "DOWN", "DOWN", "DOWN", "CENTER", "BACK", "UP", "UP", "UP", "UP", "UP", "UP", "LEFT", "CENTER", "DOWN", "CENTER", "BACK"]
 
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),
