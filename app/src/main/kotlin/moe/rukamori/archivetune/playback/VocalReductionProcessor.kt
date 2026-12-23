@@ -5,6 +5,7 @@ package moe.rukamori.archivetune.playback
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
+import moe.rukamori.archivetune.playback.dsp.BitPerfectRuntime
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -104,6 +105,7 @@ private fun createNativeFilter(sampleRate: Int): VocalFilter? =
  */
 internal class VocalReductionProcessor(
     private val createFilter: (Int) -> VocalFilter? = ::createNativeFilter,
+    private val bypassed: () -> Boolean = { BitPerfectRuntime.chainBypassActive },
 ) : BaseAudioProcessor() {
     private var filter: VocalFilter? = null
 
@@ -113,7 +115,7 @@ internal class VocalReductionProcessor(
     private var samples: ByteBuffer = EMPTY_SAMPLES
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
-        if (moe.rukamori.archivetune.playback.dsp.BitPerfectRuntime.chainBypassActive) {
+        if (bypassed()) {
             AudioProcessor.AudioFormat.NOT_SET
         } else if ((inputAudioFormat.encoding == C.ENCODING_PCM_16BIT || inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) &&
             inputAudioFormat.channelCount == 2 && inputAudioFormat.sampleRate > 0

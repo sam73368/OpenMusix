@@ -50,7 +50,7 @@ class VocalReductionProcessorTest {
     }
 
     private val filters = mutableListOf<DelayFilter>()
-    private val processor = VocalReductionProcessor { DelayFilter().also(filters::add) }
+    private val processor = VocalReductionProcessor(createFilter = { DelayFilter().also(filters::add) }, bypassed = { false })
     private val output = mutableListOf<Int>()
     private var next = 0
 
