@@ -7,7 +7,6 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -25,11 +24,10 @@ import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.scrobble.LocalScrobble
 import moe.rukamori.archivetune.shared.settings.LocalSettings
-import moe.rukamori.archivetune.shared.settings.design
 import moe.rukamori.archivetune.shared.theme.ThemeCatalog
+import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.SettingsPage
 import moe.rukamori.archivetune.shared.ui.SigningInfoCard
 import moe.rukamori.archivetune.shared.ui.SigningStatus
@@ -52,114 +50,159 @@ fun SettingsPageScreen(
     var confirmDeleteDownloads by remember { mutableStateOf(false) }
     var confirmClearHistory by remember { mutableStateOf(false) }
 
-    LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = page.title, onBack = navigator::back) }
+    SettingsLayout(page.title, navigator::back, contentPadding) {
         when (page) {
             SettingsPage.ACCOUNT -> {
                 item { AccountCard() }
                 item { PlexAccountCard() }
             }
             SettingsPage.APPEARANCE -> {
-                item { ActionRow("Thème", "${ThemeCatalog.label(settings.themeId)} · ${ThemeCatalog.darkMode(settings.darkMode).label}") { navigator.push(Screen.Themes) } }
-                item { ActionRow("Style du lecteur", settings.design.label) { navigator.push(Screen.PlayerLook) } }
-                item {
-                    SwitchRow(
-                        title = "Pochettes animées (Canvas)",
-                        subtitle = "Remplace la pochette du lecteur immersif par la vidéo de l'album, quand Apple Music en a une. Utilise plus de données.",
-                        checked = settings.canvas,
-                        onChange = { value -> settingsStore.update { it.copy(canvas = value) } },
-                    )
+                settingsGroup("Sections") {
+                    row { ActionRow("Thème", "${ThemeCatalog.label(settings.themeId)} · ${ThemeCatalog.darkMode(settings.darkMode).label}", icon = AppIcons.Swatches) { navigator.push(Screen.Themes) } }
+                    row { ActionRow("Lecteur", "Style du lecteur, arrière-plan et curseurs", icon = AppIcons.MusicNote) { navigator.push(Screen.PlayerLook) } }
                 }
-                item {
-                    SwitchRow(
-                        title = "Bouton des paroles",
-                        subtitle = "Afficher le bouton des paroles dans le lecteur.",
-                        checked = settings.showLyricsButton,
-                        onChange = { value -> settingsStore.update { it.copy(showLyricsButton = value) } },
-                    )
+                settingsGroup("Accueil") {
+                    row {
+                        SwitchRow(
+                            title = "Mode minimal",
+                            subtitle = "Masque toutes les sections de l'accueil sauf Écoutés récemment, Continuez à écouter et Performances en direct.",
+                            checked = settings.minimalHome,
+                            icon = AppIcons.Home,
+                        ) { value -> settingsStore.update { it.copy(minimalHome = value) } }
+                    }
+                    row {
+                        ChoiceRow("Onglet ouvert par défaut", "", tabChoices, settings.startTab, AppIcons.NavBar) { value ->
+                            settingsStore.update { it.copy(startTab = value) }
+                        }
+                    }
                 }
-                item { ActionRow("Onglet de départ et taille", "Aussi les gestes de balayage.") { navigator.push(Screen.PlaybackSettings) } }
+                settingsGroup("Divers") {
+                    row {
+                        SwitchRow(
+                            title = "Afficher le nombre de vues",
+                            subtitle = "Affiche le nombre de vues YouTube Music à côté de l'artiste de chaque chanson. Les nombres sont chargés en arrière-plan puis gardés ; en mode faible consommation, seulement en Wi-Fi.",
+                            checked = settings.showViewCounts,
+                            icon = AppIcons.TrendingUp,
+                        ) { value -> settingsStore.update { it.copy(showViewCounts = value) } }
+                    }
+                    row {
+                        ChoiceRow("Échelle de l'interface", "Ajuste la taille de tous les éléments.", scaleChoices, settings.uiScale, AppIcons.TextFields) { value ->
+                            settingsStore.update { it.copy(uiScale = value) }
+                        }
+                    }
+                    row {
+                        SwitchRow(
+                            title = "Bouton des paroles",
+                            subtitle = "Afficher le bouton des paroles dans le lecteur.",
+                            checked = settings.showLyricsButton,
+                            icon = AppIcons.Lyrics,
+                        ) { value -> settingsStore.update { it.copy(showLyricsButton = value) } }
+                    }
+                }
             }
             SettingsPage.PLAYBACK -> {
-                item { ActionRow("Lecture et navigation", "Fondu, Automix, file d'attente et gestes.") { navigator.push(Screen.PlaybackSettings) } }
-                item { ActionRow("Égaliseur", if (EqualizerStore.shared.settings.value.enabled) "Activé" else "Désactivé") { navigator.push(Screen.Equalizer) } }
-                item {
-                    SwitchRow(
-                        title = "Continuer avec la radio",
-                        subtitle = "Quand la file se termine, enchaîner avec des chansons semblables.",
-                        checked = settings.radioWhenQueueEnds,
-                        onChange = { value -> settingsStore.update { it.copy(radioWhenQueueEnds = value) } },
-                    )
+                settingsGroup("Son et sources") {
+                    row { ActionRow("Paroles", "Fournisseurs de paroles, affichage et traduction", icon = AppIcons.Lyrics) { navigator.push(Screen.LyricsSettings) } }
+                    row {
+                        ActionRow("Égaliseur", if (EqualizerStore.shared.settings.value.enabled) "Activé" else "Préréglages, basses et balance", icon = AppIcons.GraphicEq) {
+                            navigator.push(Screen.Equalizer)
+                        }
+                    }
                 }
-                item { ActionRow("SponsorBlock", if (settings.sponsorBlock) "Saute les passages sans musique" else "Désactivé") { navigator.push(Screen.SponsorBlock) } }
-                item { ActionRow("Mode voiture", "Grandes commandes, et l'écran reste allumé.") { navigator.push(Screen.CarMode) } }
-            }
-            SettingsPage.CONTENT -> {
-                item {
-                    SwitchRow(
-                        title = "Clips dans la recherche",
-                        subtitle = "Montrer les vidéoclips (onglet Vidéos). Ailleurs dans l'app, ce sont toujours les versions studio.",
-                        checked = settings.showVideosInSearch,
-                        onChange = { value -> settingsStore.update { it.copy(showVideosInSearch = value) } },
-                    )
+                settingsGroup("Sections") {
+                    row { ActionRow("Lecture et transitions", "Fondu enchaîné, Automix, silences et SponsorBlock", icon = AppIcons.MusicNote) { navigator.push(Screen.SettingsSection(SettingsPage.TRANSITIONS)) } }
+                    row { ActionRow("Pochettes", "Canvas et pochettes animées", icon = AppIcons.Image) { navigator.push(Screen.SettingsSection(SettingsPage.ARTWORK)) } }
+                    row { ActionRow("File d'attente", "File enregistrée, lecture aléatoire et gestes de balayage", icon = AppIcons.Queue) { navigator.push(Screen.SettingsSection(SettingsPage.QUEUE)) } }
+                    row { ActionRow("Divers", "Données mobiles, Plex et mode voiture", icon = AppIcons.Tune) { navigator.push(Screen.SettingsSection(SettingsPage.PLAYBACK_MISC)) } }
                 }
-                item { ActionRow("Effacer les recherches récentes", "Vide la liste sous la barre de recherche.") { library.clearSearches() } }
             }
-            SettingsPage.BEHAVIOR -> {
-                item {
-                    SwitchRow(
-                        title = "Garder l'historique d'écoute",
-                        subtitle = "Les chansons écoutées s'ajoutent à l'onglet Historique.",
-                        checked = settings.recordHistory,
-                        onChange = { value -> settingsStore.update { it.copy(recordHistory = value) } },
-                    )
+            SettingsPage.TRANSITIONS -> transitionRows(settings, settingsStore, navigator)
+            SettingsPage.ARTWORK ->
+                settingsGroup("Pochettes") {
+                    row {
+                        SwitchRow(
+                            title = "Canvas",
+                            subtitle = "Remplace la pochette du lecteur immersif par la vidéo de l'album, quand Apple Music en a une. Utilise plus de données.",
+                            checked = settings.canvas,
+                            icon = AppIcons.MotionPhotos,
+                        ) { value -> settingsStore.update { it.copy(canvas = value) } }
+                    }
                 }
-                item { ActionRow("Effacer l'historique", "Vide la liste des chansons écoutées.") { confirmClearHistory = true } }
-            }
+            SettingsPage.QUEUE -> queueRows(settings, settingsStore)
+            SettingsPage.PLAYBACK_MISC -> playbackMiscRows(settings, settingsStore, navigator)
+            SettingsPage.CONTENT ->
+                settingsGroup("Recherche") {
+                    row {
+                        SwitchRow(
+                            title = "Clips dans la recherche",
+                            subtitle = "Montrer les vidéoclips (onglet Vidéos). Ailleurs dans l'app, ce sont toujours les versions studio.",
+                            checked = settings.showVideosInSearch,
+                            icon = AppIcons.Video,
+                        ) { value -> settingsStore.update { it.copy(showVideosInSearch = value) } }
+                    }
+                    row { ActionRow("Effacer les recherches récentes", "Vide la liste sous la barre de recherche.", icon = AppIcons.Delete) { library.clearSearches() } }
+                }
+            SettingsPage.BEHAVIOR ->
+                settingsGroup("Historique d'écoute") {
+                    row {
+                        SwitchRow(
+                            title = "Garder l'historique d'écoute",
+                            subtitle = "Les chansons écoutées s'ajoutent à l'onglet Historique.",
+                            checked = settings.recordHistory,
+                            icon = AppIcons.History,
+                        ) { value -> settingsStore.update { it.copy(recordHistory = value) } }
+                    }
+                    row { ActionRow("Effacer l'historique", "Vide la liste des chansons écoutées.", icon = AppIcons.Delete) { confirmClearHistory = true } }
+                }
             SettingsPage.INTEGRATION -> {
-                item { ActionRow("Discord", "Affiche ce que tu écoutes sur ton profil.") { navigator.push(Screen.Discord) } }
+                settingsGroup("Général") {
+                    row { ActionRow("Discord", "Affiche ce que tu écoutes sur ton profil.", icon = AppIcons.Discord) { navigator.push(Screen.Discord) } }
+                    if (scrobble.lastFmUser != null) {
+                        row { ActionRow("Tableau de bord Last.fm", "Tes titres récents et tes favoris de toujours.", icon = AppIcons.BarChart) { navigator.push(Screen.LastFmDashboard) } }
+                    }
+                }
                 item { ScrobbleCards() }
-                if (scrobble.lastFmUser != null) {
-                    item { ActionRow("Tableau de bord Last.fm", "Tes titres récents et tes favoris de toujours.") { navigator.push(Screen.LastFmDashboard) } }
-                }
             }
-            SettingsPage.DOWNLOADS -> {
-                item {
-                    ActionRow(
-                        title = "Supprimer tous les téléchargements",
-                        subtitle =
-                            if (downloadedSongs.isEmpty()) {
-                                "Aucune chanson téléchargée."
-                            } else {
-                                "${downloadedSongs.size} chansons gardées sur l'iPhone pour l'écoute hors ligne."
-                            },
-                        enabled = downloadedSongs.isNotEmpty(),
-                    ) { confirmDeleteDownloads = true }
+            SettingsPage.STORAGE -> item { StorageSettings { confirmDeleteDownloads = true } }
+            SettingsPage.DOWNLOADS ->
+                settingsGroup("Titres téléchargés") {
+                    row {
+                        ActionRow(
+                            title = "Supprimer tous les téléchargements",
+                            subtitle =
+                                if (downloadedSongs.isEmpty()) {
+                                    "Aucune chanson téléchargée."
+                                } else {
+                                    "${downloadedSongs.size} chansons gardées sur l'iPhone pour l'écoute hors ligne."
+                                },
+                            enabled = downloadedSongs.isNotEmpty(),
+                            icon = AppIcons.Delete,
+                        ) { confirmDeleteDownloads = true }
+                    }
                 }
-            }
             SettingsPage.UPDATES -> {
-                item { InfoRow("Version", platform.appVersion()) }
+                settingsGroup("Application") {
+                    row { InfoRow("Version", platform.appVersion(), AppIcons.Info) }
+                    row { ActionRow("Ouvrir SideStore", "Pour actualiser la signature ou installer une mise à jour.", icon = AppIcons.Refresh) { platform.openSideStore() } }
+                }
                 item { SigningInfoCard(signingStatus, platform) }
-                item { ActionRow("Ouvrir SideStore", "Pour actualiser la signature ou installer une mise à jour.") { platform.openSideStore() } }
             }
-            SettingsPage.ABOUT -> {
-                item {
-                    InfoRow(
-                        "OpenMusix",
-                        "Créé par Samy. Largement inspiré d'ArchiveTune, dont l'équipe reste créditée. Logiciel libre sous licence GPL-3.0.",
-                    )
-                }
-                item {
-                    ActionRow("Code source", "github.com/sam73368/OpenMusix") {
-                        uriHandler.openUri("https://github.com/sam73368/OpenMusix")
+            SettingsPage.ABOUT ->
+                settingsGroup("OpenMusix") {
+                    row {
+                        InfoRow(
+                            "OpenMusix",
+                            "Créé par Samy. Largement inspiré d'ArchiveTune, dont l'équipe reste créditée. Logiciel libre sous licence GPL-3.0.",
+                            AppIcons.Info,
+                        )
+                    }
+                    row { ActionRow("Code source", "github.com/sam73368/OpenMusix", icon = AppIcons.Link) { uriHandler.openUri("https://github.com/sam73368/OpenMusix") } }
+                    row {
+                        ActionRow("Paroles", "Fournies par LrcLib, SimpMusic, BetterLyrics, KuGou et YouTube Music.", icon = AppIcons.Lyrics) {
+                            uriHandler.openUri("https://lrclib.net")
+                        }
                     }
                 }
-                item {
-                    ActionRow("Paroles", "Fournies par LrcLib, SimpMusic, BetterLyrics, KuGou et YouTube Music.") {
-                        uriHandler.openUri("https://lrclib.net")
-                    }
-                }
-            }
         }
     }
 

@@ -109,11 +109,11 @@ object YouTube {
             contents.forEach { content ->
                 content.musicCardShelfRenderer?.let { renderer ->
                     topItems +=
-                        listOfNotNull(SearchSummaryPage.fromMusicCardShelfRenderer(renderer))
+                        listOfNotNull(SearchSummaryPage.fromMusicCardShelfRenderer(renderer)?.withCountInFrench())
                             .plus(
                                 renderer.contents
                                     ?.mapNotNull { it.musicResponsiveListItemRenderer }
-                                    ?.mapNotNull { SearchSummaryPage.fromMusicResponsiveListItemRenderer(it) }
+                                    ?.mapNotNull { SearchSummaryPage.fromMusicResponsiveListItemRenderer(it)?.withCountInFrench() }
                                     .orEmpty(),
                             )
                     return@forEach
@@ -123,7 +123,7 @@ object YouTube {
                     topItems +=
                         sectionContents.mapNotNull {
                             it.musicResponsiveListItemRenderer?.let { renderer ->
-                                SearchSummaryPage.fromMusicResponsiveListItemRenderer(renderer)
+                                SearchSummaryPage.fromMusicResponsiveListItemRenderer(renderer)?.withCountInFrench()
                             }
                         }
                     summaries += sectionContents.mapNotNull { it.musicShelfRenderer?.toSearchSummary() }
@@ -183,7 +183,7 @@ object YouTube {
                     shelves
                         .flatMap { it.contents?.getItems().orEmpty() }
                         .plus(inlineItems)
-                        .mapNotNull { SearchPage.toYTItem(it) }
+                        .mapNotNull { SearchPage.toYTItem(it)?.withCountInFrench() }
                         .distinctBy { it.id },
                 continuation =
                     shelves
@@ -201,7 +201,7 @@ object YouTube {
                 continuationPage
                     ?.contents
                     ?.mapNotNull {
-                        it.musicResponsiveListItemRenderer?.let { renderer -> SearchPage.toYTItem(renderer) }
+                        it.musicResponsiveListItemRenderer?.let { renderer -> SearchPage.toYTItem(renderer)?.withCountInFrench() }
                     }
                     ?: emptyList()
             SearchResult(
@@ -226,7 +226,7 @@ object YouTube {
         val items =
             contents
                 ?.getItems()
-                ?.mapNotNull { SearchSummaryPage.fromMusicResponsiveListItemRenderer(it) }
+                ?.mapNotNull { SearchSummaryPage.fromMusicResponsiveListItemRenderer(it)?.withCountInFrench() }
                 ?.distinctBy { it.id }
                 .orEmpty()
         if (items.isEmpty()) return null

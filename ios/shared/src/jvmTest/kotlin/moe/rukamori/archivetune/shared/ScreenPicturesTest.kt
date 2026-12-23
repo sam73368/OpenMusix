@@ -7,10 +7,12 @@
 
 package moe.rukamori.archivetune.shared
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -19,6 +21,8 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
@@ -45,7 +49,8 @@ import java.net.URI
 import javax.imageio.ImageIO
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
-import kotlin.test.assertTrue
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -59,6 +64,7 @@ class ScreenPicturesTest {
 
         override fun setListener(listener: AudioEngineListener) {
             this.listener = listener
+            listener.onOutputChanged("iPhone")
         }
 
         override fun load(
@@ -172,6 +178,16 @@ class ScreenPicturesTest {
             picture("reglages") { tapButton("Paramètres") }
             picture("apparence", steps = 30) { tapText("Apparence") }
             tapBack()
+            picture("lecteur-audio", steps = 30) { tapText("Lecteur et audio") }
+            picture("file-attente-reglages", steps = 30) { tapText("File d'attente") }
+            tapBack()
+            tapBack()
+            picture("stockage", steps = 30) {
+                onNode(hasScrollToNodeAction()).performTouchInput { swipeUp() }
+                settle(20)
+                tapText("Stockage")
+            }
+            tapBack()
             tapBack()
             picture("bibliotheque", steps = 40) { tapTab("Bibliothèque") }
             picture("radio", steps = 60) { tapTab("Radio") }
@@ -190,9 +206,24 @@ class ScreenPicturesTest {
                 settle(20)
                 tapButton("File d'attente")
             }
+            picture("file-deverrouillee", steps = 20) { tapButton("Déverrouiller la file") }
+            val before = player.queue.value.map { it.id }
+            val handles = onAllNodesWithContentDescription("Déplacer", useUnmergedTree = true)
+            handles[1].performTouchInput { down(center) }
+            repeat(DRAG_STEPS) {
+                handles[1].performTouchInput { moveBy(Offset(0f, DRAG_STEP)) }
+                settle(1)
+            }
+            picture("file-en-deplacement", steps = 4)
+            handles[1].performTouchInput { up() }
+            settle(10)
+            writeSheet()
+            val after = player.queue.value.map { it.id }
+            println("screen queue move: ${before.take(6)} -> ${after.take(6)}")
+            assertEquals(before.toSet(), after.toSet())
+            assertNotEquals(before, after)
+            assertEquals(songs[1].id, player.currentSong?.id)
         }
-        writeSheet()
-        assertTrue(pictures.isNotEmpty())
     }
 
     private fun SkikoComposeUiTest.tapBack() {
@@ -206,6 +237,8 @@ class ScreenPicturesTest {
         const val COLUMNS = 6
         const val GAP = 8
         const val SAMPLE = 48
+        const val DRAG_STEPS = 12
+        const val DRAG_STEP = 30f
         const val STEP_MS = 50L
         const val POSITION_MS = 42_000L
     }

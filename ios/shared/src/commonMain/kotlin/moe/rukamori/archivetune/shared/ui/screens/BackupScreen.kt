@@ -10,7 +10,6 @@ package moe.rukamori.archivetune.shared.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -34,7 +33,6 @@ import moe.rukamori.archivetune.shared.backup.BackupException
 import moe.rukamori.archivetune.shared.platform.BackupCallback
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.ui.Navigator
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import kotlin.time.Clock
 
 @Composable
@@ -46,8 +44,7 @@ fun BackupScreen(
     val auto by AutoBackup.shared.settings.collectAsState()
     var pending by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<Pair<String, String>?>(null) }
-    LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Sauvegarde et restauration", onBack = navigator::back) }
+    SettingsLayout("Sauvegarde et restauration", navigator::back, contentPadding) {
         item {
             Text(
                 "La sauvegarde garde tes favoris, albums et playlists enregistrés, l'historique, les statistiques, les réglages, les thèmes, l'égaliseur, les playlists intelligentes, les radios favorites et les pochettes choisies (liens). Les connexions (YouTube Music, Plex, Last.fm) et les chansons téléchargées ne sont pas incluses.",
@@ -56,46 +53,49 @@ fun BackupScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        item {
-            ActionRow("Sauvegarder", "Crée un fichier à garder dans Fichiers, iCloud Drive ou à t'envoyer.") {
-                val now = Clock.System.now().toEpochMilliseconds()
-                platform.exportBackup(
-                    Backup.fileName(now),
-                    Backup.export(Backup.storage, now),
-                    object : BackupCallback {
-                        override fun onDone(
-                            content: String?,
-                            error: String?,
-                        ) {
-                            if (content != null) message = "Sauvegarde créée" to "Garde ce fichier en lieu sûr pour pouvoir tout récupérer."
-                        }
-                    },
-                )
-            }
-        }
-        item {
-            ActionRow("Restaurer", "Choisis un fichier de sauvegarde OpenMusix pour iPhone. Ce qui est sur l'iPhone sera remplacé.") {
-                platform.importBackup(
-                    object : BackupCallback {
-                        override fun onDone(
-                            content: String?,
-                            error: String?,
-                        ) {
-                            when {
-                                content != null -> pending = content
-                                error != null -> message = "Restauration impossible" to error
+        settingsGroup {
+            row {
+                ActionRow("Sauvegarder", "Crée un fichier à garder dans Fichiers, iCloud Drive ou à t'envoyer.") {
+                    val now = Clock.System.now().toEpochMilliseconds()
+                    platform.exportBackup(
+                        Backup.fileName(now),
+                        Backup.export(Backup.storage, now),
+                        object : BackupCallback {
+                            override fun onDone(
+                                content: String?,
+                                error: String?,
+                            ) {
+                                if (content != null) message = "Sauvegarde créée" to "Garde ce fichier en lieu sûr pour pouvoir tout récupérer."
                             }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
+            }
+            row {
+                ActionRow("Restaurer", "Choisis un fichier de sauvegarde OpenMusix pour iPhone. Ce qui est sur l'iPhone sera remplacé.") {
+                    platform.importBackup(
+                        object : BackupCallback {
+                            override fun onDone(
+                                content: String?,
+                                error: String?,
+                            ) {
+                                when {
+                                    content != null -> pending = content
+                                    error != null -> message = "Restauration impossible" to error
+                                }
+                            }
+                        },
+                    )
+                }
             }
         }
-        item { SettingsSection("Sauvegarde automatique") }
-        item {
-            ActionRow(
-                auto.folderName?.let { "Dossier : $it" } ?: "Choisir un dossier",
-                autoBackupStatus(auto),
-            ) { AutoBackup.shared.chooseFolder() }
+        settingsGroup("Sauvegarde automatique") {
+            row {
+                ActionRow(
+                    auto.folderName?.let { "Dossier : $it" } ?: "Choisir un dossier",
+                    autoBackupStatus(auto),
+                ) { AutoBackup.shared.chooseFolder() }
+            }
         }
         if (auto.folderName != null) {
             item {
@@ -109,16 +109,18 @@ fun BackupScreen(
                     }
                 }
             }
-            item {
-                SwitchRow(
-                    title = "Remplacer la sauvegarde précédente",
-                    subtitle = "Garde un seul fichier au lieu d'un nouveau à chaque fois.",
-                    checked = auto.overwrite,
-                    onChange = { value -> AutoBackup.shared.update { it.copy(overwrite = value) } },
-                )
+            settingsGroup {
+                row {
+                    SwitchRow(
+                        title = "Remplacer la sauvegarde précédente",
+                        subtitle = "Garde un seul fichier au lieu d'un nouveau à chaque fois.",
+                        checked = auto.overwrite,
+                        onChange = { value -> AutoBackup.shared.update { it.copy(overwrite = value) } },
+                    )
+                }
+                row { ActionRow("Sauvegarder maintenant", "Écrit tout de suite dans ce dossier.") { AutoBackup.shared.runNow() } }
+                row { ActionRow("Arrêter la sauvegarde automatique", "Les fichiers déjà créés restent dans le dossier.") { AutoBackup.shared.stop() } }
             }
-            item { ActionRow("Sauvegarder maintenant", "Écrit tout de suite dans ce dossier.") { AutoBackup.shared.runNow() } }
-            item { ActionRow("Arrêter la sauvegarde automatique", "Les fichiers déjà créés restent dans le dossier.") { AutoBackup.shared.stop() } }
         }
     }
     val toRestore = pending

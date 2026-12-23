@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,7 +45,6 @@ import moe.rukamori.archivetune.shared.theme.DarkMode
 import moe.rukamori.archivetune.shared.theme.ThemeCatalog
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.Navigator
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 
 private data class ThemeChoice(
     val id: String,
@@ -77,47 +77,49 @@ fun ThemeScreen(
             ),
         ) +
             ThemeCatalog.seeds.map { seed -> ThemeChoice(seed.id, seed.name, Brush.linearGradient(listOf(seed.color, seed.color)), seed.color) }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(92.dp),
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.padding(horizontal = 4.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) { ScreenHeader(title = "Thème", onBack = navigator::back) }
-        item(span = { GridItemSpan(maxLineSpan) }) { SettingsSection("Mode") }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DarkMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = darkMode == mode,
-                        onClick = { store.update { it.copy(darkMode = mode.name) } },
-                        label = { Text(mode.label) },
-                    )
+    val top = contentPadding.calculateTopPadding()
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(92.dp),
+            contentPadding = PaddingValues(top = top + 64.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) { SettingsSection("Mode") }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DarkMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = darkMode == mode,
+                            onClick = { store.update { it.copy(darkMode = mode.name) } },
+                            label = { Text(mode.label) },
+                        )
+                    }
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SwitchRow(
+                    title = "Noir pur",
+                    subtitle = "Fond entièrement noir en mode sombre (économise la batterie sur les écrans OLED).",
+                    checked = settings.pureBlack,
+                    onChange = { value -> store.update { it.copy(pureBlack = value) } },
+                )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SwitchRow(
+                    title = "Thème au hasard au démarrage",
+                    subtitle = "Choisir une nouvelle couleur à chaque ouverture de l'app.",
+                    checked = settings.randomThemeOnStartup,
+                    onChange = { value -> store.update { it.copy(randomThemeOnStartup = value) } },
+                )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) { SettingsSection("Couleurs") }
+            items(choices, key = { it.id }) { choice ->
+                ThemeTile(choice, selected = settings.themeId == choice.id) {
+                    store.update { it.copy(themeId = choice.id) }
                 }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            SwitchRow(
-                title = "Noir pur",
-                subtitle = "Fond entièrement noir en mode sombre (économise la batterie sur les écrans OLED).",
-                checked = settings.pureBlack,
-                onChange = { value -> store.update { it.copy(pureBlack = value) } },
-            )
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            SwitchRow(
-                title = "Thème au hasard au démarrage",
-                subtitle = "Choisir une nouvelle couleur à chaque ouverture de l'app.",
-                checked = settings.randomThemeOnStartup,
-                onChange = { value -> store.update { it.copy(randomThemeOnStartup = value) } },
-            )
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) { SettingsSection("Couleurs") }
-        items(choices, key = { it.id }) { choice ->
-            ThemeTile(choice, selected = settings.themeId == choice.id) {
-                store.update { it.copy(themeId = choice.id) }
-            }
-        }
+        SettingsTopBar("Thème", navigator::back, top)
     }
 }
 

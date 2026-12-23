@@ -8,11 +8,13 @@
 package moe.rukamori.archivetune.innertube
 
 import io.ktor.client.HttpClient
+import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.get
 import io.ktor.client.request.headers
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
@@ -27,10 +29,15 @@ import kotlinx.coroutines.delay
 import kotlinx.io.IOException
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import moe.rukamori.archivetune.innertube.models.YouTubeClient
 import moe.rukamori.archivetune.innertube.models.YouTubeLocale
 import moe.rukamori.archivetune.innertube.models.body.AccountMenuBody
+import moe.rukamori.archivetune.innertube.models.body.Action
 import moe.rukamori.archivetune.innertube.models.body.BrowseBody
+import moe.rukamori.archivetune.innertube.models.body.EditPlaylistBody
 import moe.rukamori.archivetune.innertube.models.body.GetQueueBody
 import moe.rukamori.archivetune.innertube.models.body.GetSearchSuggestionsBody
 import moe.rukamori.archivetune.innertube.models.body.LikeBody
@@ -244,6 +251,34 @@ class KmpInnerTube(
                     ),
                 )
             }
+        }
+
+    suspend fun moveSongPlaylist(
+        client: YouTubeClient,
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ): HttpResponse =
+        withRetry {
+            httpClient.post("browse/edit_playlist") {
+                ytClient(client, setLogin = true)
+                setBody(
+                    EditPlaylistBody(
+                        context = client.toContext(locale, visitorData, dataSyncId),
+                        playlistId = playlistId,
+                        actions = listOf(Action.MoveVideoAction(setVideoId = setVideoId, movedSetVideoIdSuccessor = successorSetVideoId)),
+                    ),
+                )
+            }
+        }
+
+    suspend fun viewCount(videoId: String): Long? =
+        withRetry {
+            httpClient
+                .get("https://returnyoutubedislikeapi.com/Votes?videoId=$videoId")
+                .body<JsonObject>()["viewCount"]
+                ?.jsonPrimitive
+                ?.longOrNull
         }
 
     companion object {

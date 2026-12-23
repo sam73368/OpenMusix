@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -37,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
 import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
 import moe.rukamori.archivetune.shared.ui.Navigator
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -53,15 +51,16 @@ fun EqualizerScreen(
     val gains = Equalizer.normalizedGains(settings.gainsDb)
     var naming by remember { mutableStateOf(false) }
     var profileName by remember { mutableStateOf("") }
-    LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Égaliseur", onBack = navigator::back) }
-        item {
-            SwitchRow(
-                title = "Activer l'égaliseur",
-                subtitle = "S'applique à YouTube Music, Plex et aux téléchargements. Les radios en direct ne passent pas par l'égaliseur.",
-                checked = settings.enabled,
-                onChange = { value -> store.update { it.copy(enabled = value) } },
-            )
+    SettingsLayout("Égaliseur", navigator::back, contentPadding) {
+        settingsGroup {
+            row {
+                SwitchRow(
+                    title = "Activer l'égaliseur",
+                    subtitle = "S'applique à YouTube Music, Plex et aux téléchargements. Les radios en direct ne passent pas par l'égaliseur.",
+                    checked = settings.enabled,
+                    onChange = { value -> store.update { it.copy(enabled = value) } },
+                )
+            }
         }
         item { SettingsSection("Préréglages") }
         item {
@@ -119,13 +118,15 @@ fun EqualizerScreen(
                 onChange = { value -> store.update { it.copy(balance = if (abs(value) < 0.05f) 0f else value) } },
             )
         }
-        item {
-            SwitchRow(
-                title = "Éviter la saturation",
-                subtitle = "Baisse un peu le volume quand des bandes sont montées, pour que le son ne grésille pas.",
-                checked = settings.autoHeadroom,
-                onChange = { value -> store.update { it.copy(autoHeadroom = value) } },
-            )
+        settingsGroup {
+            row {
+                SwitchRow(
+                    title = "Éviter la saturation",
+                    subtitle = "Baisse un peu le volume quand des bandes sont montées, pour que le son ne grésille pas.",
+                    checked = settings.autoHeadroom,
+                    onChange = { value -> store.update { it.copy(autoHeadroom = value) } },
+                )
+            }
         }
         item {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -138,7 +139,9 @@ fun EqualizerScreen(
         }
         val custom = profiles.firstOrNull { it.id == settings.presetId }
         if (custom != null) {
-            item { ActionRow("Supprimer « ${custom.name} »", "Retire ce réglage de la liste.") { store.deleteProfile(custom.id) } }
+            settingsGroup {
+                row { ActionRow("Supprimer « ${custom.name} »", "Retire ce réglage de la liste.") { store.deleteProfile(custom.id) } }
+            }
         }
     }
     if (naming) {

@@ -6,6 +6,7 @@
 //
 
 import AVFoundation
+import AVKit
 import Foundation
 import MediaPlayer
 import Shared
@@ -64,6 +65,12 @@ final class AudioEngineImpl: NSObject, AudioEngine {
             name: AVAudioSession.interruptionNotification,
             object: AVAudioSession.sharedInstance()
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleRouteChange(_:)),
+            name: AVAudioSession.routeChangeNotification,
+            object: AVAudioSession.sharedInstance()
+        )
         DispatchQueue.main.async {
             UIApplication.shared.beginReceivingRemoteControlEvents()
         }
@@ -78,6 +85,30 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         }
         timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
             DispatchQueue.main.async { self?.reportState() }
+        }
+    }
+
+    // MARK: - Output
+
+    @objc private func handleRouteChange(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in self?.reportOutput() }
+    }
+
+    private func reportOutput() {
+        guard let output = AVAudioSession.sharedInstance().currentRoute.outputs.first else { return }
+        let builtIn = output.portType == .builtInSpeaker || output.portType == .builtInReceiver
+        listener?.onOutputChanged(name: builtIn ? UIDevice.current.model : output.portName)
+    }
+
+    func chooseOutput() {
+        DispatchQueue.main.async {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) else { return }
+            let picker = AVRoutePickerView(frame: CGRect(x: 0, y: window.bounds.maxY - 1, width: 1, height: 1))
+            picker.alpha = 0.02
+            window.addSubview(picker)
+            picker.subviews.compactMap { $0 as? UIButton }.first?.sendActions(for: .touchUpInside)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { picker.removeFromSuperview() }
         }
     }
 
@@ -213,6 +244,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
 
     func setListener(listener: AudioEngineListener) {
         self.listener = listener
+        reportOutput()
     }
 
     func load(track: PlayerTrack, autoplay: Bool) {

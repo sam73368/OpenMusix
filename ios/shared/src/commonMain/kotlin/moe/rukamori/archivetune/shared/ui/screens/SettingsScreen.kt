@@ -81,11 +81,11 @@ private val groups: List<Pair<String?, List<SettingsEntry>>> =
             ),
         "Personnalisation" to
             listOf(
-                SettingsEntry(AppIcons.Palette, 0xFFAB47BC, "Apparence", "Thèmes, mise en page et styles visuels", page(SettingsPage.APPEARANCE), "couleur sombre noir lecteur canvas pochette animée taille onglet"),
+                SettingsEntry(AppIcons.Palette, 0xFFAB47BC, "Apparence", "Thèmes, mise en page et styles visuels", page(SettingsPage.APPEARANCE), "couleur sombre noir lecteur style curseur taille échelle onglet vues minimal"),
             ),
         "Écoute" to
             listOf(
-                SettingsEntry(AppIcons.PlaylistPlay, 0xFFEF5350, "Lecteur et audio", "Comportement audio, fondu enchaîné et lecture en arrière-plan", page(SettingsPage.PLAYBACK), "égaliseur automix silence sponsorblock voiture file aléatoire radio balayer"),
+                SettingsEntry(AppIcons.PlaylistPlay, 0xFFEF5350, "Lecteur et audio", "Comportement audio, fondu enchaîné et lecture en arrière-plan", page(SettingsPage.PLAYBACK), "égaliseur automix silence sponsorblock voiture file aléatoire radio balayer canvas pochette animée données plex"),
                 SettingsEntry(AppIcons.Alarm, 0xFFFFB547, "Réveils musicaux", "Se réveiller avec ses chansons, playlists, artistes ou radios", Screen.Alarms, "alarme"),
                 SettingsEntry(AppIcons.Lyrics, 0xFF42A5F5, "Paroles", "Fournisseurs de paroles, préchargement et traduction", Screen.LyricsSettings, "romanisation ia"),
                 SettingsEntry(AppIcons.Language, 0xFFFFB300, "Contenu", "Clips et recherches récentes", page(SettingsPage.CONTENT), "vidéos"),
@@ -97,6 +97,7 @@ private val groups: List<Pair<String?, List<SettingsEntry>>> =
             ),
         "Données" to
             listOf(
+                SettingsEntry(AppIcons.Storage, 0xFF5C6BC0, "Stockage", "Cache, téléchargements et stockage hors ligne", page(SettingsPage.STORAGE), "images paroles vider espace"),
                 SettingsEntry(AppIcons.Download, 0xFF66BB6A, "Téléchargements", "Gérer les titres téléchargés", page(SettingsPage.DOWNLOADS), "hors ligne stockage"),
                 SettingsEntry(AppIcons.Backup, 0xFF8D6E63, "Sauvegarde & Restauration", "Exporter et récupérer vos données personnelles", Screen.Backup, "fichier"),
             ),

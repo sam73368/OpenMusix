@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -55,6 +56,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -62,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.player.PlayerController
@@ -314,16 +317,28 @@ private fun AudioPill(
     var open by remember { mutableStateOf(false) }
     var speedOpen by remember { mutableStateOf(false) }
     val speed by player.speed.collectAsState()
+    val output by player.outputName.collectAsState()
     Box {
         Row(
             Modifier.height(42.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable { open = true }.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(AppIcons.Equalizer, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(AppIcons.Speaker, contentDescription = "Sortie audio", tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(if (speed == 1f) "Audio" else formatSpeed(speed), style = MaterialTheme.typography.labelLarge, color = Color.White)
+            Text(
+                listOfNotNull(output ?: "Audio", formatSpeed(speed).takeIf { speed != 1f }).joinToString(" · "),
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 130.dp),
+            )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Choisir la sortie audio") }, leadingIcon = { Icon(AppIcons.Speaker, null, Modifier.size(20.dp)) }, onClick = {
+                open = false
+                player.chooseOutput()
+            })
             DropdownMenuItem(text = { Text("Égaliseur") }, leadingIcon = { Icon(AppIcons.Equalizer, null, Modifier.size(20.dp)) }, onClick = {
                 open = false
                 onEqualizer()
@@ -397,6 +412,8 @@ internal fun QueuePage(
     val store = LocalSettings.current
     val settings by store.settings.collectAsState()
     val listState = rememberLazyListState()
+    val reorder = rememberQueueReorder(listState, queue)
+    val songsNow by rememberUpdatedState(queue)
     LaunchedEffect(Unit) { if (index > 0) listState.scrollToItem(index) }
     Column(modifier) {
         Box(Modifier.fillMaxWidth().height(28.dp).clickable(onClickLabel = "Fermer la file", onClick = onClose), contentAlignment = Alignment.Center) {
@@ -422,6 +439,17 @@ internal fun QueuePage(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).height(46.dp).clip(CircleShape).background(scheme.onSurface.copy(alpha = 0.06f)).padding(start = 6.dp, end = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable { store.update { it.copy(queueLocked = !it.queueLocked) } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (settings.queueLocked) AppIcons.Lock else AppIcons.LockOpen,
+                    contentDescription = if (settings.queueLocked) "Déverrouiller la file" else "Verrouiller la file",
+                    tint = scheme.onSurface,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             Box(
                 Modifier.size(44.dp).clip(CircleShape).clickable(enabled = index < queue.size - 1, onClick = face.player::clearUpcoming),
                 contentAlignment = Alignment.Center,
@@ -450,10 +478,26 @@ internal fun QueuePage(
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(scheme.onSurface.copy(alpha = 0.08f)))
         LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
-            itemsIndexed(queue, key = { i, item -> "$i-${item.id}" }) { i, item ->
+            val currentKey = queueRows(queue).getOrNull(index)?.key
+            itemsIndexed(reorder.rows, key = { _, row -> row.key }) { _, row ->
+                val item = row.song
+                val moving = reorder.dragged == row.key
                 CompositionLocalProvider(LocalSwipePlayer provides null) {
-                    Column {
-                        SongRow(song = item, isCurrent = i == index, onClick = { face.player.playIndex(i) })
+                    Column(
+                        (if (moving) Modifier else Modifier.animateItem())
+                            .zIndex(if (moving) 1f else 0f)
+                            .graphicsLayer { translationY = reorder.offsetOf(row.key) }
+                            .background(if (moving) scheme.surfaceContainerHigh else Color.Transparent),
+                    ) {
+                        SongRow(
+                            song = item,
+                            isCurrent = row.key == currentKey,
+                            onClick = {
+                                val place = queueRows(songsNow).indexOfFirst { it.key == row.key }
+                                if (place >= 0) face.player.playIndex(place)
+                            },
+                            trailing = if (settings.queueLocked) null else ({ tint -> ReorderHandle(reorder, row.key, tint) { reorder.finish(songsNow)?.let { face.player.moveInQueue(it.from, it.to) } } }),
+                        )
                         if (item.id in smartPicks) {
                             Text("✦ Smart Shuffle", style = MaterialTheme.typography.labelSmall, color = scheme.primary, modifier = Modifier.padding(start = 86.dp, bottom = 4.dp))
                         }

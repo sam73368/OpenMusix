@@ -8010,3 +8010,18 @@ Work Log:
 - Not copied from Android: queue reordering and lock, the output device name in the player.
 - Tests: `AndroidLookTest`, additions to `PlayerControllerTest`, and `ScreenPicturesTest`, which draws 13 screens with live content into `ios/shared/build/screens` (print or upload that folder from a branch to look at them; the fonts of the home shelves and lyrics differ from a real iPhone). Nothing compiled locally.
 Stage Summary: version 20.6, notes in release-notes/20.6.md.
+
+---
+Task ID: IOS-QUEUE-REORDER-21.1
+Agent: Claude (Samy's fork)
+Task: The two gaps left by 20.6: queue lock and reordering, output device name in the player.
+Work Log:
+- `ui/player/QueueReorder.kt`: rows are keyed by song id and copy number. The drag works on a local list and only the drop calls `PlayerController.moveInQueue`, placed after the song above, so songs added by the radio during the drag stay at the end.
+- `AppSettings.queueLocked` (locked by default, like Android's `queueEditLock`) hides the handles.
+- `AudioEngineListener.onOutputChanged` comes from the audio session route; `chooseOutput` opens the system's AirPlay picker through a hidden `AVRoutePickerView`.
+- Samy also asked for view counts and playlist reordering. `shared/views/ViewCounts.kt` ports `ViewCountCache` (own count from returnyoutubedislikeapi, best count of the same song from a search). Low data mode (on by default) stops the loading on a metered network only, like the rest of the iPhone app.
+- YouTube writes French counts with a no-break space (« 326 M »), which core's `parseViewCount` reads as 326: `innertube/ViewCountText.kt` reads them again for iPhone. Android has the same parser and would be wrong with French content.
+- `library/PlaylistOrder.kt` sends playlist moves one at a time with `ACTION_MOVE_VIDEO_BEFORE`, for editable playlists only; a refused move restores the server's order. `QueueReorderState` takes the number of items above the rows.
+- Samy then sent the APK's Apparence, Lecteur et audio and Stockage pages. `SettingsRows.kt` now has Android's group cards (`settingsGroup`), top bar, switch, folded descriptions and choice rows. `PlaybackSettingsScreen` is split into Android's sections, and `StorageSettings.kt` is new (image cache size and limit through Coil's disk cache, lyrics cache, downloads, free space). Rows without an iPhone equivalent are left out: song and video caches, storage folder choice, tablet mode, audiophile/USB.
+- Tests: `QueueReorderTest`, `movingSongsKeepsTheCurrentOne`, a real drag in `ScreenPicturesTest`. Nothing compiled locally, the AirPlay picker was not tried on a device.
+Stage Summary: version 21.1, notes in release-notes/21.1.md.

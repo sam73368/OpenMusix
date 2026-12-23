@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -94,6 +95,7 @@ import moe.rukamori.archivetune.shared.ui.LocalBarsHeight
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.SongRow
+import moe.rukamori.archivetune.shared.views.LocalViewCountGroupLookup
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 import moe.rukamori.archivetune.shared.ui.currentSongIdState
 import moe.rukamori.archivetune.shared.ui.subtitleText
@@ -346,7 +348,11 @@ fun SearchScreen(
                 }
                 if (liveSongs.isNotEmpty()) {
                     item(key = "live-songs") { LiveLabel("Titres") }
-                    items(liveSongs, key = { "live-${it.id}" }) { song -> SongRow(song = song, isCurrent = currentId == song.id, onClick = { onItemClick(song, live.items) }) }
+                    items(liveSongs, key = { "live-${it.id}" }) { song ->
+                        CompositionLocalProvider(LocalViewCountGroupLookup provides false) {
+                            SongRow(song = song, isCurrent = currentId == song.id, onClick = { onItemClick(song, live.items) })
+                        }
+                    }
                 }
                 if (liveOthers.isNotEmpty()) {
                     item(key = "live-others") { LiveLabel("Albums et playlists") }
@@ -756,7 +762,9 @@ private fun ResultItem(
     onClick: () -> Unit,
 ) {
     if (item is SongItem) {
-        SongRow(song = item, isCurrent = currentId == item.id, onClick = onClick)
+        CompositionLocalProvider(LocalViewCountGroupLookup provides false) {
+            SongRow(song = item, isCurrent = currentId == item.id, onClick = onClick)
+        }
     } else {
         ResultRow(item = item, onClick = onClick)
     }

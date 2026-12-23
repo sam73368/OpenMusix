@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -32,7 +31,6 @@ import moe.rukamori.archivetune.shared.settings.backdrop
 import moe.rukamori.archivetune.shared.settings.design
 import moe.rukamori.archivetune.shared.settings.slider
 import moe.rukamori.archivetune.shared.ui.Navigator
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 
 @Composable
 fun PlayerLookScreen(
@@ -42,8 +40,7 @@ fun PlayerLookScreen(
     val store = LocalSettings.current
     val settings by store.settings.collectAsState()
     val chosen = settings.design
-    LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Style du lecteur", onBack = navigator::back) }
+    SettingsLayout("Style du lecteur", navigator::back, contentPadding) {
         items(PlayerDesign.entries, key = { it.name }) { design ->
             Row(
                 Modifier.fillMaxWidth().clickable { store.update { it.copy(playerDesign = design.name) } }.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -57,16 +54,20 @@ fun PlayerLookScreen(
             }
         }
         if (chosen == PlayerDesign.CINEMATIC) {
-            item {
-                ChoiceChips("Fond du lecteur", PlayerBackdrop.entries.map { it to it.label }, settings.backdrop) { value ->
-                    store.update { it.copy(playerBackdrop = value.name) }
+            settingsGroup {
+                row {
+                    ChoiceChips("Fond du lecteur", PlayerBackdrop.entries.map { it to it.label }, settings.backdrop) { value ->
+                        store.update { it.copy(playerBackdrop = value.name) }
+                    }
                 }
             }
         }
         if (chosen == PlayerDesign.CINEMATIC || chosen == PlayerDesign.IMMERSIVE) {
-            item {
-                ChoiceChips("Curseur", SliderLook.entries.map { it to it.label }, settings.slider) { value ->
-                    store.update { it.copy(sliderLook = value.name) }
+            settingsGroup {
+                row {
+                    ChoiceChips("Curseur", SliderLook.entries.map { it to it.label }, settings.slider) { value ->
+                        store.update { it.copy(sliderLook = value.name) }
+                    }
                 }
             }
         }

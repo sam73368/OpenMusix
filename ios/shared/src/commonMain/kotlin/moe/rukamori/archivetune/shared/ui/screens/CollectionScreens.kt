@@ -8,6 +8,8 @@
 package moe.rukamori.archivetune.shared.ui.screens
 
 import moe.rukamori.archivetune.shared.covers.albumCover
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,11 +22,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,7 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.YouTube
@@ -51,12 +58,15 @@ import moe.rukamori.archivetune.shared.catalog.TextFold
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.FollowedArtist
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.library.PlaylistOrder
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.ErrorBox
 import moe.rukamori.archivetune.shared.ui.ItemCard
 import moe.rukamori.archivetune.shared.ui.LoadingBox
+import moe.rukamori.archivetune.shared.ui.LocalSwipePlayer
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
@@ -64,6 +74,8 @@ import moe.rukamori.archivetune.shared.ui.SectionTitle
 import moe.rukamori.archivetune.shared.ui.SongRow
 import moe.rukamori.archivetune.shared.ui.TextSharing
 import moe.rukamori.archivetune.shared.ui.currentSongIdState
+import moe.rukamori.archivetune.shared.ui.player.ReorderHandle
+import moe.rukamori.archivetune.shared.ui.player.rememberQueueReorder
 
 /** Loads something once per key, with retry. */
 @Composable
@@ -223,15 +235,35 @@ fun PlaylistScreen(
     val downloadedSongs by downloads.songs.collectAsState()
     val artwork = data?.first?.playlist?.thumbnail
     val tone = rememberPageTone(artwork)
+    val settingsStore = LocalSettings.current
+    val settings by settingsStore.settings.collectAsState()
+    var order by remember(data) { mutableStateOf(data?.second.orEmpty()) }
+    var moveError by remember(screen.playlistId) { mutableStateOf<String?>(null) }
+    val editable = data?.first?.playlist?.isEditable == true && PlaylistOrder.canMove(order)
+    val unlocked = editable && !settings.playlistLocked
+    val listState = rememberLazyListState()
+    val reorder = rememberQueueReorder(listState, order, itemsAbove = 2)
+    val drop: () -> Unit = {
+        reorder.finish(order)?.let { move ->
+            moveError = null
+            order =
+                PlaylistOrder.move(screen.playlistId, order, move.from, move.to) {
+                    moveError = "Le déplacement n'a pas été enregistré sur YouTube Music."
+                    order = data?.second.orEmpty()
+                    retry()
+                }
+        }
+    }
     val topInset = contentPadding.calculateTopPadding()
     ToneBackground(tone) {
-        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
             if (data == null) item { Spacer(Modifier.height(topInset + 56.dp)) }
             when {
                 error != null -> item { ErrorBox(error, onRetry = retry) }
                 data == null -> item { LoadingBox() }
                 else -> {
-                    val (page, songs) = data
+                    val page = data.first
+                    val songs = order
                     val playlist = page.playlist
                     val seconds = songs.sumOf { (it.duration ?: 0).toLong() }
                     item {
@@ -249,13 +281,33 @@ fun PlaylistScreen(
                             onDownloadAll = { downloads.downloadAll(songs) },
                         )
                     }
-                    item { PlaylistTools(playlist, songs, platform) }
-                    itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
-                        SongRow(
-                            song = song,
-                            isCurrent = currentId == song.id,
-                            onClick = { player.playQueue(songs, index, title = playlist.title) },
+                    item {
+                        PlaylistTools(
+                            playlist = playlist,
+                            songs = songs,
+                            platform = platform,
+                            locked = settings.playlistLocked.takeIf { editable },
+                            onLock = { settingsStore.update { it.copy(playlistLocked = !it.playlistLocked) } },
+                            error = moveError,
                         )
+                    }
+                    itemsIndexed(reorder.rows, key = { _, row -> row.key }) { index, row ->
+                        val moving = reorder.dragged == row.key
+                        CompositionLocalProvider(LocalSwipePlayer provides if (unlocked) null else LocalSwipePlayer.current) {
+                            Box(
+                                (if (moving || !unlocked) Modifier else Modifier.animateItem())
+                                    .zIndex(if (moving) 1f else 0f)
+                                    .graphicsLayer { translationY = reorder.offsetOf(row.key) }
+                                    .background(if (moving) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent),
+                            ) {
+                                SongRow(
+                                    song = row.song,
+                                    isCurrent = currentId == row.song.id,
+                                    onClick = { player.playQueue(songs, index, title = playlist.title) },
+                                    trailing = if (unlocked) ({ tint -> ReorderHandle(reorder, row.key, tint, drop) }) else null,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -271,7 +323,7 @@ fun PlaylistScreen(
                     emptyList()
                 } else {
                     listOfNotNull(
-                        HeroMenuItem(AppIcons.Queue, "Ajouter à la file d'attente") { player.addToQueue(data?.second.orEmpty()) },
+                        HeroMenuItem(AppIcons.Queue, "Ajouter à la file d'attente") { player.addToQueue(order) },
                         TextSharing.share?.let { share -> HeroMenuItem(AppIcons.Share, "Partager") { share(playlist.shareLink) } },
                     )
                 },

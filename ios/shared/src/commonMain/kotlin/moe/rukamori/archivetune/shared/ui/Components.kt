@@ -64,6 +64,7 @@ import moe.rukamori.archivetune.innertube.models.PodcastItem
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.views.rememberViewCountText
 
 private val THUMBNAIL_SIZE_REGEX = Regex("=w\\d+-h\\d+")
 
@@ -158,9 +159,11 @@ fun SongRow(
     index: Int? = null,
     showThumbnail: Boolean = true,
     onMore: (() -> Unit)? = null,
+    trailing: (@Composable (tint: Color) -> Unit)? = null,
 ) = SwipeToQueue(song) {
     val scheme = MaterialTheme.colorScheme
     val menu = LocalSongMenu.current
+    val views = rememberViewCountText(song)
     val openMenu = onMore ?: menu?.let { { it(song) } }
     val main = if (isCurrent) scheme.onPrimaryContainer else scheme.onSurface
     val second = if (isCurrent) scheme.onPrimaryContainer.copy(alpha = 0.8f) else scheme.onSurfaceVariant
@@ -210,7 +213,7 @@ fun SongRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (song.explicit) ExplicitBadge()
                 Text(
-                    text = listOfNotNull(song.artists.joinToString { it.name }.takeIf { it.isNotBlank() }, song.viewCountText).joinToString(" • "),
+                    text = listOfNotNull(song.artists.joinToString { it.name }.takeIf { it.isNotBlank() }, views).joinToString(" • "),
                     style = MaterialTheme.typography.bodySmall,
                     color = second,
                     maxLines = 1,
@@ -223,6 +226,7 @@ fun SongRow(
         } else {
             Spacer(Modifier.width(12.dp))
         }
+        trailing?.invoke(main)
     }
 }
 
