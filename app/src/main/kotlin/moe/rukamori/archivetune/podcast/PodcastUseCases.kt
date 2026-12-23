@@ -8,6 +8,9 @@
 package moe.rukamori.archivetune.podcast
 
 import com.google.common.collect.ImmutableList
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.innertube.models.EpisodeItem
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.models.toMediaMetadata
@@ -30,6 +33,11 @@ class LoadPodcastUseCase
     ) {
         suspend operator fun invoke(browseId: String): Result<PodcastLoadResult> {
             val validatedBrowseId = browseId.trim().takeIf(String::isNotBlank) ?: return Result.failure(IllegalArgumentException())
+            if (validatedBrowseId.isPodcastFeedId()) {
+                return repository.loadFeed(validatedBrowseId).map { feed ->
+                    PodcastLoadResult(withContext(Dispatchers.Default) { feed.toUiState(validatedBrowseId) }, continuation = null)
+                }
+            }
             return repository.loadPodcast(validatedBrowseId).map { page ->
                 val episodes =
                     page.episodes
@@ -90,6 +98,36 @@ class LoadPodcastContinuationUseCase
             }
         }
     }
+
+private fun PodcastFeed.toUiState(showId: String): PodcastUiState {
+    val french = Locale.getDefault().language == "fr"
+    val now = System.currentTimeMillis() / 1000L
+    val offset = utcOffsetSec(now)
+    val models =
+        episodes.map { episode ->
+            val ref = episode.toRef(showId, this)
+            PodcastEpisodeUiModel(
+                id = ref.id,
+                title = ref.title,
+                podcastTitle = title,
+                description = episode.description,
+                dateText = PodcastTexts.date(ref.publishedAt, now, offset, french).takeIf { it.isNotBlank() },
+                durationText = PodcastTexts.duration(ref.durationSec).takeIf { it.isNotBlank() },
+                thumbnailUrl = ref.artwork,
+                playbackMetadata = ref.toMediaMetadata(),
+            )
+        }
+    return PodcastUiState(
+        browseId = showId,
+        title = title,
+        author = author.takeIf { it.isNotBlank() },
+        description = description.takeIf { it.isNotBlank() },
+        thumbnailUrl = artwork.takeIf { it.isNotBlank() },
+        episodes = ImmutableList.copyOf(models),
+        isLoadingMore = false,
+        canLoadMore = false,
+    )
+}
 
 private fun EpisodeItem.toUiModel(
     fallbackPodcastTitle: String,

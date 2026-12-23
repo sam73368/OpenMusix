@@ -64,10 +64,10 @@ sealed interface PodcastAction {
 
     data object LoadMore : PodcastAction
 
-    data object PlayAll : PodcastAction
-
+    /** Plays [episodeId], then the ones that follow in the order shown. */
     data class PlayEpisode(
         val episodeId: String,
+        val oldestFirst: Boolean,
     ) : PodcastAction
 }
 

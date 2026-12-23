@@ -160,6 +160,9 @@ fun NavGraphBuilder.navigationBuilder(
     composable(Screens.Radio.route) {
         moe.rukamori.archivetune.ui.screens.radio.RadioScreen(navController)
     }
+    composable(Screens.Podcasts.route) {
+        moe.rukamori.archivetune.ui.screens.podcast.PodcastsScreen(navController)
+    }
     composable("listen_together") {
         ListenTogetherScreen(navController, showTopBar = false)
     }

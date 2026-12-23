@@ -410,6 +410,30 @@ val BitChordLibraryIcon: ImageVector by lazy {
     }.build()
 }
 
+val BitChordPodcastIcon: ImageVector by lazy {
+    ImageVector.Builder(name = "BitChordPodcast", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+        path(
+            stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+            strokeLineWidth = 1.7f,
+            strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+            strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+        ) {
+            moveTo(6.2f, 18.6f)
+            arcTo(8.8f, 8.8f, 0f, isMoreThanHalf = true, isPositiveArc = true, 17.8f, 18.6f)
+            moveTo(8.8f, 15.2f)
+            arcTo(4.6f, 4.6f, 0f, isMoreThanHalf = true, isPositiveArc = true, 15.2f, 15.2f)
+            moveTo(12f, 13.6f)
+            lineTo(12f, 21f)
+        }
+        path(fill = androidx.compose.ui.graphics.SolidColor(Color.Black)) {
+            moveTo(10.2f, 12f)
+            arcTo(1.8f, 1.8f, 0f, isMoreThanHalf = true, isPositiveArc = true, 13.8f, 12f)
+            arcTo(1.8f, 1.8f, 0f, isMoreThanHalf = true, isPositiveArc = true, 10.2f, 12f)
+            close()
+        }
+    }.build()
+}
+
 val BitChordRadioIcon: ImageVector by lazy {
     ImageVector.Builder(name = "BitChordRadio", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
         path(

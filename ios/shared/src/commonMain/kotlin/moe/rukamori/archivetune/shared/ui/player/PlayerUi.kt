@@ -74,6 +74,7 @@ import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.download.DownloadState
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.settings.LocalSettings
@@ -122,7 +123,9 @@ fun FullPlayer(
     val appSettings by LocalSettings.current.settings.collectAsState()
     val isRadio = song?.id.isRadioMediaId()
     val isPlex = song?.id.isOutsideYouTube()
-    val showLyricsButton = appSettings.showLyricsButton && !isRadio
+    val isPodcast = song?.isPodcast == true
+    val hasLyrics = !isRadio && !isPodcast
+    val showLyricsButton = appSettings.showLyricsButton && hasLyrics
     val downloadedSongs by downloads.songs.collectAsState()
     val downloadStates by downloads.states.collectAsState()
 
@@ -150,7 +153,7 @@ fun FullPlayer(
     var canvas by remember { mutableStateOf<Pair<String, String>?>(null) }
     LaunchedEffect(song?.id, immersive, appSettings.canvas) {
         canvas = null
-        if (song != null && immersive && appSettings.canvas) canvas = CanvasSource.videoFor(song)?.let { song.id to it }
+        if (song != null && !isPodcast && immersive && appSettings.canvas) canvas = CanvasSource.videoFor(song)?.let { song.id to it }
     }
     val canvasUrl = canvas?.takeIf { it.first == song?.id }?.second
     val themeColors = MaterialTheme.colorScheme
@@ -186,7 +189,7 @@ fun FullPlayer(
             else -> baseColors.onBackground
         }
     val palette = rememberArtworkPalette(artwork)
-    val overlaid = showQueue || (showLyrics && !isRadio)
+    val overlaid = showQueue || (showLyrics && hasLyrics)
     val toggleLike: () -> Unit = {
         if (song != null) {
             library.toggleLike(song)
@@ -196,7 +199,7 @@ fun FullPlayer(
     val songActions: @Composable () -> Unit = {
         if (song != null && !isRadio) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!isPlex) {
+                if (!isPlex || song.id.isPodcastMediaId()) {
                     DownloadButton(
                         downloaded = downloadedSongs.any { it.id == song.id },
                         state = downloadStates[song.id],

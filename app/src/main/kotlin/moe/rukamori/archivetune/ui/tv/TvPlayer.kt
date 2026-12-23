@@ -265,7 +265,8 @@ fun TvPlayerContent(
                         horizontalArrangement = Arrangement.Start,
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        val artistList = mediaMetadata.artists.filter { it.name.isNotBlank() }
+                        // A podcast's show is already the line above.
+                        val artistList = mediaMetadata.artists.filter { it.name.isNotBlank() && !(mediaMetadata.isPodcast && hasAlbumLink) }
                         artistList.forEachIndexed { index, artist ->
                             val artistId = artist.id
                             TvLinkText(

@@ -15,6 +15,7 @@ import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.listentogether.ListenTogether
+import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.shazam.MusicRecognitionStore
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
@@ -53,6 +54,9 @@ object Backup {
             CoverStore.KEY,
             PodcastStore.PROGRESS_KEY,
             PodcastStore.SPEEDS_KEY,
+            PodcastLibrary.FOLLOWS_KEY,
+            PodcastLibrary.RECENTS_KEY,
+            PodcastLibrary.AREA_KEY,
             ListenTogether.KEY,
             MusicRecognitionStore.KEY,
         )

@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
@@ -339,6 +340,9 @@ fun SukisuLiquidNavBar(
         Text(
             text = stringResource(screen.titleId),
             maxLines = 1,
+            softWrap = false,
+            // Five tabs: "Bibliothèque" must fit in a fifth of a small phone.
+            fontSize = 10.5.sp,
             modifier = Modifier.offset(y = (-4).dp),
             fontWeight = FontWeight.Normal,
             style = nightGlassLabelStyle,

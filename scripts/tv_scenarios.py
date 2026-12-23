@@ -149,6 +149,11 @@ RADIO_KEYS = ["RIGHT", "DOWN", "DOWN", "DOWN", "RIGHT", "CENTER", "LEFT", "CENTE
 # Radio country chips (Quebec / Canada / USA) and collapsible region headers, remote only.
 RADIO_REGION_KEYS = ["RIGHT", "DOWN", "RIGHT", "CENTER", "RIGHT", "CENTER", "LEFT", "LEFT", "CENTER", "DOWN", "RIGHT", "CENTER", "DOWN", "UP", "LEFT", "CENTER", "DOWN", "CENTER", "DOWN", "DOWN", "UP", "UP", "CENTER", "DOWN", "DOWN", "DOWN"]
 
+# Podcasts tab on TV: rail -> list, Discover, countries, featured shows, a theme, the list, a show's page.
+PODCAST_KEYS = ["RIGHT", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "RIGHT", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "CENTER", "DOWN", "DOWN", "DOWN", "DOWN", "CENTER", "RIGHT", "LEFT", "BACK", "BACK"]
+# Follow a show, come back on it, pick a theme, open one of its shows, come back, then the "For you" page.
+PODCAST_FOLLOW_KEYS = ["RIGHT", "DOWN", "DOWN", "DOWN", "CENTER", "RIGHT", "CENTER", "BACK", "RIGHT", "DOWN", "CENTER", "DOWN", "DOWN", "DOWN", "CENTER", "BACK", "UP", "UP", "UP", "UP", "UP", "UP", "LEFT", "CENTER", "DOWN", "CENTER", "BACK"]
+
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),
     ("top_songs_page", f"artist/{ARTIST}", TOP_SONGS_KEYS, "all"),
@@ -160,6 +165,8 @@ SCENARIOS = [
     ("player_lyrics", f"artist/{ARTIST}", LYRICS_KEYS, "all"),
     ("player_queue", f"artist/{ARTIST}", QUEUE_KEYS, "all"),
     ("radio_tab", "radio", RADIO_KEYS, "all"),
+    ("podcasts_tab", "podcasts", PODCAST_KEYS, "all"),
+    ("podcasts_follow", "podcasts", PODCAST_FOLLOW_KEYS, "all"),
     ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
     # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.
     # The pill sits above the first category: UP from Account, OK opens the TV keyboard, type "CACHE".

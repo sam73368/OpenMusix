@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.ui.menu
 
+import moe.rukamori.archivetune.podcast.albumRoute
+import moe.rukamori.archivetune.podcast.songLink
 import moe.rukamori.archivetune.utils.makeTimeString
 import android.content.Intent
 import android.media.audiofx.AudioEffect
@@ -753,7 +755,7 @@ fun PlayerMenu(
                     val clip =
                         android.content.ClipData.newPlainText(
                             context.getString(R.string.copy_link),
-                            "https://music.youtube.com/watch?v=${mediaMetadata.id}",
+                            songLink(mediaMetadata.id),
                         )
                     clipboard.setPrimaryClip(clip)
                     android.widget.Toast
@@ -1055,12 +1057,12 @@ fun PlayerMenu(
                                             contentDescription = null,
                                         )
                                     },
-                                    title = stringResource(R.string.view_album),
+                                    title = stringResource(if (mediaMetadata.isPodcast) R.string.podcasts_open_show else R.string.view_album),
                                     subtitle = mediaMetadata.album?.title?.takeIf { it.isNotBlank() },
                                     onClick = {
                                         onDismiss()
                                         playerBottomSheetState.snapTo(playerBottomSheetState.collapsedBound)
-                                        navController.navigate("album/${mediaMetadata.album.id}")
+                                        navController.navigate(albumRoute(mediaMetadata.album.id))
                                     },
                                 ),
                             )
@@ -1168,7 +1170,7 @@ fun PlayerMenu(
                                         title = stringResource(R.string.open_with_downloader),
                                         onClick = openWithDownloader@{
                                             onDismiss()
-                                            val url = "https://music.youtube.com/watch?v=${mediaMetadata.id}"
+                                            val url = songLink(mediaMetadata.id)
                                             if (externalDownloaderPackage.isBlank()) {
                                                 Toast
                                                     .makeText(
