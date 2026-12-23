@@ -107,11 +107,8 @@ class PodcastsViewModel : ViewModel() {
         episodesJob =
             viewModelScope.launch {
                 _refreshing.value = followed.isNotEmpty()
-                try {
-                    directory.newEpisodes(followed, force) { _newEpisodes.value = it }
-                } finally {
-                    _refreshing.value = false
-                }
+                directory.newEpisodes(followed, force) { _newEpisodes.value = it }
+                _refreshing.value = false
             }
     }
 

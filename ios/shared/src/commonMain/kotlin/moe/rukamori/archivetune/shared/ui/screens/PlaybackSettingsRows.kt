@@ -25,7 +25,7 @@ import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.Tab
 import kotlin.math.roundToInt
 
-internal val tabChoices = listOf(Tab.HOME.name to "Accueil", Tab.SEARCH.name to "Recherche", Tab.LIBRARY.name to "Bibliothèque", Tab.RADIO.name to "Radio")
+internal val tabChoices = listOf(Tab.HOME.name to "Accueil", Tab.SEARCH.name to "Recherche", Tab.LIBRARY.name to "Bibliothèque", Tab.PODCASTS.name to "Balados", Tab.RADIO.name to "Radio")
 
 internal val scaleChoices = listOf(0.85f, 0.9f, 1f, 1.1f, 1.2f).map { it to "${(it * 100).roundToInt()} %" }
 

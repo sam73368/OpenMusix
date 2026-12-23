@@ -19,6 +19,7 @@ enum StreamResolver {
     }
 
     static func audioURL(videoId: String) async throws -> URL {
+        if let episode = Downloads.podcastURL(for: videoId) { return episode }
         let streams = try await YouTubeKit.YouTube(videoID: videoId, methods: [.local, .remote]).streams
 
         let m4aAudio: YouTubeKit.Stream? = streams

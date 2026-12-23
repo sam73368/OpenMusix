@@ -64,7 +64,12 @@ import moe.rukamori.archivetune.shared.plex.PlexStore
 import moe.rukamori.archivetune.shared.plex.PlexSync
 import moe.rukamori.archivetune.shared.plex.PlexTimeline
 import moe.rukamori.archivetune.shared.plex.isPlexId
+import moe.rukamori.archivetune.shared.podcast.PodcastDirectory
+import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
+import moe.rukamori.archivetune.shared.podcast.PodcastNetwork
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
+import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
+import moe.rukamori.archivetune.shared.podcast.podcastAudioUrl
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.radio.RadioLogos
@@ -84,6 +89,9 @@ import moe.rukamori.archivetune.shared.ui.LoopingVideo
 import moe.rukamori.archivetune.shared.ui.NativeLoopingVideo
 import moe.rukamori.archivetune.shared.ui.SkiaGif
 import moe.rukamori.archivetune.shared.ui.VideoViewFactory
+import platform.Foundation.NSTimeZone
+import platform.Foundation.localTimeZone
+import platform.Foundation.secondsFromGMT
 import platform.UIKit.UIViewController
 
 /**
@@ -113,15 +121,27 @@ fun MainViewController(
     ViewCounts.shared = ViewCounts(FileStorage(), scope, lowDataActive = { settings.current.lowDataMode && platform.isMeteredNetwork() })
     val plexTimeline = PlexTimeline(plex, scope)
     val podcasts = PodcastStore(UserDefaultsStorage()).also { PodcastStore.shared = it }
+    PodcastLibrary.shared = PodcastLibrary(UserDefaultsStorage())
+    PodcastLibrary.directory = PodcastDirectory(PodcastNetwork(FileStorage()))
+    PodcastLibrary.utcOffsetSec = { NSTimeZone.localTimeZone.secondsFromGMT.toInt() }
     PlexSync.shared = PlexSync(plex, FileStorage(), scope).also { it.start() }
     val autoMix = AutoMix(SongAnalyzer(engine, scope, FileStorage()))
     val player =
         PlayerController(
             engine,
             scope,
-            onSongStarted = { song -> if (settings.current.recordHistory) library.recordPlay(song) },
+            onSongStarted = { song ->
+                if (settings.current.recordHistory) library.recordPlay(song)
+                PodcastLibrary.shared.recordPlay(song)
+            },
             radioWhenQueueEnds = { settings.current.radioWhenQueueEnds },
-            outsideStreamUrl = { id -> if (id.isSoundCloudId()) SoundCloud.shared.streamUrl(id) else plex.streamUrl(id) },
+            outsideStreamUrl = { id ->
+                when {
+                    id.isPodcastMediaId() -> podcastAudioUrl(id)
+                    id.isSoundCloudId() -> SoundCloud.shared.streamUrl(id)
+                    else -> plex.streamUrl(id)
+                }
+            },
             options = {
                 val current = settings.current
                 val guest = ListenTogether.shared?.role?.value == LtRole.GUEST

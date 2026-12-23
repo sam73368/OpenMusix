@@ -10,6 +10,7 @@
 
 package moe.rukamori.archivetune.podcast
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -17,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -223,7 +225,7 @@ class PodcastDirectory(
         // The newest episodes come first, so the start of the feed is enough, except in the rare
         // feeds written the other way round.
         val start = platform.fetch(podcastFeedUrl(show.id), RECENT_FEED_BYTES) ?: return null
-        var feed = PodcastFeedParser.parse(decodePage(start.bytes, start.contentType)) ?: return null
+        var feed = parsed(start) ?: return null
         if (start.bytes.size >= RECENT_FEED_BYTES && feed.episodes.none { it.publishedAt >= oldest }) {
             feed = readFeed(show.id, FULL_FEED_BYTES) ?: feed
         }
@@ -234,7 +236,11 @@ class PodcastDirectory(
         showId: String,
         maxBytes: Int,
     ): PodcastFeed? =
-        platform.fetch(podcastFeedUrl(showId), maxBytes)?.let { PodcastFeedParser.parse(decodePage(it.bytes, it.contentType)) }
+        platform.fetch(podcastFeedUrl(showId), maxBytes)?.let { parsed(it) }
+
+    /** Away from the screen's thread: a feed can weigh several megabytes. */
+    private suspend fun parsed(page: PodcastPlatform.Response): PodcastFeed? =
+        withContext(Dispatchers.Default) { PodcastFeedParser.parse(decodePage(page.bytes, page.contentType)) }
 
     private suspend fun text(url: String): String? = platform.fetch(url, CATALOG_BYTES)?.bytes?.decodeToString()
 
