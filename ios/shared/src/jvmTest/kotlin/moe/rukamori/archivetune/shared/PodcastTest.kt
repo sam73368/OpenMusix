@@ -15,7 +15,10 @@ import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.toSaved
 import moe.rukamori.archivetune.shared.player.PlayState
 import moe.rukamori.archivetune.shared.player.PlaybackProgressTracker
+import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
+import moe.rukamori.archivetune.shared.podcast.PodcastShow
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
+import moe.rukamori.archivetune.shared.podcast.podcastShowKey
 import moe.rukamori.archivetune.shared.podcast.toSongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -93,5 +96,21 @@ class PodcastTest {
             listOf(PlayState.PLAYING to 3_000L, PlayState.PLAYING to 13_000L, PlayState.PAUSED to 13_500L, PlayState.STOPPED to 13_500L),
             states,
         )
+    }
+
+    @Test
+    fun followsAndRecentsSurviveARestart() {
+        val storage = InMemoryStorage()
+        val library = PodcastLibrary(storage)
+        library.toggle(PodcastShow("omfeed:https://a.example/1", "Un"))
+        library.toggle(PodcastShow("omfeed:https://a.example/2", "Deux"))
+        library.toggle(PodcastShow("omfeed:https://a.example/1", "Un"))
+        library.recordPlay(episode("ompod:https://a.example/1.mp3", show = "omfeed:https://a.example/1"))
+        library.recordPlay(episode("chanson").copy(isPodcast = false))
+        val reloaded = PodcastLibrary(storage)
+        assertEquals(listOf("Deux"), reloaded.followed.value.map { it.title })
+        val recent = reloaded.recents.value.single().toSongItem()
+        assertEquals("ompod:https://a.example/1.mp3", recent.id)
+        assertEquals("omfeed:https://a.example/1", recent.podcastShowKey())
     }
 }

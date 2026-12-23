@@ -75,6 +75,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.media3.ui.AspectRatioFrameLayout
+import moe.rukamori.archivetune.podcast.albumRoute
 import moe.rukamori.archivetune.ui.player.CanvasArtworkPlayer
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1052,7 +1053,7 @@ fun BitChordPlayerContent(
                                 .basicMarquee(iterations = Int.MAX_VALUE)
                                 .opensPage(
                                     mediaMetadata.album?.id,
-                                    onOpen = { navController.navigate("album/${it}") },
+                                    onOpen = { navController.navigate(albumRoute(it)) },
                                 ),
                         )
                         Text(

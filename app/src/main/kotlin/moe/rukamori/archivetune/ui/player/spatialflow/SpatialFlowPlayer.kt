@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.ui.player.spatialflow
 
 import androidx.compose.ui.res.stringResource
+import moe.rukamori.archivetune.podcast.songLink
 import moe.rukamori.archivetune.ui.theme.isAppInDarkTheme
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -767,7 +768,7 @@ fun SpatialFlowPlayerContent(
                                     action = Intent.ACTION_SEND
                                     putExtra(
                                         Intent.EXTRA_TEXT,
-                                        "https://music.youtube.com/watch?v=${mediaMetadata.id}",
+                                        songLink(mediaMetadata.id),
                                     )
                                     type = "text/plain"
                                 }

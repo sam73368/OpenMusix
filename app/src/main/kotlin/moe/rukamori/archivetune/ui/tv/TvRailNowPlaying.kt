@@ -153,7 +153,7 @@ fun TvRailNowPlaying(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        current.album?.title?.takeIf { it.isNotBlank() }?.let { albumTitle ->
+                        current.album?.title?.takeIf { it.isNotBlank() && !current.isPodcast }?.let { albumTitle ->
                             Text(
                                 text = albumTitle,
                                 style = TvTokens.Caption,

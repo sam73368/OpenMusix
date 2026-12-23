@@ -71,6 +71,7 @@ import moe.rukamori.archivetune.db.entities.ArtistEntity
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.playback.PlayerConnection
+import moe.rukamori.archivetune.podcast.songLink
 import moe.rukamori.archivetune.ui.component.BottomSheetPageState
 import moe.rukamori.archivetune.ui.component.BottomSheetState
 import moe.rukamori.archivetune.ui.component.MenuState
@@ -236,7 +237,7 @@ internal fun TikTokRail(
                     val mimeType = librarySong?.format?.mimeType
                     shareLocalAudio(context, pageMetadata.id, mimeType)
                 } else {
-                    val url = "https://music.youtube.com/watch?v=${pageMetadata.id}"
+                    val url = songLink(pageMetadata.id)
                     val intent =
                         Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"

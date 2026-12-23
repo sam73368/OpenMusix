@@ -47,6 +47,8 @@ import moe.rukamori.archivetune.shared.covers.albumCover
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
+import moe.rukamori.archivetune.shared.podcast.podcastAudioUrl
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 
@@ -104,15 +106,20 @@ fun SongMenuSheet(
                     if (YouTube.isSignedIn && !outside) scope.launch { YouTube.likeVideo(song.id, !liked) }
                 }
             }
-            if (!outside) {
+            val episode = song.id.isPodcastMediaId()
+            if (!outside || episode) {
                 MenuRow(if (saved) AppIcons.Offline else AppIcons.Download, if (saved) "Supprimer le téléchargement" else "Télécharger") {
                     run { if (saved) downloads.delete(song.id) else downloads.download(song) }
                 }
                 song.artists.filter { it.id != null }.forEach { artist ->
-                    MenuRow(AppIcons.Person, "Voir ${artist.name}") { run { artist.id?.let { onOpen(Screen.Artist(it)) } } }
+                    if (song.isPodcast) {
+                        MenuRow(AppIcons.Podcasts, "Voir le balado") { run { artist.id?.let { onOpen(Screen.Podcast(it)) } } }
+                    } else {
+                        MenuRow(AppIcons.Person, "Voir ${artist.name}") { run { artist.id?.let { onOpen(Screen.Artist(it)) } } }
+                    }
                 }
                 song.album?.let { album -> MenuRow(AppIcons.Album, "Voir l'album") { run { onOpen(Screen.Album(album.id)) } } }
-                TextSharing.share?.let { share -> MenuRow(AppIcons.Share, "Partager") { run { share(song.shareLink) } } }
+                TextSharing.share?.let { share -> MenuRow(AppIcons.Share, "Partager") { run { share(if (episode) podcastAudioUrl(song.id) else song.shareLink) } } }
             }
         }
     }

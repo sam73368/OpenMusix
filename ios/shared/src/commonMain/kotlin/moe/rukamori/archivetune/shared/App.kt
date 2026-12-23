@@ -35,6 +35,7 @@ import moe.rukamori.archivetune.shared.ui.LocalSongMenu
 import moe.rukamori.archivetune.shared.ui.LocalSongPlaying
 import moe.rukamori.archivetune.shared.ui.SongMenuSheet
 import moe.rukamori.archivetune.shared.ui.screens.LibraryListScreen
+import moe.rukamori.archivetune.shared.ui.screens.PodcastsScreen
 import moe.rukamori.archivetune.shared.ui.screens.SettingsPageScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -297,6 +298,7 @@ fun App(
                                             Tab.HOME -> HomeScreen(navigator, player, padding)
                                             Tab.SEARCH -> SearchScreen(navigator, player, padding)
                                             Tab.LIBRARY -> LibraryScreen(navigator, player, padding)
+                                            Tab.PODCASTS -> PodcastsScreen(navigator, player, padding)
                                             Tab.RADIO -> RadioScreen(player, padding)
                                         }
                                 }

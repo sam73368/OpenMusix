@@ -16,7 +16,7 @@ import moe.rukamori.archivetune.innertube.models.PlaylistItem
 import moe.rukamori.archivetune.innertube.models.PodcastItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 
-enum class Tab { HOME, SEARCH, LIBRARY, RADIO }
+enum class Tab { HOME, SEARCH, LIBRARY, PODCASTS, RADIO }
 
 enum class SettingsPage(
     val title: String,

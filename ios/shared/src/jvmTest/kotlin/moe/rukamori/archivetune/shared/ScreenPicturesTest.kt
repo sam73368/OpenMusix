@@ -12,8 +12,10 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -45,6 +47,12 @@ import moe.rukamori.archivetune.shared.player.AudioEngine
 import moe.rukamori.archivetune.shared.player.AudioEngineListener
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.player.PlayerTrack
+import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
+import moe.rukamori.archivetune.shared.podcast.PodcastStore
+import moe.rukamori.archivetune.shared.podcast.PodcastTheme
+import moe.rukamori.archivetune.shared.podcast.PodcastsModel
+import moe.rukamori.archivetune.shared.podcast.ShowsState
+import moe.rukamori.archivetune.shared.podcast.toSongItem
 import moe.rukamori.archivetune.shared.theme.AppFont
 import java.awt.Image
 import java.awt.image.BufferedImage
@@ -196,6 +204,31 @@ class ScreenPicturesTest {
             tapBack()
             picture("bibliotheque", steps = 60) { tapTab("Bibliothèque") }
             picture("bibliotheque-suite", steps = 60) { onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeUp() } }
+            picture("balados", steps = 240) { tapTab("Balados") }
+            picture("balados-themes", steps = 60) {
+                onNode(hasScrollToNodeAction() and hasAnyDescendant(hasText("Thèmes"))).performTouchInput { swipeUp() }
+                settle(20)
+                runOnUiThread { PodcastsModel.shared.showTheme(PodcastTheme.NEWS) }
+            }
+            val shows = (PodcastsModel.shared.featured.value as? ShowsState.Loaded)?.shows.orEmpty()
+            println("screen podcasts: ${shows.size} shows, ${shows.take(5).map { it.title }}")
+            picture("balados-pour-toi", steps = 240) {
+                runOnUiThread {
+                    PodcastsModel.shared.showTheme(null)
+                    shows.take(6).reversed().forEach(PodcastLibrary.shared::toggle)
+                    PodcastsModel.shared.forYou.value = true
+                }
+            }
+            picture("balados-reprendre", steps = 60) {
+                runOnUiThread {
+                    PodcastsModel.shared.newEpisodes.value.take(2).forEach { episode ->
+                        PodcastLibrary.shared.recordPlay(episode.toSongItem())
+                        PodcastStore.shared.record(episode.id, 600_000L, 1_800_000L, flush = true)
+                    }
+                }
+            }
+            picture("balado", steps = 160) { tapText(shows.first().title) }
+            tapBack()
             picture("radio", steps = 60) { tapTab("Radio") }
             picture("recherche", steps = 60) { tapTab("Recherche") }
             picture("resultats", steps = 160) {

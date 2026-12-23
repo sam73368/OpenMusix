@@ -31,12 +31,13 @@ import kotlinx.serialization.json.jsonPrimitive
 import moe.rukamori.archivetune.innertube.models.Artist
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.plex.isPlexId
+import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
 
 const val SOUNDCLOUD_ID_PREFIX = "soundcloud:"
 
 fun String?.isSoundCloudId(): Boolean = this?.startsWith(SOUNDCLOUD_ID_PREFIX) == true
 
-fun String?.isOutsideYouTube(): Boolean = isPlexId() || isSoundCloudId()
+fun String?.isOutsideYouTube(): Boolean = isPlexId() || isSoundCloudId() || isPodcastMediaId()
 
 @Serializable
 data class SoundCloudFormat(

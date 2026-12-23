@@ -5,6 +5,7 @@
 // Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
 //
 
+import CryptoKit
 import Foundation
 
 enum Downloads {
@@ -25,8 +26,35 @@ enum Downloads {
 
     private static let chunkSize: Int64 = 4 * 1024 * 1024
 
+    /// Podcast episodes carry the address of their audio file as id: `ompod:https://…`.
+    private static let podcastPrefix = "ompod:"
+    private static let podcastNamesKey = "openmusix.downloads.podcasts.v1"
+
+    static func podcastURL(for id: String) -> URL? {
+        id.hasPrefix(podcastPrefix) ? URL(string: String(id.dropFirst(podcastPrefix.count))) : nil
+    }
+
+    /// Name of the song's files on disk: its id, or a digest when the id is an address.
+    static func fileName(for id: String) -> String {
+        guard id.hasPrefix(podcastPrefix) else { return id }
+        let digest = SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
+        return "pod-\(digest)"
+    }
+
+    static func rememberName(of id: String) {
+        guard id.hasPrefix(podcastPrefix) else { return }
+        var names = UserDefaults.standard.dictionary(forKey: podcastNamesKey) as? [String: String] ?? [:]
+        names[fileName(for: id)] = id
+        UserDefaults.standard.set(names, forKey: podcastNamesKey)
+    }
+
     static func fileURL(for videoId: String) -> URL {
-        directory.appendingPathComponent(videoId).appendingPathExtension("m4a")
+        var type = "m4a"
+        if let source = podcastURL(for: videoId) {
+            // AVPlayer trusts the extension of a local file.
+            type = ["m4a", "mp4", "aac"].contains(source.pathExtension.lowercased()) ? source.pathExtension.lowercased() : "mp3"
+        }
+        return directory.appendingPathComponent(fileName(for: videoId)).appendingPathExtension(type)
     }
 
     static func localURL(for videoId: String) -> URL? {
@@ -36,7 +64,11 @@ enum Downloads {
 
     static func allIds() -> [String] {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "m4a" }.map { $0.deletingPathExtension().lastPathComponent }
+        let names = UserDefaults.standard.dictionary(forKey: podcastNamesKey) as? [String: String] ?? [:]
+        return files.filter { ["m4a", "mp3", "mp4", "aac"].contains($0.pathExtension) }.map {
+            let name = $0.deletingPathExtension().lastPathComponent
+            return names[name] ?? name
+        }
     }
 
     static func delete(_ videoId: String) {
@@ -48,7 +80,7 @@ enum Downloads {
     }
 
     static func chunkURL(videoId: String, index: Int) -> URL {
-        directory.appendingPathComponent("\(videoId).chunk\(index)")
+        directory.appendingPathComponent("\(fileName(for: videoId)).chunk\(index)")
     }
 
     static func probe(_ source: URL) async throws -> Int64? {

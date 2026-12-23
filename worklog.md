@@ -8066,7 +8066,20 @@ Work Log:
 Stage Summary: version 22.7, notes in release-notes/22.7.md.
 
 ---
-Task ID: LIBRARY-PAGE-23.6
+Task ID: PODCASTS-23.2
+Agent: Claude (Samy's fork)
+Task: A podcasts tab in the bottom bar, on phone, TV and iPhone, clear despite the amount of content.
+Work Log:
+- Catalog from Apple's public podcast search and charts, episodes from each show's own RSS feed. Rules in AGENTS.md ("Podcasts tab").
+- Follows, new episodes, resume, per-show speed, downloads. YouTube Music shows keep working in the same show page.
+- Québec has no chart at Apple: the list is built from 12 publishers, active shows (last 45 days) first. "98.5" matched a Boston station, "Cogeco" does not.
+- Checked against the live catalog from CI (the sandbox cannot reach Apple): 233 Québec shows before widening, QUB nearly complete (about 98), Radio-Canada only 15 shows with their latest 10 or so episodes; the rest of OHdio has no public feed. All but one of 40 feeds parsed, audio addresses answered.
+- TV crawl: page, search, show page, playback and download button work with the remote. Fixed there: title over the show page, show name shown twice, focus lost when coming back from a show.
+- Tests: `PodcastFeedTest` on both sides, `LivePodcastTest`, podcast pictures in `ScreenPicturesTest`. Not tried on a real phone or iPhone.
+Stage Summary: version 23.2, notes in release-notes/23.2.md.
+
+---
+Task ID: LIBRARY-PAGE-23.7
 Agent: Claude (Samy's fork)
 Task: Redesign the whole Library page, on phone, TV and iPhone.
 Work Log:
@@ -8076,5 +8089,6 @@ Work Log:
 - `recentlyLikedSongs(limit)` and `localSongsCount()` replace loading every liked and local song.
 - Top bar: title on the left, search in the library, new playlist (phone only).
 - iPhone: same page with Plex, YouTube Music and statistics; no cache or local-file tile, no playlist creation there.
-- `ScreenPicturesTest` fills the library before drawing it.
-Stage Summary: version 23.6, notes in release-notes/23.6.md.
+- TV: with the pager, the D-pad jumped into the neighbouring page. Only the current page is composed there, and its chip takes the focus. The title only shows at the top of the list.
+- `ScreenPicturesTest` fills the library before drawing it. Also checked on phone (Android 11) and TV emulators with a filled library.
+Stage Summary: version 23.7, notes in release-notes/23.7.md.
