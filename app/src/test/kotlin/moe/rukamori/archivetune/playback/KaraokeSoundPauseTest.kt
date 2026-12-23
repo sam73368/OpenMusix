@@ -5,6 +5,7 @@ import moe.rukamori.archivetune.constants.AudioOffload
 import moe.rukamori.archivetune.constants.BitPerfectOutputKey
 import moe.rukamori.archivetune.constants.KaraokeModeKey
 import moe.rukamori.archivetune.constants.LastwaveAudioProcessingKey
+import moe.rukamori.archivetune.constants.SkipSilenceKey
 import moe.rukamori.archivetune.constants.TryptifyAudioProcessingKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,6 +19,7 @@ class KaraokeSoundPauseTest {
             LastwaveAudioProcessingKey to true,
             BitPerfectOutputKey to true,
             AudioOffload to true,
+            SkipSilenceKey to true,
         )
 
     @Test
@@ -26,6 +28,7 @@ class KaraokeSoundPauseTest {
         assertFalse(prefs.tryptifyPlaying)
         assertFalse(prefs.lastwavePlaying)
         assertFalse(prefs.offloadPlaying)
+        assertFalse(prefs.skipSilencePlaying)
         assertFalse(prefs.bitPerfectPlaying(default = true))
     }
 
@@ -35,6 +38,7 @@ class KaraokeSoundPauseTest {
         assertTrue(prefs.tryptifyPlaying)
         assertTrue(prefs.lastwavePlaying)
         assertTrue(prefs.offloadPlaying)
+        assertTrue(prefs.skipSilencePlaying)
         assertTrue(prefs.bitPerfectPlaying(default = false))
     }
 

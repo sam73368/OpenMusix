@@ -8094,10 +8094,22 @@ Work Log:
 Stage Summary: version 23.7, notes in release-notes/23.7.md.
 
 ---
-Task ID: NAV-LABELS-23.8
+Task ID: KARAOKE-23.9
+Agent: Claude (Samy's fork)
+Task: Samy: karaoke is awful, choppy, and the song loses a lot of quality.
+Work Log:
+- 22.6 was tuned on voice level and SDR only. A new measure (how much each octave of the output moves against the music, frame to frame, in dB) shows the problem: 21.1 mode 0.91, 22.6 filter 1.60. It also took 5 to 11 dB out of centred instruments on three of five mixes.
+- New tuning: the decision follows the song with a time constant of about 100 ms, no more drum and per-moment rules, at most 80 % of the common sound, only 130 Hz to 9.5 kHz, half strength in near mono recordings. Movement 0.68. SDR on the two real songs 6.2 to 7.5 and 10.4 to 10.2. Price: the voice goes down 8 and 12 dB there instead of 12 and 31.
+- Same results after a 128 kbit/s Opus round trip.
+- Skip silence sits after the filter in the chain and could cut passages left almost empty: paused during karaoke. Not confirmed as something Samy had on.
+- `vocal_filter_test.cpp` checks steadiness and cymbals; both checks fail on the 22.6 filter. Not tried on a device.
+Stage Summary: version 23.9, notes in release-notes/23.9.md.
+
+---
+Task ID: NAV-LABELS-24.0
 Agent: Claude (Samy's fork)
 Task: Bottom bar labels overlapped since the fifth tab (found on a phone emulator, French).
 Work Log:
 - `rememberNavigationLabelSize` gives one text size to all tabs so the longest label fits its tab, whatever the bar width setting and the font size. Used by the default, Liquid Glass and BitChord bars, same logic in the iOS `FloatingNavBar`.
 - No letter spacing in labels, default bar width 0.8 to 0.94 (as on iPhone).
-Stage Summary: version 23.8, notes in release-notes/23.8.md.
+Stage Summary: version 24.0, notes in release-notes/24.0.md.

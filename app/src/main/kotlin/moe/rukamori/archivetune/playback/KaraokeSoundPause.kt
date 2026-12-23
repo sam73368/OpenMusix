@@ -5,11 +5,12 @@ import moe.rukamori.archivetune.constants.AudioOffload
 import moe.rukamori.archivetune.constants.BitPerfectOutputKey
 import moe.rukamori.archivetune.constants.KaraokeModeKey
 import moe.rukamori.archivetune.constants.LastwaveAudioProcessingKey
+import moe.rukamori.archivetune.constants.SkipSilenceKey
 import moe.rukamori.archivetune.constants.TryptifyAudioProcessingKey
 
 /*
  * Karaoke mode pauses every equalizer, and the outputs that go around the karaoke filter (Tryptify,
- * LastWave, bit-perfect, offload). Only what the player applies changes: the saved settings stay as
+ * LastWave, bit-perfect, offload) or misread what it leaves (skip silence). Only what the player applies changes: the saved settings stay as
  * they are, so everything comes back when karaoke is switched off, even after the app was killed.
  */
 
@@ -24,6 +25,10 @@ internal val Preferences.lastwavePlaying: Boolean
 
 internal val Preferences.offloadPlaying: Boolean
     get() = !karaokeOn && this[AudioOffload] ?: false
+
+/** It looks for silence after the karaoke filter: a passage left almost empty without the voice would be cut out. */
+internal val Preferences.skipSilencePlaying: Boolean
+    get() = !karaokeOn && this[SkipSilenceKey] ?: false
 
 internal fun Preferences.bitPerfectPlaying(default: Boolean): Boolean = !karaokeOn && this[BitPerfectOutputKey] ?: default
 
