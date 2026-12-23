@@ -20,9 +20,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { submodules: true, fetch-depth: 0 }
+      - uses: actions/cache@v4
+        id: apk
+        with:
+          path: probe.apk
+          key: library-apk-${{ matrix.mode }}-${{ hashFiles('app/src/**', 'app/build.gradle.kts') }}
       - uses: ./.github/actions/setup-build
+        if: steps.apk.outputs.cache-hit != 'true'
         with: { variant-key: "library-shots-${{ matrix.mode }}" }
       - name: Build
+        if: steps.apk.outputs.cache-hit != 'true'
         shell: bash
         env: { PULL_REQUEST: "true" }
         run: |
@@ -32,6 +39,8 @@ jobs:
           ./gradlew --stop || true
           rm -rf app/build build ~/.gradle/caches/build-cache-*
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+      - name: Prepare emulator
+        run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
@@ -42,6 +51,8 @@ jobs:
           arch: ${{ matrix.arch }}
           profile: ${{ matrix.profile }}
           disable-animations: true
+          ram-size: 4096M
+          heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           emulator-boot-timeout: 900
           script: |
@@ -50,6 +61,7 @@ jobs:
       - name: Print pictures
         if: always()
         run: |
+          set +e; find shots -size -5k -delete
           montage shots/*.png -tile 4x -geometry 960x960\>+8+8 -background black sheet.jpg
           convert sheet.jpg -quality 72 sheet.jpg; ls -la sheet.jpg shots
           echo "B64BEGIN sheet"; base64 -w 4000 sheet.jpg; echo "B64END"
@@ -68,4 +80,4 @@ jobs:
         working-directory: ios/shared/build/screens
         run: |
           ls -la
-          for f in *bibliotheque*.png; do convert "$f" -quality 88 x.jpg; echo "B64BEGIN $f"; base64 -w 4000 x.jpg; echo "B64END"; done
+          for f in *bibliotheque*.png; do echo "B64BEGIN $f"; base64 -w 4000 "$f"; echo "B64END"; done

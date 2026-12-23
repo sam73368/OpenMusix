@@ -53,7 +53,10 @@ def focus(tag):
 def seed():
     adb("shell", "am", "force-stop", PKG)
     for s in ("", "-wal", "-shm"):
-        subprocess.run(["adb", "pull", DB + s, "song.db" + s], capture_output=True)
+        data = subprocess.run(["adb", "exec-out", "run-as", PKG, "cat", "databases/song.db" + s], capture_output=True).stdout
+        print("pulled", s, len(data), data[:60])
+        if data and b"No such file" not in data[:200]:
+            open("song.db" + s, "wb").write(data)
     con = sqlite3.connect("song.db")
     now = int(time.time() * 1000)
     songs, n = [], 0
@@ -90,11 +93,9 @@ def seed():
     con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     con.close()
     print("seeded", len(order))
-    owner = adb("shell", "stat", "-c", "%u:%g", DB).strip()
-    adb("shell", "rm", "-f", DB + "-wal", DB + "-shm")
-    print(adb("push", "song.db", DB))
-    adb("shell", "chown", owner, DB)
-    adb("shell", "restorecon", DB)
+    print(adb("push", "song.db", "/data/local/tmp/song.db"))
+    adb("shell", "chmod", "644", "/data/local/tmp/song.db")
+    print(adb("shell", f"run-as {PKG} sh -c 'rm -f databases/song.db-wal databases/song.db-shm; cp /data/local/tmp/song.db databases/song.db; ls -la databases'"))
 
 
 def start(route):
@@ -102,8 +103,6 @@ def start(route):
     time.sleep(12)
 
 
-adb("root")
-time.sleep(6)
 adb("shell", "cmd", "uimode", "night", "yes")
 adb("shell", "monkey", "-p", PKG, "1")
 time.sleep(30)
@@ -117,7 +116,13 @@ for _ in range(12):
         break
     if not tap("Next", "Continue", "Skip for now", "Start listening", "Later", "Not now", "Close"):
         break
-seed()
+start("library")
+shot("00")
+print(adb("shell", f"run-as {PKG} ls -la databases"))
+try:
+    seed()
+except Exception as e:
+    print("SEED FAILED", repr(e))
 if MODE == "phone":
     print(adb("shell", "cmd", "locale", "set-app-locales", PKG, "--user", "0", "--locales", "fr-CA"))
 start("library")
