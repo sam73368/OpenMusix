@@ -387,6 +387,8 @@ fun buildSettingsGroups(
                 SettingsChild(stringResource(R.string.audio_crossfade_title), "crossfade", listOf("crossfade", "fade", "transition", "mix", "blend")) { SearchResultSwitch(CrossfadeEnabledKey, false) },
                 SettingsChild(stringResource(R.string.settings_search_crossfade_gapless), "crossfade_gapless", listOf("crossfade gapless", "gapless crossfade", "seamless crossfade")) { SearchResultSwitch(CrossfadeGaplessKey, true) },
                 SettingsChild(stringResource(R.string.karaoke_mode), "karaoke_mode", listOf("karaoke", "vocals", "voice", "sing", "instrumental", "remove vocals")) { SearchResultSwitch(KaraokeModeKey, false) },
+                SettingsChild(stringResource(R.string.karaoke_voice_level), "karaoke_voice", listOf("karaoke", "vocals", "voice level", "guide vocal")),
+                SettingsChild(stringResource(R.string.karaoke_quality), "karaoke_quality", listOf("karaoke", "ai", "vocal remover", "separation", "stem")),
                 SettingsChild(stringResource(R.string.skip_silence), "skip_silence", listOf("silence", "skip silence", "blank", "quiet")) { SearchResultSwitch(SkipSilenceKey, false) },
                 SettingsChild(stringResource(R.string.audio_normalization), "audio_normalization", listOf("normalization", "loudness", "normalize", "volume level")) { SearchResultSwitch(AudioNormalizationKey, true) },
                 SettingsChild(stringResource(R.string.replay_gain), "replay_gain", listOf("replaygain", "replay gain", "r128", "gain", "loudness correction", "track gain", "album gain")),

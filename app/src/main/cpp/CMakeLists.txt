@@ -216,3 +216,17 @@ set_target_properties(monochrome_stretch PROPERTIES DEBUG_POSTFIX "")
 target_link_libraries(monochrome_stretch log)
 
 target_link_options(monochrome_stretch PRIVATE "-Wl,-z,max-page-size=16384")
+
+# ---------------------------------------------------------------------------
+# Karaoke: vocal reduction engine (native/karaoke, shared with the iOS app).
+# The neural network itself runs in ONNX Runtime from Kotlin; this library
+# prepares its inputs and applies its answers to the audio being played.
+# ---------------------------------------------------------------------------
+add_library(openmusix_karaoke SHARED
+    ${ARCHIVETUNE_NATIVE_DIR}/karaoke/karaoke_engine.cpp
+    jni/karaoke_jni.cpp
+)
+target_include_directories(openmusix_karaoke PRIVATE ${ARCHIVETUNE_NATIVE_DIR})
+target_compile_options(openmusix_karaoke PRIVATE -O3 -fvisibility=hidden -fexceptions)
+set_target_properties(openmusix_karaoke PROPERTIES DEBUG_POSTFIX "")
+target_link_options(openmusix_karaoke PRIVATE "-Wl,-z,max-page-size=16384")

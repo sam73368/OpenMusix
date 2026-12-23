@@ -123,7 +123,6 @@ import coil3.toBitmap
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.LocalDatabase
@@ -148,6 +147,7 @@ import moe.rukamori.archivetune.constants.TranslatorTargetLangKey
 import moe.rukamori.archivetune.db.entities.LyricsEntity
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.lyrics.LyricsUtils
+import moe.rukamori.archivetune.lyrics.fetchMissingLyrics
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.LyricsV2
@@ -157,6 +157,7 @@ import moe.rukamori.archivetune.ui.menu.LyricsMenu
 import moe.rukamori.archivetune.ui.theme.PlayerColorExtractor
 import moe.rukamori.archivetune.ui.theme.PlayerPaletteCache
 import moe.rukamori.archivetune.playback.artwork.PlayerPaletteCacheKey
+import moe.rukamori.archivetune.playback.karaoke.KaraokeMode
 import moe.rukamori.archivetune.playback.artwork.guessArtworkProvider
 import moe.rukamori.archivetune.utils.ImageBlurUtils
 import moe.rukamori.archivetune.utils.get
@@ -286,50 +287,7 @@ fun LyricsScreen(
                 snapshot.lyrics == LyricsEntity.LYRICS_NOT_FOUND ||
                 (snapshot.providerName.isBlank() && snapshot.source == LyricsEntity.Source.REMOTE.value)
         if (!needsFetch) return@LaunchedEffect
-        try {
-            val existingLyrics =
-                withContext(Dispatchers.IO) {
-                    database.lyrics(mediaMetadata.id).first()
-                }
-
-            val hasValidLyrics =
-                existingLyrics != null &&
-                    existingLyrics.lyrics != LyricsEntity.LYRICS_NOT_FOUND
-            if (hasValidLyrics && existingLyrics != null &&
-                (existingLyrics.providerName.isNotBlank() || existingLyrics.source != LyricsEntity.Source.REMOTE.value)
-            ) {
-                return@LaunchedEffect
-            }
-
-            val lyricsResult =
-                withContext(Dispatchers.IO) {
-                    lyricsHelper.getLyricsWithProvider(mediaMetadata)
-                }
-            withContext(Dispatchers.IO) {
-                database.query {
-                    if (hasValidLyrics) {
-                        if (
-                            lyricsResult.providerName.isNotBlank() &&
-                            lyricsResult.lyrics == existingLyrics?.lyrics
-                        ) {
-                            backfillLyricsProviderName(
-                                id = mediaMetadata.id,
-                                providerName = lyricsResult.providerName,
-                            )
-                        }
-                    } else {
-                        replaceLyricsIfAbsentOrNotFound(
-                            id = mediaMetadata.id,
-                            lyrics = lyricsResult.lyrics,
-                            providerName = lyricsResult.providerName,
-                        )
-                    }
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
+        fetchMissingLyrics(database, lyricsHelper, mediaMetadata)
     }
 
     val (autoTranslateLyrics) = rememberPreference(AutoTranslateLyricsKey, defaultValue = false)
@@ -643,6 +601,7 @@ fun LyricsScreen(
                                         .padding(start = 32.dp),
                                 verticalArrangement = Arrangement.Center,
                             ) {
+                                KaraokePill()
                                 AppleMusicControls(
                                     positionProvider = { positionState.longValue },
                                     durationProvider = { durationState.longValue },
@@ -688,32 +647,54 @@ fun LyricsScreen(
                             slideOutVertically(tween(140)) { fullHeight -> fullHeight / 8 },
                     label = "lyrics-player-controls",
                 ) {
-                    AppleMusicControls(
-                        positionProvider = { positionState.longValue },
-                        durationProvider = { durationState.longValue },
-                        sliderPosition = sliderPosition,
-                        controlsExpanded = controlsExpanded,
-                        isPlaying = isPlaying,
-                        isLoading = isLoading,
-                        volume = deviceMusicVolumeController.volumeFraction,
-                        onPositionChange = onControlsPositionChange,
-                        onPositionChangeFinished = onControlsPositionChangeFinished,
-                        onVolumeChange = onControlsVolumeChange,
-                        onPreviousClick = onControlsPreviousClick,
-                        onPlayPauseClick = onControlsPlayPauseClick,
-                        onNextClick = onControlsNextClick,
-                        onControlsInteraction = { pokeLyricsControls() },
-                        foregroundColor = foregroundColor,
-                        currentFormat = currentFormat,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 28.dp),
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        KaraokePill()
+                        AppleMusicControls(
+                            positionProvider = { positionState.longValue },
+                            durationProvider = { durationState.longValue },
+                            sliderPosition = sliderPosition,
+                            controlsExpanded = controlsExpanded,
+                            isPlaying = isPlaying,
+                            isLoading = isLoading,
+                            volume = deviceMusicVolumeController.volumeFraction,
+                            onPositionChange = onControlsPositionChange,
+                            onPositionChangeFinished = onControlsPositionChangeFinished,
+                            onVolumeChange = onControlsVolumeChange,
+                            onPreviousClick = onControlsPreviousClick,
+                            onPlayPauseClick = onControlsPlayPauseClick,
+                            onNextClick = onControlsNextClick,
+                            onControlsInteraction = { pokeLyricsControls() },
+                            foregroundColor = foregroundColor,
+                            currentFormat = currentFormat,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 28.dp),
+                        )
+                    }
                 }
             }
             }
         }
+    }
+}
+
+/** Opens the karaoke screen from the lyrics. */
+@Composable
+private fun KaraokePill() {
+    Row(
+        modifier =
+            Modifier
+                .padding(bottom = 6.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.White.copy(alpha = 0.16f))
+                .clickable(role = Role.Button, onClick = KaraokeMode::openStage)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(painterResource(R.drawable.mic), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Text(stringResource(R.string.karaoke), color = Color.White, style = MaterialTheme.typography.labelLarge)
     }
 }
 

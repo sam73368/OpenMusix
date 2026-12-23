@@ -115,6 +115,8 @@ LYRICS_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Lyrics", "DOWN", "DOWN", "L
 
 QUEUE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Queue", "DOWN", "DOWN", "UP", "CENTER", "BACK", "DOWN", "LEFT", "BACK", "BACK"]
 
+KARAOKE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Karaoke", "RIGHT", "DOWN", "RIGHT", "CENTER", "CENTER", "RIGHT", "RIGHT", "UP", "LEFT", "BACK"]
+
 SETTINGS_ROUTES = [
     "settings", "settings/account", "settings/appearance", "settings/appearance/extras", "settings/appearance/navigation_bar",
     "settings/appearance/palette_picker", "settings/appearance/icon", "settings/player", "settings/player/audiophile",
@@ -159,6 +161,7 @@ SCENARIOS = [
     ("player_nav", f"artist/{ARTIST}", PLAYER_KEYS, "all"),
     ("player_lyrics", f"artist/{ARTIST}", LYRICS_KEYS, "all"),
     ("player_queue", f"artist/{ARTIST}", QUEUE_KEYS, "all"),
+    ("karaoke_stage", f"artist/{ARTIST}", KARAOKE_KEYS, "all"),
     ("radio_tab", "radio", RADIO_KEYS, "all"),
     ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
     # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.

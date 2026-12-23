@@ -13,46 +13,6 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.tanh
 
-/**
- * Karaoke mode: attenuates what sits dead centre in the stereo image (usually the lead vocal)
- * while keeping the sides and the bass. Process-wide so every player instance (including the
- * crossfade one) follows the same switch.
- */
-object KaraokeMode {
-    @Volatile
-    var enabled: Boolean = false
-}
-
-/**
- * Estimates the part of the mix that is dead centre and above the bass range. Subtracting it
- * from both channels removes most of a studio lead vocal and leaves kick, bass and the sides.
- */
-internal class KaraokeFilter {
-    private var lowMid = 0f
-
-    fun reset() {
-        lowMid = 0f
-    }
-
-    /** [alpha] is the one-pole low-pass coefficient that defines the preserved bass range. */
-    fun centreAboveBass(
-        left: Float,
-        right: Float,
-        alpha: Float,
-    ): Float {
-        val mid = (left + right) * 0.5f
-        lowMid += alpha * (mid - lowMid)
-        return mid - lowMid
-    }
-
-    companion object {
-        const val STRENGTH = 0.9f
-        const val BASS_HZ = 150.0
-
-        fun alphaFor(sampleRate: Int): Float = 1f - exp(-2.0 * PI * BASS_HZ / sampleRate).toFloat()
-    }
-}
-
 internal class BassEnhancerFilter {
     private var low = 0f
     private var harmonics = 0f
@@ -116,7 +76,6 @@ class StereoPanAudioProcessor : BaseAudioProcessor() {
 
     private var phase: Double = 0.0
 
-    private val karaokeFilter = KaraokeFilter()
     private val bassFilter = BassEnhancerFilter()
 
     private var echoHistory: ShortArray? = null
@@ -165,21 +124,19 @@ class StereoPanAudioProcessor : BaseAudioProcessor() {
         val balanceNow = balance
         val rotationOn = rotationEnabled
         val balanceOn = abs(balanceNow) > BALANCE_EPSILON
-        val karaokeOn = KaraokeMode.enabled
         val bassNow = bassAmount
         val bassOn = bassNow > BASS_EPSILON
         if (
             (!floatIn && format.encoding != C.ENCODING_PCM_16BIT) ||
             format.channelCount != STEREO_CHANNEL_COUNT ||
             format.sampleRate <= 0 ||
-            (!rotationOn && !balanceOn && !karaokeOn && !bassOn)
+            (!rotationOn && !balanceOn && !bassOn)
         ) {
             replaceOutputBuffer(inputBuffer.remaining()).put(inputBuffer).flip()
             return
         }
 
         val sampleRate = format.sampleRate
-        val karaokeAlpha = KaraokeFilter.alphaFor(sampleRate)
         val bassLowAlpha = BassEnhancerFilter.lowAlphaFor(sampleRate, bassFrequencyHz)
         val bassHarmonicsAlpha = BassEnhancerFilter.harmonicsAlphaFor(sampleRate, bassFrequencyHz)
 
@@ -219,12 +176,6 @@ class StereoPanAudioProcessor : BaseAudioProcessor() {
             }
             var inLeft = rawLeft
             var inRight = rawRight
-            if (karaokeOn) {
-                val vocalBand = karaokeFilter.centreAboveBass(rawLeft, rawRight, karaokeAlpha)
-                inLeft = rawLeft - KaraokeFilter.STRENGTH * vocalBand
-                inRight = rawRight - KaraokeFilter.STRENGTH * vocalBand
-            }
-
             if (bassOn) {
                 val boost = bassFilter.contribution((rawLeft + rawRight) * 0.5f, bassLowAlpha, bassHarmonicsAlpha, bassNow)
                 inLeft += boost
@@ -286,7 +237,6 @@ class StereoPanAudioProcessor : BaseAudioProcessor() {
     override fun onFlush() {
         echoHistory?.fill(0)
         echoWriteIndex = 0
-        karaokeFilter.reset()
         bassFilter.reset()
     }
 
@@ -294,7 +244,6 @@ class StereoPanAudioProcessor : BaseAudioProcessor() {
         phase = 0.0
         echoHistory = null
         echoWriteIndex = 0
-        karaokeFilter.reset()
         bassFilter.reset()
     }
 

@@ -66,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.datastore.preferences.core.edit
 import moe.rukamori.archivetune.constants.KaraokeModeKey
+import moe.rukamori.archivetune.playback.karaoke.KaraokeMode
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -1329,10 +1330,11 @@ fun PlayerMenu(
                                     title = stringResource(R.string.karaoke_mode),
                                     subtitle =
                                         stringResource(
-                                            if (karaokeOn) R.string.karaoke_mode_on else R.string.karaoke_mode_desc_short,
+                                            if (karaokeOn) R.string.karaoke_mode_on else R.string.karaoke_open_desc,
                                         ),
                                     onClick = {
-                                        coroutineScope.launch { context.dataStore.edit { it[KaraokeModeKey] = !karaokeOn } }
+                                        onDismiss()
+                                        KaraokeMode.openStage()
                                     },
                                 ),
                             )

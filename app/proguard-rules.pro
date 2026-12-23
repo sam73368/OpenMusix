@@ -210,3 +210,8 @@
 -keep class moe.rukamori.archivetune.listentogether.** { *; }
 -keepclassmembers class moe.rukamori.archivetune.listentogether.** { *; }
 
+
+## Karaoke — ONNX Runtime's native side looks its Java classes up by name
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+-keepclasseswithmembers class moe.rukamori.archivetune.playback.karaoke.KaraokeNative { native <methods>; }
