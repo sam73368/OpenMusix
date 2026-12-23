@@ -14,7 +14,7 @@ jobs:
       matrix:
         include:
           - { mode: phone, task: assembleGmsMobileX86_64Debug, api: 30, target: default, arch: x86_64, profile: pixel_6 }
-          - { mode: tv, task: assembleGmsTvX86Debug, api: 31, target: android-tv, arch: x86, profile: tv_1080p }
+          - { mode: tv, task: assembleGmsTvX86Debug, api: 30, target: android-tv, arch: x86, profile: tv_1080p }
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -64,4 +64,4 @@ jobs:
           montage shots/*.png -tile 4x -geometry 960x960\>+8+8 -background black sheet.jpg
           convert sheet.jpg -quality 72 sheet.jpg; ls -la sheet.jpg shots
           echo "B64BEGIN sheet"; base64 -w 4000 sheet.jpg; echo; echo "B64END"
-          for f in shots/*.png; do n=$(basename $f .png); convert $f -resize 960x540 -quality 82 $n.jpg; echo "B64BEGIN $n"; base64 -w 4000 $n.jpg; echo "B64END"; done
+          for f in shots/*.png; do n=$(basename $f .png); convert $f -resize 1200x1200 -quality 82 $n.jpg; echo "B64BEGIN $n"; base64 -w 4000 $n.jpg; echo "B64END"; done
