@@ -85,7 +85,7 @@ internal fun LazyListScope.transitionRows(
         row {
             SwitchRow(
                 "Mode karaoké",
-                "Baisse la voix principale pour chanter par-dessus. Fonctionne mieux sur les enregistrements studio en stéréo.",
+                "Baisse la voix principale pour chanter par-dessus. Fonctionne mieux sur les enregistrements studio en stéréo. L'égaliseur est en pause pendant ce temps.",
                 settings.karaoke,
                 AppIcons.Mic,
             ) { value -> store.update { it.copy(karaoke = value) } }

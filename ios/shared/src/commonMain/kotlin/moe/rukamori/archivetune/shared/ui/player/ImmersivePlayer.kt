@@ -345,7 +345,7 @@ private fun AudioPill(
                 open = false
                 onEqualizer()
             })
-            DropdownMenuItem(text = { Text(if (settings.karaoke) "Karaoké : activé" else "Karaoké : baisser la voix") }, leadingIcon = { Icon(AppIcons.Mic, null, Modifier.size(20.dp)) }, onClick = {
+            DropdownMenuItem(text = { Text(if (settings.karaoke) "Karaoké activé, égaliseur en pause" else "Karaoké : baisser la voix") }, leadingIcon = { Icon(AppIcons.Mic, null, Modifier.size(20.dp)) }, onClick = {
                 open = false
                 settingsStore.update { it.copy(karaoke = !it.karaoke) }
             })

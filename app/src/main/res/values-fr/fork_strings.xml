@@ -98,9 +98,10 @@
     <string name="car_mode_desc">Gros boutons, l\'écran reste allumé</string>
     <string name="car_mode_exit">Quitter le mode voiture</string>
     <string name="karaoke_mode">Mode karaoké</string>
-    <string name="karaoke_mode_desc">Atténue la voix principale (le centre du mix stéréo) pour chanter par-dessus. Fonctionne mieux sur les enregistrements studio ; sans effet avec le déchargement audio ou la sortie bit-perfect.</string>
+    <string name="karaoke_mode_desc">Atténue la voix principale (le centre du mix stéréo) pour chanter par-dessus. Fonctionne mieux sur les enregistrements studio ; les égaliseurs, Tryptify, LastWave, la sortie bit-perfect et le déchargement audio se mettent en pause, puis reviennent comme avant.</string>
     <string name="karaoke_mode_desc_short">Atténuer la voix principale</string>
-    <string name="karaoke_mode_on">Activé - touche pour désactiver</string>
+    <string name="karaoke_mode_on">Activé, égaliseurs en pause - touche pour désactiver</string>
+    <string name="karaoke_equalizers_paused">En pause pendant le mode karaoké. Tes réglages reviennent quand tu le désactives.</string>
     <string name="ai_playlist_create_on_youtube">La créer aussi sur mon compte YouTube Music</string>
     <string name="smart_playlist_save">Enregistrer</string>
     <string name="smart_playlist_saved">Enregistrée comme playlist normale : %1$s</string>
