@@ -127,6 +127,7 @@ private struct TransitionFilter {
 }
 
 final class EqualizerProcessor {
+    let karaoke = VoiceRemoverTap()
     private let lock = NSLock()
     private var parameters = EqualizerParameters()
     private var sampleRate: Double = 44100
@@ -189,7 +190,8 @@ final class EqualizerProcessor {
         rightGain = min(1, 1 + parameters.balance)
     }
 
-    func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
+    func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, time: Double?) {
+        if supported { karaoke.process(buffers, frames: frames, sampleRate: sampleRate, time: time) }
         guard lock.try() else { return }
         defer { lock.unlock() }
         guard supported, frames > 0 else { return }
@@ -242,14 +244,20 @@ enum EqualizerTap {
             },
             unprepare: nil,
             process: { tap, frameCount, _, bufferList, framesOut, flagsOut in
-                let status = MTAudioProcessingTapGetSourceAudio(tap, frameCount, bufferList, flagsOut, nil, framesOut)
+                var range = CMTimeRange()
+                let status = MTAudioProcessingTapGetSourceAudio(tap, frameCount, bufferList, flagsOut, &range, framesOut)
                 guard status == noErr else { return }
                 Unmanaged<EqualizerProcessor>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
-                    .process(UnsafeMutableAudioBufferListPointer(bufferList), frames: Int(framesOut.pointee))
+                    .process(
+                        UnsafeMutableAudioBufferListPointer(bufferList),
+                        frames: Int(framesOut.pointee),
+                        time: range.start.isNumeric ? range.start.seconds : nil
+                    )
             }
         )
         var tap: MTAudioProcessingTap?
-        let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &tap)
+        // Before the speed change, so that karaoke sees every frame at its place in the song.
+        let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PreEffects, &tap)
         guard status == noErr, let tap else {
             Unmanaged<EqualizerProcessor>.fromOpaque(callbacks.clientInfo!).release()
             return nil

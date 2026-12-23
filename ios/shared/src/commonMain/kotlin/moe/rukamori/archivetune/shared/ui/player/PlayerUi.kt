@@ -73,6 +73,7 @@ import moe.rukamori.archivetune.innertube.likeVideo
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.download.DownloadState
 import moe.rukamori.archivetune.shared.download.LocalDownloads
+import moe.rukamori.archivetune.shared.karaoke.Karaoke
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
@@ -91,6 +92,7 @@ import moe.rukamori.archivetune.shared.ui.LocalSongPlaying
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 import moe.rukamori.archivetune.shared.ui.formatDuration
+import moe.rukamori.archivetune.shared.ui.karaoke.KaraokeStage
 
 @Composable
 fun FullPlayer(
@@ -186,6 +188,7 @@ fun FullPlayer(
             else -> baseColors.onBackground
         }
     val palette = rememberArtworkPalette(artwork)
+    val karaokeOpen by Karaoke.stageOpen.collectAsState()
     val overlaid = showQueue || (showLyrics && !isRadio)
     val toggleLike: () -> Unit = {
         if (song != null) {
@@ -253,8 +256,11 @@ fun FullPlayer(
                         onQueue = { showQueue = true },
                         songActions = songActions,
                         extras = { PlayerExtrasRow(player, onOpenEqualizer, onOpenCarMode) },
+                        onKaraoke = Karaoke::openStage.takeIf { song != null && !isRadio && !song.isPodcast },
                     )
-                if (showQueue) {
+                if (karaokeOpen && song != null) {
+                    KaraokeStage(face, palette)
+                } else if (showQueue) {
                     val queueColors = if (themeColors.background.luminance() < 0.5f) themeColors.copy(background = Color.Black) else themeColors
                     MaterialTheme(colorScheme = queueColors) {
                         Surface(color = queueColors.background, contentColor = queueColors.onBackground, modifier = Modifier.fillMaxSize()) {
@@ -471,6 +477,9 @@ private fun PlayerExtrasRow(
                 Text(sleepLabel, color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             SleepMenu(player, sleepMenu) { sleepMenu = false }
+        }
+        TextButton(onClick = Karaoke::openStage, enabled = player.currentSong?.isPodcast != true && !player.currentSong?.id.isRadioMediaId()) {
+            Text("Karaoké", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = onOpenCarMode) {
             Text("Voiture", color = MaterialTheme.colorScheme.onSurfaceVariant)

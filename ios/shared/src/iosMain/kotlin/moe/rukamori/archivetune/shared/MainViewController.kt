@@ -39,6 +39,7 @@ import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
 import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
+import moe.rukamori.archivetune.shared.karaoke.Karaoke
 import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
@@ -166,6 +167,7 @@ fun MainViewController(
             it.start()
         }
     SponsorBlock.start(scope, player, settings)
+    Karaoke.start(scope, player, settings, engine, platform)
     autoMix.start(
         scope,
         player,

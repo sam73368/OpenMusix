@@ -73,6 +73,21 @@ interface AudioEngine {
         balance: Float,
     )
 
+    /**
+     * Takes the voice out of the song being played. [vocalGain] goes from 0 (removed) to 1 (untouched),
+     * [quality] is AUTO, FAST or HIGH. The engine answers through `Karaoke.report`.
+     */
+    fun setKaraoke(
+        enabled: Boolean,
+        vocalGain: Float,
+        quality: String,
+        semitones: Int,
+    ) = Unit
+
+    fun downloadKaraokeModels() = Unit
+
+    fun deleteKaraokeModels() = Unit
+
     /** Tells the lock screen whether next/previous are available. */
     fun setQueueNavigation(
         hasNext: Boolean,

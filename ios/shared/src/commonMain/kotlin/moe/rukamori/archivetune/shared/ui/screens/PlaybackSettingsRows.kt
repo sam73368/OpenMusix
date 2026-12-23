@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import moe.rukamori.archivetune.shared.karaoke.Karaoke
+import moe.rukamori.archivetune.shared.platform.fileSize
 import moe.rukamori.archivetune.shared.plex.LocalPlex
 import moe.rukamori.archivetune.shared.plex.PlexReducedOutcome
 import moe.rukamori.archivetune.shared.settings.AppSettings
@@ -57,6 +59,33 @@ private fun CrossfadeRow(
     }
 }
 
+@Composable
+private fun KaraokeQualityRow(
+    quality: String,
+    onChange: (String) -> Unit,
+) {
+    val status by Karaoke.status.collectAsState()
+    ChoiceRow(
+        "Retrait de la voix",
+        if (quality == Karaoke.HIGH && !status.highSuited) "Cet appareil n'a pas assez de mémoire pour la meilleure qualité : la version rapide est utilisée." else "La meilleure qualité garde les chœurs",
+        listOf(Karaoke.AUTO to "Automatique", Karaoke.FAST to "Rapide (tous les appareils)", Karaoke.HIGH to "Meilleure (garde les chœurs)"),
+        quality,
+        AppIcons.Tune,
+        onChange,
+    )
+}
+
+@Composable
+private fun KaraokeStorageRow() {
+    val status by Karaoke.status.collectAsState()
+    val percent = status.downloadPercent
+    when {
+        percent != null -> InfoRow("IA du karaoké", "Téléchargement : $percent %", AppIcons.Download)
+        status.storedBytes > 0 -> ActionRow("IA du karaoké", "${fileSize(status.storedBytes)} utilisés. Touche pour supprimer.", icon = AppIcons.Delete, onClick = Karaoke::deleteModels)
+        else -> InfoRow("IA du karaoké", "Pas encore téléchargée", AppIcons.Download)
+    }
+}
+
 internal fun LazyListScope.transitionRows(
     settings: AppSettings,
     store: SettingsStore,
@@ -85,6 +114,27 @@ internal fun LazyListScope.transitionRows(
         row {
             ActionRow("SponsorBlock", if (settings.sponsorBlock) "Saute les passages sans musique" else "Désactivé", icon = AppIcons.Next) { navigator.push(Screen.SponsorBlock) }
         }
+    }
+    settingsGroup("Karaoké") {
+        row {
+            SwitchRow(
+                "Mode karaoké",
+                "Retire la voix principale grâce à une IA qui tourne sur ton iPhone, en gardant la musique. Elle se télécharge à la première utilisation (environ 40 Mo, jusqu'à 95 Mo pour la meilleure qualité).",
+                settings.karaoke,
+                AppIcons.Mic,
+            ) { value -> store.update { it.copy(karaoke = value) } }
+        }
+        row {
+            ChoiceRow(
+                "Niveau de la voix",
+                "Garde un peu de la voix d'origine pour te guider",
+                (listOf(0, 10, 20, 30, 40, 50, 75, 100) + settings.karaokeVoice).distinct().sorted().map { it to if (it == 0) "Retirée" else "$it %" },
+                settings.karaokeVoice,
+                AppIcons.VolumeMax,
+            ) { value -> store.update { it.copy(karaokeVoice = value) } }
+        }
+        row { KaraokeQualityRow(settings.karaokeQuality) { value -> store.update { it.copy(karaokeQuality = value) } } }
+        row { KaraokeStorageRow() }
     }
 }
 

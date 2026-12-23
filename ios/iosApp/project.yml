@@ -10,6 +10,9 @@ packages:
   YouTubeKit:
     url: https://github.com/alexeichhorn/YouTubeKit
     from: "0.4.0"
+  onnxruntime:
+    url: https://github.com/microsoft/onnxruntime-swift-package-manager
+    exactVersion: "1.20.0"
 settings:
   base:
     MARKETING_VERSION: "22.1"
@@ -21,8 +24,11 @@ targets:
     platform: iOS
     sources:
       - path: iosApp
+      - path: ../../native/karaoke
     dependencies:
       - package: YouTubeKit
+      - package: onnxruntime
+        product: onnxruntime
     info:
       path: iosApp/Info.plist
       properties:
@@ -57,6 +63,12 @@ targets:
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_IDENTITY: ""
+        SWIFT_OBJC_BRIDGING_HEADER: iosApp/iosApp-Bridging-Header.h
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        HEADER_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../../native/karaoke
+          - $(SRCROOT)/../../third_party/signalsmith-stretch
         FRAMEWORK_SEARCH_PATHS:
           - $(inherited)
           - $(SRCROOT)/../shared/build/bin/iosArm64/releaseFramework
