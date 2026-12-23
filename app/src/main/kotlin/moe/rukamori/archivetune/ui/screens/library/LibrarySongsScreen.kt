@@ -96,7 +96,7 @@ import androidx.compose.runtime.setValue
 @Composable
 fun LibrarySongsScreen(
     navController: NavController,
-    onDeselect: () -> Unit,
+    header: @Composable () -> Unit,
     viewModel: LibrarySongsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -180,6 +180,8 @@ fun LibrarySongsScreen(
                         top = systemBarsTopPadding + AppBarHeight + LibraryHeaderContentPadding,
                     ),
         ) {
+            header()
+
             Row(
                 modifier =
                     Modifier
@@ -355,14 +357,7 @@ fun LibrarySongsScreen(
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    val songsCountText =
-                                        if (filteredSongs.size ==
-                                            1
-                                        ) {
-                                            "1 ${stringResource(R.string.song_singular)}"
-                                        } else {
-                                            "${filteredSongs.size} ${stringResource(R.string.songs)}"
-                                        }
+                                    val songsCountText = librarySongsText(filteredSongs.size)
                                     Text(
                                         text =
                                             if (totalDurationText.isNotEmpty()) {

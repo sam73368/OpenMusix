@@ -805,7 +805,7 @@ private fun openPlaylist(
 }
 
 @Composable
-private fun triggerPlaylistMenu(
+internal fun triggerPlaylistMenu(
     playlist: Playlist,
     coroutineScope: kotlinx.coroutines.CoroutineScope,
     menuState: moe.rukamori.archivetune.ui.component.MenuState,

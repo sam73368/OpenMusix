@@ -8079,10 +8079,25 @@ Work Log:
 Stage Summary: version 23.2, notes in release-notes/23.2.md.
 
 ---
-Task ID: NAV-LABELS-23.3
+Task ID: LIBRARY-PAGE-23.7
+Agent: Claude (Samy's fork)
+Task: Redesign the whole Library page, on phone, TV and iPhone.
+Work Log:
+- New `LibraryHomeSections.kt`; `LibraryMixScreen.kt` rewritten: category chips with counts, favorites card, tile grid, shelves (playlists, recently played, albums, artists), five recently liked songs. The hide-card preferences still apply.
+- Songs and Albums could only be reached by swiping, so never with a remote. They now have chips.
+- The saved tag filter hid playlists with no visible control: the tag row sits above the playlist shelf.
+- `recentlyLikedSongs(limit)` and `localSongsCount()` replace loading every liked and local song.
+- Top bar: title on the left, search in the library, new playlist (phone only).
+- iPhone: same page with Plex, YouTube Music and statistics; no cache or local-file tile, no playlist creation there.
+- TV: with the pager, the D-pad jumped into the neighbouring page. Only the current page is composed there, and its chip takes the focus. The title only shows at the top of the list.
+- `ScreenPicturesTest` fills the library before drawing it. Also checked on phone (Android 11) and TV emulators with a filled library.
+Stage Summary: version 23.7, notes in release-notes/23.7.md.
+
+---
+Task ID: NAV-LABELS-23.8
 Agent: Claude (Samy's fork)
 Task: Bottom bar labels overlapped since the fifth tab (found on a phone emulator, French).
 Work Log:
 - `rememberNavigationLabelSize` gives one text size to all tabs so the longest label fits its tab, whatever the bar width setting and the font size. Used by the default, Liquid Glass and BitChord bars, same logic in the iOS `FloatingNavBar`.
 - No letter spacing in labels, default bar width 0.8 to 0.94 (as on iPhone).
-Stage Summary: version 23.3, notes in release-notes/23.3.md.
+Stage Summary: version 23.8, notes in release-notes/23.8.md.

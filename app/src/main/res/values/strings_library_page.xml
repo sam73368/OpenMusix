@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_my_playlists">My playlists</string>
+    <string name="library_smart_tile">Smart</string>
+    <string name="library_smart_tile_hint">Automatic</string>
+    <string name="library_cached_hint">Quick playback</string>
+    <string name="library_top_hint">Most played</string>
+    <string name="library_new_playlist">New playlist</string>
+    <string name="library_shuffle">Shuffle</string>
+    <plurals name="library_songs">
+        <item quantity="one">%s song</item>
+        <item quantity="other">%s songs</item>
+    </plurals>
+    <plurals name="library_plays">
+        <item quantity="one">%s play</item>
+        <item quantity="other">%s plays</item>
+    </plurals>
+</resources>
