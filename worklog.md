@@ -8104,3 +8104,12 @@ Work Log:
 - Skip silence sits after the filter in the chain and could cut passages left almost empty: paused during karaoke. Not confirmed as something Samy had on.
 - `vocal_filter_test.cpp` checks steadiness and cymbals; both checks fail on the 22.6 filter. Not tried on a device.
 Stage Summary: version 23.9, notes in release-notes/23.9.md.
+
+---
+Task ID: NAV-LABELS-24.0
+Agent: Claude (Samy's fork)
+Task: Bottom bar labels overlapped since the fifth tab (found on a phone emulator, French).
+Work Log:
+- `rememberNavigationLabelSize` gives one text size to all tabs so the longest label fits its tab, whatever the bar width setting and the font size. Used by the default, Liquid Glass and BitChord bars, same logic in the iOS `FloatingNavBar`.
+- No letter spacing in labels, default bar width 0.8 to 0.94 (as on iPhone).
+Stage Summary: version 24.0, notes in release-notes/24.0.md.
