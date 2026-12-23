@@ -72,6 +72,12 @@ jobs:
         if: failure()
         run: python3 .github/scripts/annotate_build_log.py "$RUNNER_TEMP/gradle-jvm.log"
 
+      - name: Print pictures (temporary)
+        if: always()
+        run: |
+          cd ios/shared/build/screens && ls && for f in sheet.jpg; do echo "B64BEGIN sheet"; base64 -w 4000 $f; echo "B64END"; done
+          for f in *bibliotheque*.png; do n=$(basename $f .png); convert "$f" -quality 82 "/tmp/x.jpg" && echo "B64BEGIN ${n// /_}" && base64 -w 4000 /tmp/x.jpg && echo "B64END"; done
+
   build:
     uses: ./.github/workflows/ios_app.yml
     with:
