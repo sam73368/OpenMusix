@@ -57,7 +57,6 @@ import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.podcast.PodcastShelves
 import moe.rukamori.archivetune.shared.podcast.PodcastShow
 import moe.rukamori.archivetune.shared.podcast.PodcastTexts
-import moe.rukamori.archivetune.shared.podcast.utcOffsetSec
 import moe.rukamori.archivetune.shared.ui.AppIcons
 
 private val timeChoices = listOf(null, 15, 30, 60)
@@ -178,13 +177,11 @@ internal fun LazyListScope.forYouPage(
         item(key = "age_$age", contentType = "age") {
             Text(
                 text =
-                    (
-                        when (age) {
-                            EpisodeAge.TODAY -> "Aujourd'hui"
-                            EpisodeAge.WEEK -> "Cette semaine"
-                            EpisodeAge.OLDER -> "Plus tôt"
-                        },
-                    ),
+                    when (age) {
+                        EpisodeAge.TODAY -> "Aujourd'hui"
+                        EpisodeAge.WEEK -> "Cette semaine"
+                        EpisodeAge.OLDER -> "Plus tôt"
+                    },
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
