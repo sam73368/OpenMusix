@@ -115,7 +115,7 @@ LYRICS_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Lyrics", "DOWN", "DOWN", "L
 
 QUEUE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Queue", "DOWN", "DOWN", "UP", "CENTER", "BACK", "DOWN", "LEFT", "BACK", "BACK"]
 
-KARAOKE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Karaoke", "RIGHT", "QUICK:CENTER+CENTER", "RIGHT", "DOWN", "CENTER", "RIGHT", "CENTER", "UP", "LEFT", "QUICK:LEFT+CENTER", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "BACK"]
+KARAOKE_KEYS = ["TAP:Play", "WAIT", "DISMISS", "EXPAND", "TAP:Karaoke", "RIGHT", "QUICK:CENTER+CENTER", "RIGHT", "DOWN", "CENTER", "RIGHT", "CENTER", "UP", "LEFT", "QUICK:LEFT+CENTER", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "BACK"]
 
 SETTINGS_ROUTES = [
     "settings", "settings/account", "settings/appearance", "settings/appearance/extras", "settings/appearance/navigation_bar",
@@ -230,6 +230,10 @@ def run_scenario(name, route, keys, shots="all"):
             if shots == "all" or i % 3 == 0:
                 shot(f"{name}_{i:02d}_BACK")
             lines.append(f"   {i:02d} BACK: " + describe_focus())
+            continue
+        if k == "WAIT":
+            # The first song can take a while to start on a busy emulator.
+            time.sleep(12)
             continue
         if k == "DISMISS":
             dismiss_dialogs()
