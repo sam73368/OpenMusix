@@ -5,6 +5,7 @@ on:
     branches: [ "ios-port" ]
     paths:
       - "ios/**"
+      - "native/vocal/**"
       - ".github/workflows/build_ios.yml"
       - ".github/workflows/ios_app.yml"
       - ".github/scripts/annotate_build_log.py"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "ios/**"
+      - "native/vocal/**"
       - ".github/workflows/build_ios.yml"
       - ".github/workflows/ios_app.yml"
   workflow_dispatch:
@@ -42,6 +44,11 @@ jobs:
 
       - name: Fetch core submodule
         run: git submodule update --init --depth 1 core
+
+      - name: Test the vocal filter (shared with Android)
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror native/vocal/vocal_filter.cpp native/vocal/test/vocal_filter_test.cpp -o "$RUNNER_TEMP/vocal_filter_test"
+          "$RUNNER_TEMP/vocal_filter_test"
 
       - uses: actions/setup-java@v5
         with:

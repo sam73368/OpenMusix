@@ -13,7 +13,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         BackgroundDownloader.shared.activate()
         RoomNotifications.shared.activate()
+        removeKaraokeModels()
         return true
+    }
+
+    /// 22.1 downloaded voice separation models that nothing uses any more.
+    private func removeKaraokeModels() {
+        for model in ["FAST", "HIGH"] {
+            UserDefaults.standard.removeObject(forKey: "karaoke.tooslow." + model)
+        }
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
+        let folder = base.appendingPathComponent("OpenMusixKaraoke", isDirectory: true)
+        DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(at: folder) }
     }
 
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {

@@ -115,8 +115,6 @@ LYRICS_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Lyrics", "DOWN", "DOWN", "L
 
 QUEUE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Queue", "DOWN", "DOWN", "UP", "CENTER", "BACK", "DOWN", "LEFT", "BACK", "BACK"]
 
-KARAOKE_KEYS = ["TAP:Play", "WAIT", "DISMISS", "EXPAND", "TAP:Karaoke", "RIGHT", "QUICK:CENTER+CENTER", "RIGHT", "DOWN", "CENTER", "RIGHT", "CENTER", "UP", "LEFT", "QUICK:LEFT+CENTER", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "BACK"]
-
 SETTINGS_ROUTES = [
     "settings", "settings/account", "settings/appearance", "settings/appearance/extras", "settings/appearance/navigation_bar",
     "settings/appearance/palette_picker", "settings/appearance/icon", "settings/player", "settings/player/audiophile",
@@ -161,7 +159,6 @@ SCENARIOS = [
     ("player_nav", f"artist/{ARTIST}", PLAYER_KEYS, "all"),
     ("player_lyrics", f"artist/{ARTIST}", LYRICS_KEYS, "all"),
     ("player_queue", f"artist/{ARTIST}", QUEUE_KEYS, "all"),
-    ("karaoke_stage", f"artist/{ARTIST}", KARAOKE_KEYS, "all"),
     ("radio_tab", "radio", RADIO_KEYS, "all"),
     ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
     # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.
@@ -231,10 +228,6 @@ def run_scenario(name, route, keys, shots="all"):
                 shot(f"{name}_{i:02d}_BACK")
             lines.append(f"   {i:02d} BACK: " + describe_focus())
             continue
-        if k == "WAIT":
-            # The first song can take a while to start on a busy emulator.
-            time.sleep(12)
-            continue
         if k == "DISMISS":
             dismiss_dialogs()
             shot(f"{name}_{i:02d}_DISMISS")
@@ -245,13 +238,6 @@ def run_scenario(name, route, keys, shots="all"):
             time.sleep(5)
             shot(f"{name}_{i:02d}_TAP")
             lines.append(f"   {i:02d} {k} tapped={tapped}: " + describe_focus())
-            continue
-        if k.startswith("QUICK:"):
-            # Several presses in a row, for controls that hide while a picture is taken.
-            for press in k[6:].split("+"):
-                key(f"KEYCODE_DPAD_{press}", 0.6)
-            shot(f"{name}_{i:02d}_QUICK")
-            lines.append(f"   {i:02d} {k}: " + describe_focus())
             continue
         code = "KEYCODE_DPAD_CENTER" if k == "CENTER" else f"KEYCODE_DPAD_{k}"
         key(code, 1.2)
@@ -264,8 +250,6 @@ def run_scenario(name, route, keys, shots="all"):
     for entry in logs.splitlines():
         if "TvFocus" in entry:
             say("   LOG " + entry.split("TvFocus", 1)[-1].strip(": ")[:200])
-    for entry in adb("logcat", "-d", "-s", "Karaoke:V").splitlines()[:40]:
-        say("   LOG " + entry[-200:])
     fatal = adb("logcat", "-d", "-s", "AndroidRuntime:E")
     for entry in fatal.splitlines()[:14]:
         say("   FATAL " + entry[-200:])

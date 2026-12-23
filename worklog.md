@@ -8039,3 +8039,16 @@ Work Log:
 - Not tried on a device: real speed and memory of the networks, and how it sounds. A network that is too slow three times in a row is switched off (`markTooSlow`), choosing a quality in the settings gives it another chance.
 - Tests: `KaraokeTimelineTest` on both sides, karaoke pictures in `ScreenPicturesTest`, `karaoke_stage` in the TV crawl.
 Stage Summary: version 22.1, notes in release-notes/22.1.md.
+
+---
+Task ID: KARAOKE-22.6
+Agent: Claude (Samy's fork)
+Task: Samy does not want AI: drop the 22.1 karaoke mode, only make the lead vocal reduction better.
+Work Log:
+- Reverted 22.1 (networks, ONNX Runtime, model downloads, karaoke screen, key/tempo, longer TV buffer). Both apps delete the models and preferences 22.1 left behind.
+- New filter `native/vocal/vocal_filter.cpp` (2048-point spectra at 44.1 kHz, 70 ms delay). It subtracts the part common to both channels where they agree, between 110 Hz and the top, less on drum hits and in mono recordings.
+- Measured on three speech-over-music mixes and two real songs, old mode then new. Accompaniment SDR in dB: 1.6 to 2.5, 0.3 to 0.4, 1.3 to 2.5, 4.5 to 6.2, 4.4 to 10.4. Voice level in dB: -6.2 to -6.3, -6.1 to -6.6, -5.9 to -6.2, -11.8 to -12.1, -12.9 to -31.2. The real songs have no separate stems, so their reference is itself an estimate (made during development only). About 1 % of one desktop core.
+- Tried and rejected: percussive masking, pitch tracking (damages the bass of real songs), larger windows (no gain).
+- iPhone gets the switch for the first time without AI: player audio menu, classic player row and settings.
+- Tests: `VocalReductionProcessorTest` (switch, seek and end of song keep every frame), `vocal_filter_test.cpp`. Not tried on a device.
+Stage Summary: version 22.6, notes in release-notes/22.6.md.

@@ -565,14 +565,8 @@ val SmartShuffleKey = booleanPreferencesKey("smartShuffle")
 val SmartShuffleEveryKey = intPreferencesKey("smartShuffleEvery")
 /** User-defined smart playlist rules, JSON (see SmartPlaylists.encode). */
 val SmartPlaylistsKey = stringPreferencesKey("smartPlaylists")
-/** Removes the lead vocal for singing along (playback/karaoke). */
+/** Attenuate the centre of the stereo image (lead vocal) for singing along. */
 val KaraokeModeKey = booleanPreferencesKey("karaokeMode")
-
-/** How much of the voice stays in karaoke mode, 0..100. */
-val KaraokeVocalPercentKey = intPreferencesKey("karaokeVocalPercent")
-
-/** KaraokeQuality name. */
-val KaraokeQualityKey = stringPreferencesKey("karaokeQuality")
 val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val AudioPlaybackSpeedKey = floatPreferencesKey("audioPlaybackSpeed")
 val AudioPlaybackSpeedPitchMatchKey = booleanPreferencesKey("audioPlaybackSpeedPitchMatch")

@@ -12,6 +12,8 @@ import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -39,7 +41,6 @@ import moe.rukamori.archivetune.shared.backup.Backup
 import moe.rukamori.archivetune.shared.covers.CoverStore
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
 import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
-import moe.rukamori.archivetune.shared.karaoke.Karaoke
 import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
 import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.download.DownloadStore
@@ -167,7 +168,6 @@ fun MainViewController(
             it.start()
         }
     SponsorBlock.start(scope, player, settings)
-    Karaoke.start(scope, player, settings, engine, platform)
     autoMix.start(
         scope,
         player,
@@ -180,6 +180,9 @@ fun MainViewController(
             val eq = Equalizer.toEngine(current)
             engine.setEqualizer(eq.enabled, eq.gainsDb, eq.preampDb, eq.bassBoostDb, eq.balance)
         }
+    }
+    scope.launch {
+        settings.settings.map { it.karaoke }.distinctUntilChanged().collect { engine.setKaraoke(it) }
     }
     val scrobble = ScrobbleStore(platform, UserDefaultsStorage(), scope)
     val stats = StatsStore(UserDefaultsStorage())

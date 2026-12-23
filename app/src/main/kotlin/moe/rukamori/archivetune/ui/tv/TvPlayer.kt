@@ -351,10 +351,7 @@ fun TvPlayerContent(
                     )
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TvPillButton(onClick = playerConnection::toggleLike, height = 28.dp, horizontalPadding = 10.dp) { color ->
                         Icon(
                             painterResource(if (liked) R.drawable.favorite else R.drawable.favorite_border),
@@ -376,14 +373,6 @@ fun TvPlayerContent(
                     ) { color ->
                         Icon(painterResource(R.drawable.lyrics), null, tint = color, modifier = Modifier.size(14.dp))
                         Text(stringResource(R.string.tv_lyrics), style = TvTokens.Caption, color = color, maxLines = 1, softWrap = false)
-                    }
-                    TvPillButton(
-                        onClick = moe.rukamori.archivetune.playback.karaoke.KaraokeMode::openStage,
-                        height = 28.dp,
-                        horizontalPadding = 10.dp,
-                    ) { color ->
-                        Icon(painterResource(R.drawable.mic), null, tint = color, modifier = Modifier.size(14.dp))
-                        Text(stringResource(R.string.karaoke), style = TvTokens.Caption, color = color, maxLines = 1, softWrap = false)
                     }
                     TvPillButton(onClick = onMore, height = 28.dp, horizontalPadding = 10.dp) { color ->
                         Icon(painterResource(R.drawable.more_vert), null, tint = color, modifier = Modifier.size(14.dp))

@@ -31,6 +31,7 @@ data class AppSettings(
     val showViewCounts: Boolean = true,
     val minimalHome: Boolean = false,
     val imageCacheMb: Int = 512,
+    val karaoke: Boolean = false,
     val immersivePlayer: Boolean = true,
     val playerDesign: String = "",
     val playerBackdrop: String = "THEME",
@@ -68,9 +69,6 @@ data class AppSettings(
     val sponsorBlock: Boolean = true,
     val sponsorCategories: List<String> = SponsorBlockCategory.entries.map { it.apiValue },
     val sponsorApiUrl: String = SponsorBlock.DEFAULT_API_URL,
-    val karaoke: Boolean = false,
-    val karaokeVoice: Int = 0,
-    val karaokeQuality: String = "AUTO",
     val lookVersion: Int = 0,
 )
 

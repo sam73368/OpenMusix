@@ -88,7 +88,6 @@ import moe.rukamori.archivetune.constants.PersistentQueueKey
 import moe.rukamori.archivetune.constants.PlaySongKeepsQueueKey
 import moe.rukamori.archivetune.constants.SeekExtraSeconds
 import moe.rukamori.archivetune.constants.KaraokeModeKey
-import moe.rukamori.archivetune.constants.KaraokeVocalPercentKey
 import moe.rukamori.archivetune.constants.SkipSilenceKey
 import moe.rukamori.archivetune.constants.PreferredArtworkProvider
 import moe.rukamori.archivetune.constants.StopMusicOnTaskClearKey
@@ -173,8 +172,6 @@ fun PlayerSettings(
             KaraokeModeKey,
             defaultValue = false,
         )
-    val (karaokeVoice, onKaraokeVoiceChange) = rememberPreference(KaraokeVocalPercentKey, defaultValue = 0)
-    val karaokeModelsStored = rememberKaraokeStorageBytes() > 0
     val (skipSilence, onSkipSilenceChange) =
         rememberPreference(
             SkipSilenceKey,
@@ -618,39 +615,16 @@ fun PlayerSettings(
                 }
 
                 item {
-                    Column(modifier = positions.modifierFor("karaoke_mode", "karaoke_voice", "karaoke_quality")) {
+                    Column(modifier = positions.modifierFor("karaoke_mode")) {
                         SwitchPreference(
                             title = { Text(stringResource(R.string.karaoke_mode)) },
                             description = stringResource(R.string.karaoke_mode_desc),
                             icon = { Icon(painterResource(R.drawable.mic), null) },
                             checked = karaokeMode,
                             onCheckedChange = onKaraokeModeChange,
+                            isEnabled = !audioOffload,
                         )
                     }
-                }
-
-                item {
-                    val percentText = @Composable { percent: Int -> stringResource(R.string.karaoke_percent, percent) }
-                    Column(modifier = positions.modifierFor("karaoke_voice")) {
-                        ListPreference(
-                            title = { Text(stringResource(R.string.karaoke_voice_level)) },
-                            icon = { Icon(painterResource(R.drawable.volume_up), null) },
-                            selectedValue = karaokeVoice,
-                            values = (listOf(0, 10, 20, 30, 40, 50, 75, 100) + karaokeVoice).distinct().sorted(),
-                            valueText = { if (it == 0) stringResource(R.string.karaoke_voice_removed) else percentText(it) },
-                            onValueSelected = onKaraokeVoiceChange,
-                        )
-                    }
-                }
-
-                item {
-                    Column(modifier = positions.modifierFor("karaoke_quality")) {
-                        KaraokeQualityPreference()
-                    }
-                }
-
-                item(visible = karaokeModelsStored) {
-                    KaraokeStoragePreference()
                 }
 
                 item {
