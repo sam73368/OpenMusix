@@ -641,7 +641,7 @@ private fun AddressRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth().padding(8.dp).podcastClickable(tv, 16.dp, onClick).padding(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(8.dp).podcastClickable(tv, 16.dp, onClick = onClick).padding(8.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
