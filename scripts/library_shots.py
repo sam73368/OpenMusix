@@ -98,6 +98,19 @@ def seed():
     print(adb("shell", f"run-as {PKG} sh -c 'rm -f databases/song.db-wal databases/song.db-shm; cp /data/local/tmp/song.db databases/song.db; ls -la databases'"))
 
 
+def skip_onboarding():
+    path = "files/datastore/settings.preferences_pb"
+    old = subprocess.run(["adb", "exec-out", "run-as", PKG, "cat", path], capture_output=True).stdout
+    if b"No such file" in old[:200]:
+        old = b""
+    name = b"onboarding_completed"
+    entry = b"\x0a" + bytes([len(name)]) + name + b"\x12\x02\x08\x01"
+    open("prefs.pb", "wb").write(old + b"\x0a" + bytes([len(entry)]) + entry)
+    adb("push", "prefs.pb", "/data/local/tmp/prefs.pb")
+    adb("shell", "chmod", "644", "/data/local/tmp/prefs.pb")
+    print("prefs", len(old), adb("shell", f"run-as {PKG} sh -c 'mkdir -p files/datastore; cp /data/local/tmp/prefs.pb {path}; ls -la files/datastore'"))
+
+
 def start(route):
     adb("shell", "am", "start", "-n", ACT, "--es", "navigate_to", route)
     time.sleep(12)
@@ -128,6 +141,10 @@ def onboard():
             time.sleep(4)
 
 
+if MODE == "phone":
+    adb("shell", "am", "force-stop", PKG)
+    skip_onboarding()
+    start("library")
 onboard()
 start("library")
 shot("00")

@@ -14,7 +14,6 @@ jobs:
       matrix:
         include:
           - { mode: phone, task: assembleGmsMobileX86_64Debug, api: 33, target: default, arch: x86_64, profile: pixel_6 }
-          - { mode: tv, task: assembleGmsTvX86Debug, api: 30, target: android-tv, arch: x86, profile: tv_1080p }
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -68,18 +67,3 @@ jobs:
           convert sheet.jpg -quality 72 sheet.jpg; ls -la sheet.jpg shots
           echo "B64BEGIN sheet"; base64 -w 4000 sheet.jpg; echo; echo "B64END"
           if true; then for f in 01 02 03; do [ -f shots/$f.png ] || continue; convert shots/$f.png -quality 88 $f.jpg; echo "B64BEGIN $f"; base64 -w 4000 $f.jpg; echo "B64END"; done; fi
-  iphone:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - run: git submodule update --init --depth 1 core
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: "21" }
-      - working-directory: ios
-        run: ./gradlew --no-daemon :shared:jvmTest --tests '*ScreenPicturesTest*'
-      - if: always()
-        working-directory: ios/shared/build/screens
-        run: |
-          ls -la
-          for f in *bibliotheque*.png; do echo "B64BEGIN $f"; base64 -w 4000 "$f"; echo; echo "B64END"; done
