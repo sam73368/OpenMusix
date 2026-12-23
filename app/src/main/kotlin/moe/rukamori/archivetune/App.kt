@@ -144,6 +144,12 @@ class App :
 
         moe.rukamori.archivetune.echo.utils.cipher.CipherDeobfuscator.initialize(this)
         PreferenceStore.start(this)
+        // 22.1 downloaded voice separation models that nothing uses any more.
+        applicationScope.launch(Dispatchers.IO) {
+            java.io.File(filesDir, "karaoke").deleteRecursively()
+            deleteSharedPreferences("karaoke_models")
+        }
+
         applicationScope.launch(Dispatchers.IO) {
             moe.rukamori.archivetune.utils.LiteMode.applyFirstRunDefaults(dataStore)
         }
@@ -177,7 +183,6 @@ class App :
         JapaneseLanguagePackManager.initialize(this)
         moe.rukamori.archivetune.lyrics.AiLyricsRomanization.attach(this)
         CanvasArtworkPlaybackCache.init(this)
-        moe.rukamori.archivetune.playback.karaoke.KaraokeModels.init(this)
     }
 
     private fun initializeCriticalSync() {

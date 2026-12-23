@@ -331,8 +331,6 @@ import moe.rukamori.archivetune.constants.ScrobbleDelaySecondsKey
 import moe.rukamori.archivetune.constants.ScrobbleMinSongDurationKey
 import moe.rukamori.archivetune.constants.ShowLyricsKey
 import moe.rukamori.archivetune.constants.KaraokeModeKey
-import moe.rukamori.archivetune.constants.KaraokeQualityKey
-import moe.rukamori.archivetune.constants.KaraokeVocalPercentKey
 import moe.rukamori.archivetune.constants.SkipSilenceKey
 import moe.rukamori.archivetune.constants.SmartTrimmerKey
 import moe.rukamori.archivetune.constants.StopMusicOnTaskClearKey
@@ -378,10 +376,6 @@ import moe.rukamori.archivetune.playback.artwork.ArtworkResolver
 import moe.rukamori.archivetune.playback.artwork.ArtworkSettings
 import moe.rukamori.archivetune.playback.artwork.ResolvedArtwork
 import moe.rukamori.archivetune.playback.artwork.isLocalArtworkUri
-import moe.rukamori.archivetune.playback.karaoke.KaraokeAudioSink
-import moe.rukamori.archivetune.playback.karaoke.KaraokeMode
-import moe.rukamori.archivetune.playback.karaoke.KaraokeModels
-import moe.rukamori.archivetune.playback.karaoke.KaraokeQuality
 import moe.rukamori.archivetune.playback.automix.AutoMixAnalyzer
 import moe.rukamori.archivetune.playback.dsp.AudioEngineKind
 import moe.rukamori.archivetune.playback.dsp.BitPerfectGateProcessor
@@ -1770,7 +1764,7 @@ class MusicService :
             val prefs = dataStore.data.first()
             val repeatMode = prefs[RepeatModeKey] ?: REPEAT_MODE_OFF
             val volume = (prefs[PlayerVolumeKey] ?: 1f).coerceIn(0f, 1f)
-            val offload = (prefs[AudioOffload] ?: false) && !(prefs[KaraokeModeKey] ?: false)
+            val offload = prefs[AudioOffload] ?: false
             val crossfadePrefEnabled = prefs[CrossfadeEnabledKey] ?: false
             withContext(Dispatchers.Main) {
                 player.repeatMode = repeatMode
@@ -1938,32 +1932,9 @@ class MusicService :
             }
 
         dataStore.data
-            .map { prefs ->
-                val quality = prefs[KaraokeQualityKey]?.let { runCatching { KaraokeQuality.valueOf(it) }.getOrNull() }
-                (quality ?: KaraokeQuality.AUTO) to (prefs[KaraokeVocalPercentKey] ?: 0)
-            }.distinctUntilChanged()
-            .collectLatest(scope) { (quality, percent) ->
-                KaraokeMode.vocalLevel = KaraokeMode.gainForPercent(percent)
-                if (KaraokeMode.quality != quality) {
-                    KaraokeMode.quality = quality
-                    if (KaraokeMode.enabled) KaraokeModels.ensure(quality)
-                }
-            }
-
-        // Karaoke is on with its switch, and for as long as its screen is open.
-        val karaokeActive =
-            combine(dataStore.data.map { it[KaraokeModeKey] ?: false }, KaraokeMode.stageOpen) { on, stage -> on || stage }
-
-        karaokeActive
+            .map { it[KaraokeModeKey] ?: false }
             .distinctUntilChanged()
-            .collectLatest(scope) { enabled ->
-                KaraokeMode.enabled = enabled
-                if (enabled) {
-                    KaraokeModels.ensure(KaraokeMode.quality)
-                } else {
-                    KaraokeMode.resetTransposition()
-                }
-            }
+            .collectLatest(scope) { KaraokeMode.enabled = it }
 
         combine(
             dataStore.data.map { it[AudioPlaybackSpeedKey] ?: 1.0f },
@@ -1987,9 +1958,6 @@ class MusicService :
                     effectiveSpeed
                 }
             PlaybackParameters(effectiveSpeed, effectivePitch)
-        }.combine(KaraokeMode.tempo) { parameters, tempo ->
-            // Singing slower or faster keeps the key; the key itself is changed in KaraokeAudioSink.
-            if (tempo == 1f) parameters else PlaybackParameters(parameters.speed * tempo, parameters.pitch)
         }.distinctUntilChanged()
             .collectLatest(scope) { parameters ->
 
@@ -2054,10 +2022,8 @@ class MusicService :
             dataStore.data.map { it[AudioOffload] ?: false },
             dataStore.data.map { it[CrossfadeEnabledKey] ?: false },
             dataStore.data.map { it[AutomixEnabledKey] ?: false },
-            karaokeActive,
-        ) { offloadEnabled, crossfadeEnabled, automixEnabled, karaoke ->
-            // Offloaded audio is decoded by the chip: nothing can be taken out of it.
-            Triple(offloadEnabled && !karaoke, crossfadeEnabled, automixEnabled)
+        ) { offloadEnabled, crossfadeEnabled, automixEnabled ->
+            Triple(offloadEnabled, crossfadeEnabled, automixEnabled)
         }.distinctUntilChanged()
             .collectLatest(scope) { (offloadEnabled, crossfadeEnabled, automixEnabled) ->
 
@@ -13634,6 +13600,7 @@ class MusicService :
 
                                     bitPerfectGateProcessor,
                                     HapticsPcmProcessor(engineProvider = { musicHapticsEngine }),
+                                    VocalReductionProcessor(),
                                     stereoPanProcessor,
 
                                     transitionFilter,
@@ -13695,7 +13662,7 @@ class MusicService :
                             },
                         ).build()
 
-                val switchingSink = BitPerfectSwitchingAudioSink(
+                return BitPerfectSwitchingAudioSink(
                     dspSink = dspSink,
                     bitPerfectSink = bitPerfectSink,
                     routeActive = {
@@ -13709,11 +13676,6 @@ class MusicService :
                                 !lastwaveAudioProcessing
                         }
                     },
-                )
-                return KaraokeAudioSink(
-                    inner = switchingSink,
-                    isLive = { currentMediaMetadata.value?.id?.isRadioMediaId() == true },
-                    isSpeech = { currentMediaMetadata.value?.isPodcast == true },
                 )
             }
         }

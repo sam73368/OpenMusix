@@ -39,6 +39,7 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     private var equalizer = EqualizerProcessor()
     private var outgoingEqualizer = EqualizerProcessor()
     private var equalizerParameters = EqualizerParameters()
+    private var karaoke = false
     private var equalizerTask: Task<Void, Never>?
     private var outgoingTapTask: Task<Void, Never>?
     private var armed: ArmedMix?
@@ -146,7 +147,6 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         outgoing.volume = 0
         outgoing.replaceCurrentItem(with: item)
         outgoingTapTask = tap(item, processor: outgoingEqualizer)
-        outgoingEqualizer.karaoke.begin(track)
         if current.audioMix == nil {
             equalizerTask?.cancel()
             equalizerTask = tap(current, processor: equalizer)
@@ -162,7 +162,6 @@ final class AudioEngineImpl: NSObject, AudioEngine {
     func disarmMix() {
         guard takeArmedMix() != nil else { return }
         outgoingTapTask?.cancel()
-        outgoingEqualizer.karaoke.begin(nil)
         outgoing.replaceCurrentItem(with: nil)
         outgoing.volume = masterVolume
     }
@@ -232,7 +231,6 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         fadeTimer = nil
         outgoing.pause()
         outgoing.replaceCurrentItem(with: nil)
-        outgoingEqualizer.karaoke.begin(nil)
         outgoing.volume = masterVolume
         player.volume = masterVolume
         equalizer.openCutoffs()
@@ -277,7 +275,6 @@ final class AudioEngineImpl: NSObject, AudioEngine {
             player.pause()
             player.replaceCurrentItem(with: nil)
         }
-        equalizer.karaoke.begin(track)
         listener?.onPlaybackStateChanged(isPlaying: false, isBuffering: true)
         updateNowPlayingMetadata(track)
 
@@ -341,7 +338,6 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         endFade()
         player.pause()
         player.replaceCurrentItem(with: nil)
-        equalizer.karaoke.begin(nil)
         currentTrack = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
@@ -422,22 +418,19 @@ final class AudioEngineImpl: NSObject, AudioEngine {
         }
     }
 
-    func setKaraoke(enabled: Bool, vocalGain: Float, quality: String, semitones: Int32) {
-        VoiceRemover.shared.configure(.init(enabled: enabled, vocalGain: vocalGain, quality: quality, semitones: Int(semitones)))
-        equalizer.karaoke.refresh()
-        outgoingEqualizer.karaoke.refresh()
+    func setKaraoke(enabled: Bool) {
+        guard enabled != karaoke else { return }
+        karaoke = enabled
+        equalizer.setKaraoke(enabled)
+        outgoingEqualizer.setKaraoke(enabled)
         if enabled, let item = player.currentItem, item.audioMix == nil {
             attachEqualizer(to: item)
         }
     }
 
-    func downloadKaraokeModels() { VoiceRemover.shared.download() }
-
-    func deleteKaraokeModels() { VoiceRemover.shared.deleteModels() }
-
     private func attachEqualizer(to item: AVPlayerItem) {
         equalizerTask?.cancel()
-        guard equalizerParameters.enabled || VoiceRemover.shared.config.enabled else { return }
+        guard equalizerParameters.enabled || karaoke else { return }
         equalizerTask = tap(item, processor: equalizer)
     }
 

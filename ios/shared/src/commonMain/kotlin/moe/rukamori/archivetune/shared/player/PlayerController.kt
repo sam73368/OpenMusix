@@ -91,7 +91,6 @@ class PlayerController(
     private val _sleepAtSongEnd = MutableStateFlow(false)
     val sleepAtSongEnd: StateFlow<Boolean> = _sleepAtSongEnd.asStateFlow()
 
-    private var tempo = 1f
     private val _speed = MutableStateFlow(1f)
     val speed: StateFlow<Float> = _speed.asStateFlow()
 
@@ -298,14 +297,7 @@ class PlayerController(
 
     private fun changeRate(rate: Float) {
         _speed.value = rate
-        engine.setPlaybackRate(rate * tempo)
-    }
-
-    /** Karaoke tempo, on top of the chosen speed. */
-    fun setTempo(value: Float) {
-        if (value == tempo) return
-        tempo = value
-        engine.setPlaybackRate(_speed.value * value)
+        engine.setPlaybackRate(rate)
     }
 
     fun setVolume(value: Float) {

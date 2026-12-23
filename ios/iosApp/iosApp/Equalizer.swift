@@ -126,8 +126,50 @@ private struct TransitionFilter {
     }
 }
 
+/// Karaoke mode: feeds the shared filter (native/vocal). The song comes out a few hundredths of a second
+/// late, starting with that much silence.
+private final class VocalReducer {
+    private var filter: OpaquePointer?
+    private var sampleRate: Double = 0
+    private var scratch: [Float] = []
+
+    deinit { stop() }
+
+    func stop() {
+        if let filter { vocal_filter_destroy(filter) }
+        filter = nil
+    }
+
+    func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, sampleRate: Double, enabled: Bool) {
+        if self.sampleRate != sampleRate { stop() }
+        // Once started it stays in the chain, so that switching it off does not cut the sound.
+        guard enabled || filter != nil else { return }
+        guard buffers.count == 2, let leftData = buffers[0].mData, let rightData = buffers[1].mData else { return }
+        let count = min(frames, Int(min(buffers[0].mDataByteSize, buffers[1].mDataByteSize)) / MemoryLayout<Float>.size)
+        if filter == nil {
+            filter = vocal_filter_create(Int32(sampleRate))
+            self.sampleRate = sampleRate
+            let delay = vocal_filter_delay(filter)
+            vocal_filter_write(filter, [Float](repeating: 0, count: Int(delay) * 2), delay)
+        }
+        vocal_filter_set_amount(filter, enabled ? 1 : 0)
+        if scratch.count < count * 2 { scratch = [Float](repeating: 0, count: count * 2) }
+        let left = leftData.assumingMemoryBound(to: Float.self)
+        let right = rightData.assumingMemoryBound(to: Float.self)
+        for i in 0..<count {
+            scratch[2 * i] = left[i]
+            scratch[2 * i + 1] = right[i]
+        }
+        vocal_filter_write(filter, scratch, Int32(count))
+        let read = Int(vocal_filter_read(filter, &scratch, Int32(count)))
+        for i in 0..<read {
+            left[i] = scratch[2 * i]
+            right[i] = scratch[2 * i + 1]
+        }
+    }
+}
+
 final class EqualizerProcessor {
-    let karaoke = VoiceRemoverTap()
     private let lock = NSLock()
     private var parameters = EqualizerParameters()
     private var sampleRate: Double = 44100
@@ -140,6 +182,14 @@ final class EqualizerProcessor {
     private var rightGain: Float = 1
     private var active = false
     private var transition = TransitionFilter()
+    private let vocal = VocalReducer()
+    private var karaoke = false
+
+    func setKaraoke(_ enabled: Bool) {
+        lock.lock()
+        karaoke = enabled
+        lock.unlock()
+    }
 
     func update(_ next: EqualizerParameters) {
         lock.lock()
@@ -167,6 +217,7 @@ final class EqualizerProcessor {
         let nonInterleaved = (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) != 0
         supported = isFloat && nonInterleaved && format.mBitsPerChannel == 32
         transition.reset(channels: channelCount)
+        vocal.stop()
         rebuild()
         lock.unlock()
     }
@@ -190,11 +241,13 @@ final class EqualizerProcessor {
         rightGain = min(1, 1 + parameters.balance)
     }
 
-    func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, time: Double?) {
-        if supported { karaoke.process(buffers, frames: frames, sampleRate: sampleRate, time: time) }
+    func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, startOfStream: Bool) {
         guard lock.try() else { return }
         defer { lock.unlock() }
         guard supported, frames > 0 else { return }
+        // After a seek, what the filter still holds belongs to the old position.
+        if startOfStream { vocal.stop() }
+        vocal.process(buffers, frames: frames, sampleRate: sampleRate, enabled: karaoke)
         transition.process(buffers, frames: frames, sampleRate: Float(sampleRate))
         guard active else { return }
         for (channel, buffer) in buffers.enumerated() {
@@ -244,20 +297,18 @@ enum EqualizerTap {
             },
             unprepare: nil,
             process: { tap, frameCount, _, bufferList, framesOut, flagsOut in
-                var range = CMTimeRange()
-                let status = MTAudioProcessingTapGetSourceAudio(tap, frameCount, bufferList, flagsOut, &range, framesOut)
+                let status = MTAudioProcessingTapGetSourceAudio(tap, frameCount, bufferList, flagsOut, nil, framesOut)
                 guard status == noErr else { return }
                 Unmanaged<EqualizerProcessor>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
                     .process(
                         UnsafeMutableAudioBufferListPointer(bufferList),
                         frames: Int(framesOut.pointee),
-                        time: range.start.isNumeric ? range.start.seconds : nil
+                        startOfStream: flagsOut.pointee & kMTAudioProcessingTapFlag_StartOfStream != 0
                     )
             }
         )
         var tap: MTAudioProcessingTap?
-        // Before the speed change, so that karaoke sees every frame at its place in the song.
-        let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PreEffects, &tap)
+        let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &tap)
         guard status == noErr, let tap else {
             Unmanaged<EqualizerProcessor>.fromOpaque(callbacks.clientInfo!).release()
             return nil

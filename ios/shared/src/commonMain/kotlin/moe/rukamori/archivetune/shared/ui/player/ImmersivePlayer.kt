@@ -297,7 +297,6 @@ internal fun ImmersivePage(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassCircle(AppIcons.Queue, "File d'attente", 42.dp, 20.dp, onClick = face.onQueue)
             face.onLyrics?.let { GlassCircle(AppIcons.LyricsBubble, "Paroles", 42.dp, 20.dp, onClick = it) }
-            face.onKaraoke?.let { GlassCircle(AppIcons.Mic, "Karaoké", 42.dp, 20.dp, onClick = it) }
             Box {
                 GlassCircle(AppIcons.Bedtime, "Minuterie", 42.dp, 20.dp, active = sleepAtSongEnd || sleepEndsAt != null) { sleepMenu = true }
                 SleepMenu(face.player, sleepMenu) { sleepMenu = false }
@@ -319,6 +318,8 @@ private fun AudioPill(
     var speedOpen by remember { mutableStateOf(false) }
     val speed by player.speed.collectAsState()
     val output by player.outputName.collectAsState()
+    val settingsStore = LocalSettings.current
+    val settings by settingsStore.settings.collectAsState()
     Box {
         Row(
             Modifier.height(42.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable { open = true }.padding(horizontal = 16.dp),
@@ -344,6 +345,10 @@ private fun AudioPill(
                 open = false
                 onEqualizer()
             })
+            DropdownMenuItem(text = { Text(if (settings.karaoke) "Karaoké : activé" else "Karaoké : baisser la voix") }, leadingIcon = { Icon(AppIcons.Mic, null, Modifier.size(20.dp)) }, onClick = {
+                open = false
+                settingsStore.update { it.copy(karaoke = !it.karaoke) }
+            })
             DropdownMenuItem(text = { Text("Vitesse ${formatSpeed(speed)}") }, leadingIcon = { Icon(AppIcons.Speed, null, Modifier.size(20.dp)) }, onClick = {
                 open = false
                 speedOpen = true
@@ -354,21 +359,6 @@ private fun AudioPill(
             })
         }
         SpeedMenu(player, speedOpen) { speedOpen = false }
-    }
-}
-
-@Composable
-private fun KaraokePill(
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    Row(
-        modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(AppIcons.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-        Text("Karaoké", style = MaterialTheme.typography.labelLarge, color = Color.White)
     }
 }
 
@@ -406,7 +396,6 @@ internal fun LyricsPage(
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.height(8.dp))
-            face.onKaraoke?.let { KaraokePill(it, Modifier.align(Alignment.CenterHorizontally)) }
             Progress(face, remaining = true)
             Transport(face)
             VolumeRow(face.player)

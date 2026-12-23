@@ -2731,7 +2731,6 @@ class MainActivity : ComponentActivity() {
                                 LocalIndication.current
                             },
                     ) {
-                      moe.rukamori.archivetune.ui.karaoke.KaraokeStageHost()
                       if (isTvDevice && tvAmbientVisible) {
                           androidx.compose.ui.window.Popup(
                               properties = androidx.compose.ui.window.PopupProperties(focusable = false),

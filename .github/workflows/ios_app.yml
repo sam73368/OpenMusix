@@ -35,9 +35,6 @@ jobs:
       - name: Fetch core submodule
         run: git submodule update --init --depth 1 core
 
-      - name: Fetch ONNX Runtime
-        run: ios/scripts/fetch_onnxruntime.sh
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

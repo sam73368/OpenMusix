@@ -32,7 +32,6 @@ import moe.rukamori.archivetune.innertube.SearchFilter
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.shared.automix.AutoMixPlan
-import moe.rukamori.archivetune.shared.karaoke.Karaoke
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.platform.ArtworkPixelsCallback
@@ -201,10 +200,6 @@ class ScreenPicturesTest {
             picture("album", steps = 160) { tapText("DERNIÈRE SORTIE") }
             picture("album-en-lecture", steps = 60) { runOnUiThread { player.playQueue(songs, 1, "La vie de rêve") } }
             picture("lecteur", steps = 100) { onAllNodesWithText(songs[1].title).onLast().performClick() }
-            picture("karaoke", steps = 90) { tapButton("Karaoké") }
-            picture("karaoke-chant", steps = 60)
-            Karaoke.closeStage()
-            settle(10)
             picture("paroles", steps = 160) { tapButton("Paroles") }
             picture("file", steps = 60) {
                 tapButton("Fermer les paroles")
