@@ -192,32 +192,54 @@ start("library")
 onboard()
 time.sleep(12)
 shot("01")
-def swipe(up=True):
-    a, b = ("1700", "900") if up else ("700", "1900")
-    adb("shell", "input", "swipe", "540", a, "540", b, "600")
-    time.sleep(2)
+if MODE == "phone":
+    def swipe(up=True):
+        a, b = ("1700", "900") if up else ("700", "1900")
+        adb("shell", "input", "swipe", "540", a, "540", b, "600")
+        time.sleep(2)
 
 
-if tap("Titres", "Songs"):
-    time.sleep(4)
+    adb("shell", "input", "tap", "449", "311")
+    time.sleep(6)
     shot("02-titres")
-start("library")
-if tap("Albums"):
-    time.sleep(4)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(3)
+    adb("shell", "input", "tap", "660", "311")
+    time.sleep(6)
     shot("03-albums")
-for name, route, scroll in [
-    ("04-playlists", "library_playlists", 0), ("05-artistes", "library_artists", 0), ("06-spotify", "library_spotify_playlists", 0),
-    ("07-favoris", "auto_playlist/liked", 1), ("08-horsligne", "auto_playlist/downloaded", 1), ("09-cache", "cache_playlist/cached", 0),
-    ("10-locaux", "local_songs", 1), ("11-top", "top_playlist/50", 1), ("12-historique", "history", 1),
-    ("13-smart", "smart_playlists", 0), ("14-smartdetail", "smart_playlist/preset_recently_added", 0),
-]:
-    start(route)
-    shot(name)
-    if scroll:
-        swipe()
+    for name, route, scroll in [
+        ("04-playlists", "library_playlists", 0), ("05-artistes", "library_artists", 0), ("06-spotify", "library_spotify_playlists", 0),
+        ("07-favoris", "auto_playlist/liked", 1), ("08-horsligne", "auto_playlist/downloaded", 1), ("09-cache", "cache_playlist/cached", 0),
+        ("10-locaux", "local_songs", 1), ("11-top", "top_playlist/50", 1), ("12-historique", "history", 1),
+        ("13-smart", "smart_playlists", 0), ("14-smartdetail", "smart_playlist/preset_recently_added", 0),
+    ]:
+        start(route)
+        shot(name)
+        if scroll:
+            swipe()
+            shot(name + "-b")
+        if name == "11-top":
+            swipe(False)
+            adb("shell", "input", "tap", "980", "881")
+            time.sleep(4)
+            shot("11-top-c")
+else:
+    for name, route in [
+        ("04-playlists", "library_playlists"), ("05-artistes", "library_artists"), ("06-spotify", "library_spotify_playlists"),
+        ("07-favoris", "auto_playlist/liked"), ("08-horsligne", "auto_playlist/downloaded"), ("09-cache", "cache_playlist/cached"),
+        ("10-locaux", "local_songs"), ("11-top", "top_playlist/50"), ("12-historique", "history"),
+        ("13-smart", "smart_playlists"), ("14-smartdetail", "smart_playlist/preset_recently_added"),
+    ]:
+        start(route)
+        focus(name + " start")
+        shot(name)
+        for k in "DOWN RIGHT RIGHT DOWN RIGHT DOWN DOWN RIGHT LEFT LEFT".split():
+            adb("shell", "input", "dpad", "keyevent", f"KEYCODE_DPAD_{k}")
+            time.sleep(1)
+            focus(f"{name} {k}")
         shot(name + "-b")
-    if name == "11-top":
-        swipe(False)
-        tap("Année", "Year")
-        shot("11-top-c")
+        for k in "UP UP UP UP UP".split():
+            adb("shell", "input", "dpad", "keyevent", f"KEYCODE_DPAD_{k}")
+            time.sleep(1)
+        focus(f"{name} back up")
 print(adb("logcat", "-d", "-s", "AndroidRuntime:E")[-4000:])
