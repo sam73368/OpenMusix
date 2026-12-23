@@ -47,11 +47,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -244,7 +248,14 @@ internal fun LibrarySectionHero(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onPlay != null) {
-                    HeroButton(R.drawable.play, stringResource(R.string.play), Color.White, style.ink, onPlay, Modifier.weight(1f))
+                    HeroButton(
+                        iconRes = R.drawable.play,
+                        label = stringResource(R.string.play),
+                        containerColor = Color.White,
+                        contentColor = style.ink,
+                        onClick = onPlay,
+                        modifier = Modifier.weight(1f).takeFirstFocusOnTv(),
+                    )
                 }
                 if (onShuffle != null) {
                     HeroButton(
@@ -260,6 +271,21 @@ internal fun LibrarySectionHero(
             }
         }
     }
+}
+
+@Composable
+private fun Modifier.takeFirstFocusOnTv(): Modifier {
+    if (!LocalTvLayout.current) return this
+    val focusRequester = remember { FocusRequester() }
+    var hasTakenFocus by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!hasTakenFocus) {
+            withFrameNanos { }
+            runCatching { focusRequester.requestFocus() }
+            hasTakenFocus = true
+        }
+    }
+    return focusRequester(focusRequester)
 }
 
 @Composable
