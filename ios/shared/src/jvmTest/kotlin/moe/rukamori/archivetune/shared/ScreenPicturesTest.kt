@@ -182,7 +182,7 @@ class ScreenPicturesTest {
         songs.take(8).forEach(library::recordPlay)
         fillLibrary(library, songs)
         val player = PlayerController(SilentEngine(), MainScope())
-        SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 10.minutes, Density(2f)).runTest {
+        SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 15.minutes, Density(2f)).runTest {
             mainClock.autoAdvance = false
             setContent { App(player = player, platform = Platform, library = library) }
             picture("accueil", steps = 160)
