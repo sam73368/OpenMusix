@@ -7,7 +7,6 @@ import AVFoundation
 import CryptoKit
 import Foundation
 import Network
-import OnnxRuntimeBindings
 import Shared
 import UIKit
 import os
@@ -59,7 +58,6 @@ enum VoiceModel: String, CaseIterable {
 
     var nativeId: Int32 { self == .fast ? Int32(KK_MODEL_FAST) : Int32(KK_MODEL_HIGH) }
 
-    var shape: [NSNumber] { self == .fast ? [2, 1, 512, 1024] : [1, 4, 2048, 256] }
 
     var totalBytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
 }
@@ -416,52 +414,28 @@ final class VoiceRemover {
     }
 }
 
-/// ONNX Runtime sessions of a model with their input and output memory.
+/// A loaded model with its input and output memory.
 private final class VoiceNetwork {
-    private static let environment = try? ORTEnv(loggingLevel: ORTLoggingLevel.warning)
+    struct Unusable: Error {}
 
-    private let inputData: NSMutableData
-    private let outputData: [NSMutableData]
-    private let inputValue: ORTValue
-    private let outputValues: [ORTValue]
-    private let sessions: [(session: ORTSession, input: String, output: String)]
+    private let network: OpaquePointer
 
-    var input: UnsafeMutablePointer<Float> { inputData.mutableBytes.assumingMemoryBound(to: Float.self) }
+    var input: UnsafeMutablePointer<Float> { kk_network_input(network) }
 
-    func output(_ index: Int) -> UnsafePointer<Float>? {
-        index < outputData.count ? outputData[index].bytes.assumingMemoryBound(to: Float.self) : nil
-    }
+    func output(_ index: Int32) -> UnsafePointer<Float>? { kk_network_output(network, index) }
 
     init(_ model: VoiceModel, files: [String]) throws {
-        struct NoRuntime: Error {}
-        guard let environment = Self.environment else { throw NoRuntime() }
-        let options = try ORTSessionOptions()
-        try options.setIntraOpNumThreads(model == .high ? 4 : 2)
-        try options.addConfigEntry(withKey: "session.intra_op.allow_spinning", value: "0")
-        let bytes = Int(kk_model_floats(model.nativeId)) * MemoryLayout<Float>.size
-        guard let input = NSMutableData(length: bytes) else { throw NoRuntime() }
-        inputData = input
-        inputValue = try ORTValue(tensorData: input, elementType: ORTTensorElementDataType.float, shape: model.shape)
-        var data: [NSMutableData] = []
-        var values: [ORTValue] = []
-        var opened: [(session: ORTSession, input: String, output: String)] = []
-        for file in files {
-            guard let output = NSMutableData(length: bytes) else { throw NoRuntime() }
-            data.append(output)
-            values.append(try ORTValue(tensorData: output, elementType: ORTTensorElementDataType.float, shape: model.shape))
-            let session = try ORTSession(env: environment, modelPath: file, sessionOptions: options)
-            guard let from = try session.inputNames().first, let to = try session.outputNames().first else { throw NoRuntime() }
-            opened.append((session, from, to))
+        let threads: Int32 = model == .high ? 4 : 2
+        guard let network = kk_network_create(model.nativeId, files[0], files.count > 1 ? files[1] : nil, threads) else {
+            throw Unusable()
         }
-        outputData = data
-        outputValues = values
-        sessions = opened
+        self.network = network
     }
 
+    deinit { kk_network_destroy(network) }
+
     func run() throws {
-        for (index, entry) in sessions.enumerated() {
-            try entry.session.run(withInputs: [entry.input: inputValue], outputs: [entry.output: outputValues[index]], runOptions: nil)
-        }
+        guard kk_network_run(network) != 0 else { throw Unusable() }
     }
 }
 

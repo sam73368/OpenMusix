@@ -166,7 +166,7 @@ internal object KaraokeBrain {
         }
         KaraokeNative.nativeFinish(session.handle, network.outputs[0], network.outputs.getOrNull(1))
         val seconds = (SystemClock.elapsedRealtimeNanos() - start) / 1e9
-        lastJobSeconds[model] = seconds
+        if (lastJobSeconds.put(model, seconds) == null) Timber.tag(TAG).i("%s: first job took %.1f s", model, seconds)
         judge(model, seconds)
         return true
     }

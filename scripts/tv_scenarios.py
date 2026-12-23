@@ -115,7 +115,7 @@ LYRICS_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Lyrics", "DOWN", "DOWN", "L
 
 QUEUE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Queue", "DOWN", "DOWN", "UP", "CENTER", "BACK", "DOWN", "LEFT", "BACK", "BACK"]
 
-KARAOKE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Karaoke", "RIGHT", "DOWN", "RIGHT", "CENTER", "CENTER", "RIGHT", "RIGHT", "UP", "LEFT", "BACK"]
+KARAOKE_KEYS = ["TAP:Play", "DISMISS", "EXPAND", "TAP:Karaoke", "RIGHT", "QUICK:CENTER+CENTER", "RIGHT", "DOWN", "CENTER", "RIGHT", "CENTER", "UP", "LEFT", "QUICK:LEFT+CENTER", "BACK"]
 
 SETTINGS_ROUTES = [
     "settings", "settings/account", "settings/appearance", "settings/appearance/extras", "settings/appearance/navigation_bar",
@@ -242,6 +242,13 @@ def run_scenario(name, route, keys, shots="all"):
             shot(f"{name}_{i:02d}_TAP")
             lines.append(f"   {i:02d} {k} tapped={tapped}: " + describe_focus())
             continue
+        if k.startswith("QUICK:"):
+            # Several presses in a row, for controls that hide while a picture is taken.
+            for press in k[6:].split("+"):
+                key(f"KEYCODE_DPAD_{press}", 0.6)
+            shot(f"{name}_{i:02d}_QUICK")
+            lines.append(f"   {i:02d} {k}: " + describe_focus())
+            continue
         code = "KEYCODE_DPAD_CENTER" if k == "CENTER" else f"KEYCODE_DPAD_{k}"
         key(code, 1.2)
         if shots == "all" or i % 3 == 0 or k == "CENTER":
@@ -253,6 +260,8 @@ def run_scenario(name, route, keys, shots="all"):
     for entry in logs.splitlines():
         if "TvFocus" in entry:
             say("   LOG " + entry.split("TvFocus", 1)[-1].strip(": ")[:200])
+    for entry in adb("logcat", "-d", "-s", "Karaoke:V").splitlines()[:40]:
+        say("   LOG " + entry[-200:])
     fatal = adb("logcat", "-d", "-s", "AndroidRuntime:E")
     for entry in fatal.splitlines()[:14]:
         say("   FATAL " + entry[-200:])
