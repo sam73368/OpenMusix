@@ -11,6 +11,7 @@ package moe.rukamori.archivetune.ui.player
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRestorer
+import moe.rukamori.archivetune.podcast.albumRoute
 import moe.rukamori.archivetune.utils.isTelevision
 import android.content.Context
 import android.content.res.Configuration
@@ -1797,7 +1798,7 @@ fun BottomSheetPlayer(
                         state.collapseSoft()
                     },
                     onAlbumClick = { albumId ->
-                        navController.navigate("album/$albumId")
+                        navController.navigate(albumRoute(albumId))
                         state.collapseSoft()
                     },
                     onMore = {

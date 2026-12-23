@@ -26,6 +26,10 @@ val RadioFavoritesKey = stringPreferencesKey("radioFavorites")
 val RadioRecentsKey = stringPreferencesKey("radioRecents")
 val RadioAreaKey = stringPreferencesKey("radioArea")
 val RadioExpandedSectionsKey = stringPreferencesKey("radioExpandedSections")
+
+/** Followed podcasts (JSON array, see podcast/PodcastDirectory). */
+val PodcastSubscriptionsKey = stringPreferencesKey("podcastSubscriptions")
+val PodcastAreaKey = stringPreferencesKey("podcastArea")
 val CustomThemeColorKey = stringPreferencesKey("customThemeColor")
 val RandomThemeOnStartupKey = booleanPreferencesKey("randomThemeOnStartup")
 val DarkModeKey = stringPreferencesKey("darkMode")

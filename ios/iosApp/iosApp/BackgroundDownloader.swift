@@ -80,7 +80,10 @@ final class BackgroundDownloader: NSObject, URLSessionDownloadDelegate {
     private func enqueue(videoId: String) async {
         do {
             let source = try await StreamResolver.audioURL(videoId: videoId)
-            let total = try await Downloads.probe(source)
+            // An episode comes in one piece: its host can put other ads in it at every request.
+            let isEpisode = Downloads.podcastURL(for: videoId) != nil
+            if isEpisode { Downloads.rememberName(of: videoId) }
+            let total: Int64? = try await isEpisode ? nil : Downloads.probe(source)
             let chunk = Downloads.chunkBytes
             let count = total.map { Int(($0 + chunk - 1) / chunk) } ?? 1
             removeChunks(videoId: videoId, upTo: max(count, 64))
@@ -124,7 +127,11 @@ final class BackgroundDownloader: NSObject, URLSessionDownloadDelegate {
         guard let (videoId, index) = parse(downloadTask) else { return }
         let (fraction, waiter): (Double?, Waiter?) = queue.sync {
             written[videoId, default: [:]][index] = totalBytesWritten
-            guard let job = manifest()[videoId], job.total > 0 else { return (nil, waiters[videoId]) }
+            guard let job = manifest()[videoId] else { return (nil, waiters[videoId]) }
+            guard job.total > 0 else {
+                let known = totalBytesExpectedToWrite > 0
+                return (known ? min(1, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)) : nil, waiters[videoId])
+            }
             let sum = written[videoId, default: [:]].values.reduce(0, +)
             return (min(1, Double(sum) / Double(job.total)), waiters[videoId])
         }
@@ -167,15 +174,20 @@ final class BackgroundDownloader: NSObject, URLSessionDownloadDelegate {
         guard let job = queue.sync(execute: { manifest()[videoId] }) else { return }
         let chunks = (0..<job.count).map { Downloads.chunkURL(videoId: videoId, index: $0) }
         guard chunks.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else { return }
-        let part = Downloads.directory.appendingPathComponent(videoId).appendingPathExtension("part")
+        let part = Downloads.directory.appendingPathComponent(Downloads.fileName(for: videoId)).appendingPathExtension("part")
         do {
             try? FileManager.default.removeItem(at: part)
-            FileManager.default.createFile(atPath: part.path, contents: nil)
-            let handle = try FileHandle(forWritingTo: part)
-            for chunk in chunks {
-                try handle.write(contentsOf: try Data(contentsOf: chunk))
+            if chunks.count == 1 {
+                // Nothing to join: an episode can be too big to pass through memory.
+                try FileManager.default.moveItem(at: chunks[0], to: part)
+            } else {
+                FileManager.default.createFile(atPath: part.path, contents: nil)
+                let handle = try FileHandle(forWritingTo: part)
+                for chunk in chunks {
+                    try handle.write(contentsOf: try Data(contentsOf: chunk))
+                }
+                try handle.close()
             }
-            try handle.close()
             let destination = Downloads.fileURL(for: videoId)
             try? FileManager.default.removeItem(at: destination)
             try FileManager.default.moveItem(at: part, to: destination)

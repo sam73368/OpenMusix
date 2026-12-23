@@ -131,6 +131,7 @@ private val navItems =
         NavItem(Tab.HOME, "Accueil", AppIcons.Home, AppIcons.HomeFilled),
         NavItem(Tab.SEARCH, "Recherche", AppIcons.Search, AppIcons.SearchFilled),
         NavItem(Tab.LIBRARY, "Bibliothèque", AppIcons.Library, AppIcons.LibraryFilled),
+        NavItem(Tab.PODCASTS, "Balados", AppIcons.Podcasts, AppIcons.PodcastsFilled),
         NavItem(Tab.RADIO, "Radio", AppIcons.Radio, AppIcons.RadioFilled),
     )
 
@@ -157,7 +158,7 @@ fun FloatingNavBar(
     val shape = RoundedCornerShape(28.dp)
     val color = if (scheme.background == Color.Black) Color.Black else scheme.surfaceContainer
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val width = ((maxWidth - 48.dp) * 0.86f).coerceAtMost(380.dp)
+        val width = ((maxWidth - 24.dp) * 0.94f).coerceAtMost(408.dp)
         Row(
             modifier =
                 Modifier
@@ -211,7 +212,7 @@ private fun RowScope.NavBarItem(
         Text(
             item.label,
             style = MaterialTheme.typography.labelMedium,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             letterSpacing = 0.sp,
             color = tint,
             maxLines = 1,

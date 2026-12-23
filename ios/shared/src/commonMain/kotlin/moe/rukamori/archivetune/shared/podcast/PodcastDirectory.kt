@@ -1,0 +1,395 @@
+/*
+ * OpenMusix (2026) — based on ArchiveTune
+ * GPL-3.0 License | Contributors: see git history
+ *
+ * What the Podcasts tab shows: charts, search, feeds, new episodes of the
+ * followed shows, and the lists it remembers. The Android and iOS copies of
+ * this file only differ by their package name; each app brings its network
+ * and its cache through [PodcastPlatform].
+ */
+
+package moe.rukamori.archivetune.shared.podcast
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+
+/** An episode as the lists remember it, enough to play it again without its feed. */
+@Serializable
+data class PodcastEpisodeRef(
+    val id: String,
+    val title: String,
+    val showId: String,
+    val showTitle: String,
+    val artwork: String = "",
+    /** Seconds since 1970. */
+    val publishedAt: Long = 0L,
+    val durationSec: Int = 0,
+)
+
+/** The lists kept in the settings, as JSON. */
+object PodcastLists {
+    private const val MAX_RECENTS = 60
+    private val json = Json { ignoreUnknownKeys = true }
+    private val shows = ListSerializer(PodcastShow.serializer())
+    private val episodes = ListSerializer(PodcastEpisodeRef.serializer())
+
+    fun decodeShows(raw: String): List<PodcastShow> =
+        if (raw.isBlank()) emptyList() else runCatching { json.decodeFromString(shows, raw) }.getOrDefault(emptyList())
+
+    fun encodeShows(value: List<PodcastShow>): String = json.encodeToString(shows, value)
+
+    /** Follows [show], first in the list, or stops following it. */
+    fun toggle(
+        raw: String,
+        show: PodcastShow,
+    ): String {
+        val current = decodeShows(raw)
+        val others = current.filterNot { it.id == show.id }
+        return encodeShows(if (others.size < current.size) others else listOf(show) + others)
+    }
+
+    fun decodeEpisodes(raw: String): List<PodcastEpisodeRef> =
+        if (raw.isBlank()) emptyList() else runCatching { json.decodeFromString(episodes, raw) }.getOrDefault(emptyList())
+
+    fun encodeEpisodes(value: List<PodcastEpisodeRef>): String = json.encodeToString(episodes, value)
+
+    fun addRecent(
+        current: List<PodcastEpisodeRef>,
+        episode: PodcastEpisodeRef,
+    ): List<PodcastEpisodeRef> = (listOf(episode) + current.filterNot { it.id == episode.id }).take(MAX_RECENTS)
+}
+
+interface PodcastPlatform {
+    class Response(
+        val bytes: ByteArray,
+        val contentType: String,
+    )
+
+    /** At most [maxBytes] of the page, null when it cannot be read. */
+    suspend fun fetch(
+        url: String,
+        maxBytes: Int,
+    ): Response?
+
+    suspend fun readCache(name: String): String?
+
+    suspend fun writeCache(
+        name: String,
+        text: String,
+    )
+
+    /** Milliseconds since 1970. */
+    fun now(): Long
+}
+
+class PodcastDirectory(
+    private val platform: PodcastPlatform,
+) {
+    @Serializable
+    private data class StoredList(
+        val savedAt: Long,
+        val shows: List<PodcastShow>,
+    )
+
+    @Serializable
+    private data class Latest(
+        val savedAt: Long,
+        val episodes: List<PodcastEpisodeRef>,
+    )
+
+    private class ReadFeed(
+        val readAt: Long,
+        val feed: PodcastFeed,
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val latestSerializer = MapSerializer(String.serializer(), Latest.serializer())
+    private val listLock = Mutex()
+    private val lists = HashMap<String, StoredList>()
+    private val feedLock = Mutex()
+    private val feeds = LinkedHashMap<String, ReadFeed>()
+    private val latestLock = Mutex()
+    private var latest: Map<String, Latest>? = null
+
+    /** Shows by popularity. For Québec, those of its publishers. Null when nothing could be read. */
+    suspend fun chart(
+        area: PodcastArea,
+        theme: PodcastTheme?,
+    ): List<PodcastShow>? =
+        if (area == PodcastArea.QUEBEC) {
+            val all = remembered("quebec") { quebecShows() }
+            if (theme == null) all else all?.filter { theme.name in it.themes }
+        } else {
+            remembered("chart_${area.name}_${theme?.name ?: "ALL"}") {
+                val ids = PodcastCatalog.parseChart(text(PodcastCatalog.chartUrl(area.storeCountry, theme)) ?: return@remembered null)
+                if (ids.isNullOrEmpty()) return@remembered null
+                val found = PodcastCatalog.parseShows(text(PodcastCatalog.lookupUrl(ids, area.storeCountry)) ?: return@remembered null)
+                val byId = found.orEmpty().associateBy { it.collectionId }
+                ids.mapNotNull { byId[it]?.show }.distinctBy { it.id }
+            }
+        }
+
+    private suspend fun quebecShows(): List<PodcastShow>? {
+        val gate = Semaphore(PARALLEL_READS)
+        val found =
+            coroutineScope {
+                PodcastCatalog.quebecPublishers
+                    .map { publisher ->
+                        async {
+                            gate.withPermit {
+                                publisher.terms
+                                    .mapNotNull { term ->
+                                        text(PodcastCatalog.searchUrl(term, "CA", byPublisher = true, limit = 200))?.let(PodcastCatalog::parseShows)
+                                    }.takeIf { it.isNotEmpty() }
+                                    ?.flatten()
+                                    ?.distinctBy { it.show.id }
+                                    ?.filter { publisher.owns(it.show.author) }
+                            }
+                        }
+                    }.awaitAll()
+            }
+        // A list with holes would be kept for hours: better to try again.
+        if (found.count { it == null } > found.size / 2) return null
+        // The shows still going first: a publisher's list keeps those that ended years ago.
+        val since = platform.now() / 1000L - ACTIVE_SECONDS
+        val (active, ended) = found.filterNotNull().map { shows -> shows.partition { it.updatedAt >= since } }.unzip()
+        return (PodcastCatalog.interleave(active) + PodcastCatalog.interleave(ended)).map { it.show }.distinctBy { it.id }
+    }
+
+    suspend fun search(
+        query: String,
+        area: PodcastArea,
+    ): List<PodcastShow>? =
+        text(PodcastCatalog.searchUrl(query, area.storeCountry))?.let(PodcastCatalog::parseShows)?.map { it.show }
+
+    /** The show with all its episodes. */
+    suspend fun feed(showId: String): PodcastFeed? =
+        feedLock.withLock {
+            val now = platform.now()
+            feeds[showId]?.takeIf { now - it.readAt < FEED_LIFE_MS }?.let { return@withLock it.feed }
+            val feed = readFeed(showId, FULL_FEED_BYTES) ?: return@withLock feeds[showId]?.feed
+            feeds.remove(showId)
+            feeds[showId] = ReadFeed(now, feed)
+            while (feeds.size > MAX_FEEDS) feeds.remove(feeds.keys.first())
+            feed
+        }
+
+    /**
+     * Episodes of the last weeks of the followed shows, newest first. [onUpdate] gets what is
+     * already known at once, then the list again as the feeds answer.
+     */
+    suspend fun newEpisodes(
+        shows: List<PodcastShow>,
+        force: Boolean,
+        onUpdate: (List<PodcastEpisodeRef>) -> Unit,
+    ) = latestLock.withLock {
+        val followed = shows.filter { it.id.isPodcastFeedId() }
+        val ids = followed.mapTo(HashSet()) { it.id }
+        var known =
+            latest
+                ?: platform.readCache(LATEST_CACHE)?.let { runCatching { json.decodeFromString(latestSerializer, it) }.getOrNull() }.orEmpty()
+        known = known.filterKeys { it in ids }
+        latest = known
+        onUpdate(merged(known))
+
+        val now = platform.now()
+        val stale = followed.filter { force || now - (known[it.id]?.savedAt ?: 0L) > LATEST_LIFE_MS }
+        if (stale.isEmpty()) return@withLock
+        stale.chunked(PARALLEL_READS).forEach { group ->
+            val answers = coroutineScope { group.map { show -> async { show to recentEpisodes(show, now) } }.awaitAll() }
+            known = known + answers.mapNotNull { (show, episodes) -> episodes?.let { show.id to Latest(now, it) } }
+            latest = known
+            onUpdate(merged(known))
+        }
+        platform.writeCache(LATEST_CACHE, json.encodeToString(latestSerializer, known))
+    }
+
+    private fun merged(known: Map<String, Latest>): List<PodcastEpisodeRef> {
+        val oldest = platform.now() / 1000L - NEW_EPISODE_SECONDS
+        return known.values
+            .flatMap { it.episodes }
+            .filter { it.publishedAt >= oldest }
+            .distinctBy { it.id }
+            .sortedByDescending { it.publishedAt }
+    }
+
+    private suspend fun recentEpisodes(
+        show: PodcastShow,
+        nowMs: Long,
+    ): List<PodcastEpisodeRef>? {
+        val oldest = nowMs / 1000L - NEW_EPISODE_SECONDS
+        // The newest episodes come first, so the start of the feed is enough, except in the rare
+        // feeds written the other way round.
+        val start = platform.fetch(podcastFeedUrl(show.id), RECENT_FEED_BYTES) ?: return null
+        var feed = parsed(start) ?: return null
+        if (start.bytes.size >= RECENT_FEED_BYTES && feed.episodes.none { it.publishedAt >= oldest }) {
+            feed = readFeed(show.id, FULL_FEED_BYTES) ?: feed
+        }
+        return feed.episodes.filter { it.publishedAt >= oldest }.take(MAX_NEW_PER_SHOW).map { it.toRef(show.id, feed, show) }
+    }
+
+    private suspend fun readFeed(
+        showId: String,
+        maxBytes: Int,
+    ): PodcastFeed? =
+        platform.fetch(podcastFeedUrl(showId), maxBytes)?.let { parsed(it) }
+
+    /** Away from the screen's thread: a feed can weigh several megabytes. */
+    private suspend fun parsed(page: PodcastPlatform.Response): PodcastFeed? =
+        withContext(Dispatchers.Default) { PodcastFeedParser.parse(decodePage(page.bytes, page.contentType)) }
+
+    private suspend fun text(url: String): String? = platform.fetch(url, CATALOG_BYTES)?.bytes?.decodeToString()
+
+    /** A list kept half a day. An older one still serves when the catalog does not answer. */
+    private suspend fun remembered(
+        name: String,
+        load: suspend () -> List<PodcastShow>?,
+    ): List<PodcastShow>? =
+        listLock.withLock {
+            val stored =
+                lists[name]
+                    ?: platform.readCache("podcasts_$name.json")
+                        ?.let { runCatching { json.decodeFromString(StoredList.serializer(), it) }.getOrNull() }
+                        ?.also { lists[name] = it }
+            val now = platform.now()
+            if (stored != null && now - stored.savedAt < LIST_LIFE_MS) return@withLock stored.shows
+            val fresh = load()?.takeIf { it.isNotEmpty() } ?: return@withLock stored?.shows
+            val list = StoredList(now, fresh)
+            lists[name] = list
+            platform.writeCache("podcasts_$name.json", json.encodeToString(StoredList.serializer(), list))
+            fresh
+        }
+
+    private companion object {
+        const val PARALLEL_READS = 4
+        const val CATALOG_BYTES = 6_000_000
+        const val FULL_FEED_BYTES = 15_000_000
+        const val RECENT_FEED_BYTES = 400_000
+        const val MAX_FEEDS = 6
+        const val MAX_NEW_PER_SHOW = 20
+        const val LIST_LIFE_MS = 12 * 3_600_000L
+        const val FEED_LIFE_MS = 10 * 60_000L
+        const val LATEST_LIFE_MS = 30 * 60_000L
+        const val NEW_EPISODE_SECONDS = 30 * 86_400L
+        const val ACTIVE_SECONDS = 45 * 86_400L
+        const val LATEST_CACHE = "podcasts_latest.json"
+    }
+}
+
+/** The catalog serves its covers in any size: a list has no use for the big one. */
+fun podcastCover(
+    url: String,
+    pixels: Int,
+): String = if ("mzstatic.com" in url) url.replace("600x600", "${pixels}x$pixels") else url
+
+fun FeedEpisode.toRef(
+    showId: String,
+    feed: PodcastFeed,
+    show: PodcastShow? = null,
+) = PodcastEpisodeRef(
+    id = mediaId,
+    title = title,
+    showId = showId,
+    showTitle = feed.title.ifBlank { show?.title.orEmpty() },
+    artwork = artwork.ifBlank { show?.artwork.orEmpty().ifBlank { feed.artwork } },
+    publishedAt = publishedAt,
+    durationSec = durationSec,
+)
+
+private val declaredEncoding = Regex("encoding\\s*=\\s*[\"']([A-Za-z0-9_-]+)[\"']")
+private const val WINDOWS_1252 = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ"
+
+/** Text of a feed: UTF-8, unless it says it uses the old Western encodings. */
+fun decodePage(
+    bytes: ByteArray,
+    contentType: String,
+): String {
+    val start = bytes.copyOfRange(0, minOf(bytes.size, 200)).decodeToString()
+    val charset =
+        declaredEncoding.find(start)?.groupValues?.get(1)
+            ?: contentType.substringAfter("charset=", "").substringBefore(';').trim(' ', '"')
+    if (charset.lowercase() !in setOf("iso-8859-1", "iso-8859-15", "windows-1252", "latin1")) return bytes.decodeToString()
+    return buildString(bytes.size) {
+        bytes.forEach { byte ->
+            val code = byte.toInt() and 0xFF
+            append(if (code in 0x80..0x9F) WINDOWS_1252[code - 0x80] else code.toChar())
+        }
+    }
+}
+
+enum class EpisodeAge { TODAY, WEEK, OLDER }
+
+/** Texts of the episode rows. [utcOffsetSec] is the device's, for the days to change at its midnight. */
+object PodcastTexts {
+    private val monthsFr = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juill.", "août", "sept.", "oct.", "nov.", "déc.")
+    private val monthsEn = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+    fun age(
+        publishedAt: Long,
+        nowSec: Long,
+        utcOffsetSec: Int,
+    ): EpisodeAge {
+        val days = day(nowSec, utcOffsetSec) - day(publishedAt, utcOffsetSec)
+        return when {
+            days <= 0 -> EpisodeAge.TODAY
+            days < 7 -> EpisodeAge.WEEK
+            else -> EpisodeAge.OLDER
+        }
+    }
+
+    fun date(
+        publishedAt: Long,
+        nowSec: Long,
+        utcOffsetSec: Int,
+        french: Boolean,
+    ): String {
+        if (publishedAt <= 0L) return ""
+        val published = day(publishedAt, utcOffsetSec)
+        val today = day(nowSec, utcOffsetSec)
+        val days = today - published
+        if (days <= 0) return if (french) "Aujourd’hui" else "Today"
+        if (days == 1L) return if (french) "Hier" else "Yesterday"
+        if (days < 7) return if (french) "Il y a $days jours" else "$days days ago"
+        val (year, month, dayOfMonth) = civil(published)
+        val text = if (french) "$dayOfMonth ${monthsFr[month - 1]}" else "${monthsEn[month - 1]} $dayOfMonth"
+        return if (year == civil(today).first) text else if (french) "$text $year" else "$text, $year"
+    }
+
+    /** "47 min", "1 h 05". */
+    fun duration(seconds: Int): String {
+        if (seconds <= 0) return ""
+        val minutes = (seconds + 30) / 60
+        if (minutes < 60) return "${minutes.coerceAtLeast(1)} min"
+        return "${minutes / 60} h" + if (minutes % 60 == 0) "" else " ${(minutes % 60).toString().padStart(2, '0')}"
+    }
+
+    private fun day(
+        seconds: Long,
+        offset: Int,
+    ): Long = (seconds + offset).floorDiv(86_400L)
+
+    /** Year, month and day of a number of days since 1970. */
+    private fun civil(days: Long): Triple<Int, Int, Int> {
+        val shifted = days + 719_468
+        val era = shifted.floorDiv(146_097L)
+        val dayOfEra = shifted - era * 146_097
+        val yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36_524 - dayOfEra / 146_096) / 365
+        val dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
+        val shiftedMonth = (5 * dayOfYear + 2) / 153
+        val month = (if (shiftedMonth < 10) shiftedMonth + 3 else shiftedMonth - 9).toInt()
+        val year = (yearOfEra + era * 400).toInt() + if (month <= 2) 1 else 0
+        return Triple(year, month, (dayOfYear - (153 * shiftedMonth + 2) / 5 + 1).toInt())
+    }
+}

@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.podcast
 
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,6 +29,10 @@ class PodcastRepository
                     Result.failure(throwable)
                 }
             }
+
+        suspend fun loadFeed(showId: String): Result<PodcastFeed> =
+            PodcastNetwork.directory.feed(showId)?.let { Result.success(it) }
+                ?: Result.failure(IOException("Podcast feed not readable: ${podcastFeedUrl(showId)}"))
 
         suspend fun loadContinuation(continuation: String): Result<PodcastPage.Continuation> =
             withContext(Dispatchers.IO) {

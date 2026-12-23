@@ -26,6 +26,7 @@ import moe.rukamori.archivetune.podcast.PodcastAction
 import moe.rukamori.archivetune.podcast.PodcastEvent
 import moe.rukamori.archivetune.podcast.PodcastPlaybackRequest
 import moe.rukamori.archivetune.podcast.PodcastScreenState
+import moe.rukamori.archivetune.podcast.isPodcastFeedId
 import moe.rukamori.archivetune.utils.reportException
 import javax.inject.Inject
 
@@ -54,8 +55,7 @@ class PodcastViewModel
             when (action) {
                 PodcastAction.Retry -> load()
                 PodcastAction.LoadMore -> loadMore()
-                PodcastAction.PlayAll -> playAll()
-                is PodcastAction.PlayEpisode -> playEpisode(action.episodeId)
+                is PodcastAction.PlayEpisode -> playEpisode(action)
             }
         }
 
@@ -76,8 +76,11 @@ class PodcastViewModel
                                 }
                         }.onFailure { throwable ->
                             continuation = null
-                            reportException(throwable)
-                            _screenState.value = PodcastScreenState.Error(R.string.error_unknown)
+                            if (!browseId.isPodcastFeedId()) reportException(throwable)
+                            _screenState.value =
+                                PodcastScreenState.Error(
+                                    if (browseId.isPodcastFeedId()) R.string.podcasts_feed_failed else R.string.error_unknown,
+                                )
                         }
                 }
         }
@@ -120,32 +123,27 @@ class PodcastViewModel
                 }
         }
 
-        private fun playEpisode(episodeId: String) {
+        private fun playEpisode(action: PodcastAction.PlayEpisode) {
             val current = (_screenState.value as? PodcastScreenState.Success)?.uiState ?: return
-            val startIndex = current.episodes.indexOfFirst { it.id == episodeId }
-            if (startIndex < 0) return
+            val ordered = if (action.oldestFirst) current.episodes.asReversed() else current.episodes
+            val index = ordered.indexOfFirst { it.id == action.episodeId }
+            if (index < 0) return
+            // Some shows have thousands of episodes: the queue only takes those around this one.
+            val from = (index - QUEUE_BEFORE).coerceAtLeast(0)
+            val around = ordered.subList(from, minOf(ordered.size, index + QUEUE_AFTER))
             eventChannel.trySend(
                 PodcastEvent.Play(
                     PodcastPlaybackRequest(
                         title = current.title,
-                        items = ImmutableList.copyOf(current.episodes.map { it.playbackMetadata }),
-                        startIndex = startIndex,
+                        items = ImmutableList.copyOf(around.map { it.playbackMetadata }),
+                        startIndex = index - from,
                     ),
                 ),
             )
         }
 
-        private fun playAll() {
-            val current = (_screenState.value as? PodcastScreenState.Success)?.uiState ?: return
-            if (current.episodes.isEmpty()) return
-            eventChannel.trySend(
-                PodcastEvent.Play(
-                    PodcastPlaybackRequest(
-                        title = current.title,
-                        items = ImmutableList.copyOf(current.episodes.map { it.playbackMetadata }),
-                        startIndex = 0,
-                    ),
-                ),
-            )
+        private companion object {
+            const val QUEUE_BEFORE = 10
+            const val QUEUE_AFTER = 50
         }
     }

@@ -2578,7 +2578,7 @@ class MainActivity : ComponentActivity() {
                             navBackStackEntry?.destination?.route != "settings" &&
                             navBackStackEntry?.destination?.route != Screens.Search.route &&
                             // TV: the bar is empty there and hid the search pill at the top of the list.
-                            !(isTvDevice && navBackStackEntry?.destination?.route == Screens.Radio.route)
+                            !(isTvDevice && navBackStackEntry?.destination?.route in setOf(Screens.Radio.route, Screens.Podcasts.route))
                     }
 
                     var sharedSong: SongItem? by remember {
@@ -2671,6 +2671,7 @@ class MainActivity : ComponentActivity() {
                                 Screens.Search.route -> R.string.search
                                 Screens.Library.route -> R.string.filter_library
                                 Screens.Radio.route -> R.string.radio_tab
+                                Screens.Podcasts.route -> R.string.podcasts_tab
                                 else -> null
                             }
                         }
@@ -3812,6 +3813,7 @@ class MainActivity : ComponentActivity() {
                                                             "home" -> moe.rukamori.archivetune.ui.component.BitChordHomeIcon
                                                             "search" -> moe.rukamori.archivetune.ui.component.BitChordSearchIcon
                                                             "radio" -> moe.rukamori.archivetune.ui.component.BitChordRadioIcon
+                                                            "podcasts" -> moe.rukamori.archivetune.ui.component.BitChordPodcastIcon
                                                             else -> moe.rukamori.archivetune.ui.component.BitChordLibraryIcon
                                                         }
                                                     },

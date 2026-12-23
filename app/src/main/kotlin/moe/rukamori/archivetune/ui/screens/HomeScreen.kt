@@ -461,7 +461,7 @@ private fun HomeContent(
                                         listOfNotNull(
                                             current.artists.joinToString { it.name }.takeIf { it.isNotBlank() },
                                             current.album?.title,
-                                        ).joinToString(" · ")
+                                        ).distinct().joinToString(" · ")
                                     } else {
                                         heroSong?.artists?.joinToString { it.name }.orEmpty()
                                     },

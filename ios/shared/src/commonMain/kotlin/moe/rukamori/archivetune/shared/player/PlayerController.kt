@@ -22,6 +22,7 @@ import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.WatchEndpoint
 import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.soundcloud.isSoundCloudId
+import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.ui.resizedThumbnail
@@ -228,7 +229,13 @@ class PlayerController(
             val url = outsideStreamUrl(song.id)
             if (generation != loadGeneration) return@launch
             if (url == null) {
-                onError(if (song.id.isSoundCloudId()) "SoundCloud ne peut pas lire cette chanson." else "Ton serveur Plex ne répond pas.")
+                onError(
+                    when {
+                        song.id.isSoundCloudId() -> "SoundCloud ne peut pas lire cette chanson."
+                        song.id.isPodcastMediaId() -> "Cet épisode ne peut pas être lu."
+                        else -> "Ton serveur Plex ne répond pas."
+                    },
+                )
                 return@launch
             }
             engine.load(song.toPlayerTrack().copy(streamUrl = url), autoplay = autoplay)
