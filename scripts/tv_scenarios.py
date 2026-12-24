@@ -154,6 +154,10 @@ PODCAST_KEYS = ["RIGHT", "DOWN", "DOWN", "RIGHT", "DOWN", "RIGHT", "CENTER", "DO
 # Follow the first show, come back on it, then the "For you" page: followed shows, time choices, episodes.
 PODCAST_FOLLOW_KEYS = ["RIGHT", "DOWN", "DOWN", "CENTER", "RIGHT", "CENTER", "BACK", "UP", "LEFT", "CENTER", "DOWN", "DOWN", "RIGHT", "DOWN", "DOWN", "CENTER", "UP", "UP", "UP", "CENTER", "BACK"]
 
+# A show with seasons: down to the season cards, keep one season, then its episodes.
+PODCAST_SEASON_KEYS = ["DOWN", "DOWN", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "CENTER", "BACK"]
+PODCAST_SEASON_SHOW = "podcast/omfeed%253Ahttps%253A%252F%252Ffeeds.acast.com%252Fpublic%252Fshows%252F63a0a446157e1800116bef05"
+
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),
     ("top_songs_page", f"artist/{ARTIST}", TOP_SONGS_KEYS, "all"),
@@ -167,6 +171,7 @@ SCENARIOS = [
     ("radio_tab", "radio", RADIO_KEYS, "all"),
     ("podcasts_tab", "podcasts", PODCAST_KEYS, "all"),
     ("podcasts_follow", "podcasts", PODCAST_FOLLOW_KEYS, "all"),
+    ("podcast_seasons", PODCAST_SEASON_SHOW, PODCAST_SEASON_KEYS, "all"),
     ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
     # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.
     # The pill sits above the first category: UP from Account, OK opens the TV keyboard, type "CACHE".
