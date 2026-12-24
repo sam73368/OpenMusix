@@ -149,10 +149,10 @@ RADIO_KEYS = ["RIGHT", "DOWN", "DOWN", "DOWN", "RIGHT", "CENTER", "LEFT", "CENTE
 # Radio country chips (Quebec / Canada / USA) and collapsible region headers, remote only.
 RADIO_REGION_KEYS = ["RIGHT", "DOWN", "RIGHT", "CENTER", "RIGHT", "CENTER", "LEFT", "LEFT", "CENTER", "DOWN", "RIGHT", "CENTER", "DOWN", "UP", "LEFT", "CENTER", "DOWN", "CENTER", "DOWN", "DOWN", "UP", "UP", "CENTER", "DOWN", "DOWN", "DOWN"]
 
-# Podcasts tab on TV: rail -> list, Discover, countries, featured shows, a theme, the list, a show's page.
-PODCAST_KEYS = ["RIGHT", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "RIGHT", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "CENTER", "DOWN", "DOWN", "DOWN", "DOWN", "CENTER", "RIGHT", "LEFT", "BACK", "BACK"]
-# Follow a show, come back on it, pick a theme, open one of its shows, come back, then the "For you" page.
-PODCAST_FOLLOW_KEYS = ["RIGHT", "DOWN", "DOWN", "DOWN", "CENTER", "RIGHT", "CENTER", "BACK", "RIGHT", "DOWN", "CENTER", "DOWN", "DOWN", "DOWN", "CENTER", "BACK", "UP", "UP", "UP", "UP", "UP", "UP", "LEFT", "CENTER", "DOWN", "CENTER", "BACK"]
+# Podcasts tab on TV: Canada's chart, the spotlight, a theme's page, a show from it and back, the chart, a publisher, a shelf.
+PODCAST_KEYS = ["RIGHT", "DOWN", "RIGHT", "RIGHT", "CENTER", "DOWN", "RIGHT", "RIGHT", "DOWN", "RIGHT", "CENTER", "RIGHT", "DOWN", "CENTER", "BACK", "BACK", "DOWN", "DOWN", "DOWN", "DOWN", "DOWN", "DOWN", "CENTER", "BACK", "DOWN", "DOWN"]
+# Follow the first show, come back on it, then the "For you" page: followed shows, time choices, episodes.
+PODCAST_FOLLOW_KEYS = ["RIGHT", "DOWN", "DOWN", "CENTER", "RIGHT", "CENTER", "BACK", "UP", "LEFT", "CENTER", "DOWN", "DOWN", "RIGHT", "DOWN", "DOWN", "CENTER", "UP", "UP", "UP", "CENTER", "BACK"]
 
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),

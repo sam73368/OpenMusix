@@ -20,6 +20,7 @@ import moe.rukamori.archivetune.podcast.PodcastEpisodeRef
 import moe.rukamori.archivetune.podcast.PodcastNetwork
 import moe.rukamori.archivetune.podcast.PodcastShow
 import moe.rukamori.archivetune.podcast.PodcastTheme
+import moe.rukamori.archivetune.podcast.toRef
 
 sealed interface ShowsState {
     data object Loading : ShowsState
@@ -57,11 +58,18 @@ class PodcastsViewModel : ViewModel() {
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
+    private val _fetching = MutableStateFlow<String?>(null)
+
+    /** Show whose last episodes are being read, to play them. */
+    val fetching: StateFlow<String?> = _fetching.asStateFlow()
+
     private var searchJob: Job? = null
     private var featuredJob: Job? = null
     private var themedJob: Job? = null
     private var episodesJob: Job? = null
+    private var latestJob: Job? = null
     private var area: PodcastArea? = null
+    private var loadedTheme: Pair<PodcastArea, PodcastTheme>? = null
 
     fun showArea(selected: PodcastArea) {
         if (selected == area && _featured.value is ShowsState.Loaded) return
@@ -73,13 +81,16 @@ class PodcastsViewModel : ViewModel() {
         if (_query.value.isNotBlank()) onQueryChange(_query.value)
     }
 
+    /** Coming back to the theme already shown reads nothing again: the page keeps its place. */
     fun showTheme(
         selected: PodcastArea,
-        theme: PodcastTheme?,
+        theme: PodcastTheme,
     ) {
+        val wanted = selected to theme
+        if (loadedTheme == wanted && _themed.value is ShowsState.Loaded) return
+        loadedTheme = wanted
         themedJob?.cancel()
         _themed.value = ShowsState.Loading
-        if (theme == null) return
         themedJob = viewModelScope.launch { _themed.value = state(directory.chart(selected, theme)) }
     }
 
@@ -112,9 +123,26 @@ class PodcastsViewModel : ViewModel() {
             }
     }
 
+    /** [onFound] gets the last episodes of [show], none when its feed cannot be read. */
+    fun latestEpisodes(
+        show: PodcastShow,
+        onFound: (List<PodcastEpisodeRef>) -> Unit,
+    ) {
+        if (_fetching.value == show.id) return
+        latestJob?.cancel()
+        _fetching.value = show.id
+        latestJob =
+            viewModelScope.launch {
+                val feed = directory.feed(show.id)
+                _fetching.value = null
+                onFound(feed?.run { episodes.take(QUEUED_EPISODES).map { it.toRef(show.id, this, show) } }.orEmpty())
+            }
+    }
+
     private fun state(shows: List<PodcastShow>?): ShowsState = shows?.let(ShowsState::Loaded) ?: ShowsState.Failed
 
     private companion object {
         const val SEARCH_PAUSE_MS = 500L
+        const val QUEUED_EPISODES = 30
     }
 }

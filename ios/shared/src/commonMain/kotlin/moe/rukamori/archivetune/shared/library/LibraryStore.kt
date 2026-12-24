@@ -264,7 +264,7 @@ class LibraryStore(
 
     fun recordPlay(song: SongItem) =
         update { data ->
-            val saved = song.toSaved()
+            val saved = song.toSaved().copy(addedAt = Clock.System.now().toEpochMilliseconds())
             data.copy(history = (listOf(saved) + data.history.filterNot { it.id == song.id }).take(HISTORY_LIMIT))
         }
 

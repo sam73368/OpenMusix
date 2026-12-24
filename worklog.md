@@ -8113,3 +8113,34 @@ Work Log:
 - `rememberNavigationLabelSize` gives one text size to all tabs so the longest label fits its tab, whatever the bar width setting and the font size. Used by the default, Liquid Glass and BitChord bars, same logic in the iOS `FloatingNavBar`.
 - No letter spacing in labels, default bar width 0.8 to 0.94 (as on iPhone).
 Stage Summary: version 24.0, notes in release-notes/24.0.md.
+
+---
+Task ID: NAV-WIDTH-24.1
+Agent: Claude (Samy's fork)
+Task: Samy: make the bottom bar span the whole screen.
+Work Log:
+- Default width 100 % between the mini player's 12 dp margins, cap raised from 408 to 600 dp. New preference name, so a width saved or reset at 80 % for four tabs does not stay. Same on iPhone.
+Stage Summary: version 24.1, notes in release-notes/24.1.md.
+
+---
+Task ID: LIBRARY-SECTIONS-24.6
+Agent: Claude (Samy's fork)
+Task: Samy: the Library main page was redone but its sub-sections had not changed; improve each of them.
+Work Log:
+- Shared parts in `LibrarySectionParts.kt`, used by Playlists, Songs, Albums, Artists, Spotify, Liked, Offline, Cached, Local files, Top, History and smart playlists (list and detail).
+- Bugs found on the way: an empty period in My top hid the period selector, Local files showed its title three times, Downloads used a pager that traps the D-pad on TV.
+- My top no longer fetches a canvas video for its first song.
+- iPhone: same parts in `LibraryParts.kt`, new Songs page, history entries now keep the time they were played.
+Stage Summary: version 24.6, notes in release-notes/24.6.md.
+
+---
+Task ID: PODCASTS-LOOK-25.1
+Agent: Claude (Samy's fork)
+Task: Samy: improve the UI of the podcasts section, "impress me".
+Work Log:
+- The page is lit by the cover in front (cover read at 10 px under its own cache key and stretched: a real blur made every frame slow), has its own title and no top app bar.
+- Discover: cover carousel with "latest episode" and follow, theme tiles with a real cover, chart in columns of three, publishers, shelves by theme, and a wall of covers for each. For you: resume cards, rings on shows with new episodes, "play all", episodes that fit in 15, 30 or 60 minutes.
+- Show page: one main button that resumes, speed and follow beside it, newest episode highlighted, search among episodes.
+- TV: the focused cover lights the page and is told about above its row; Back returns to what was opened. The show page keeps the focus while it loads, else the rail took it. iPhone: same pages, collections are a real screen.
+- `PodcastShelves.kt` holds the pure logic, tested on both sides.
+Stage Summary: version 25.1, notes in release-notes/25.1.md.

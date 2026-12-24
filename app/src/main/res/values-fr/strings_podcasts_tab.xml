@@ -34,4 +34,24 @@
     <string name="podcasts_download">Télécharger l’épisode</string>
     <string name="podcasts_downloaded">Téléchargé. Supprimer le téléchargement</string>
     <string name="podcasts_feed_failed">Le flux de ce balado n’a pas pu être lu.</string>
+    <string name="podcasts_latest_episode">Dernier épisode</string>
+    <string name="podcasts_see_all">Tout voir</string>
+    <string name="podcasts_publishers">Éditeurs</string>
+    <string name="podcasts_rank_in">N° %1$d · %2$s</string>
+    <string name="podcasts_play_all">Tout écouter</string>
+    <string name="podcasts_time_any">Tout</string>
+    <string name="podcasts_time_minutes">≤ %1$d min</string>
+    <string name="podcasts_time_none">Aucun nouvel épisode aussi court.</string>
+    <string name="podcasts_back">Retour</string>
+    <string name="podcasts_resume_left">Reprendre · %1$s</string>
+    <string name="podcasts_playing_now">En lecture</string>
+    <string name="podcasts_play_latest">Écouter le plus récent</string>
+    <string name="podcasts_search_episode">Chercher un épisode</string>
+    <string name="podcasts_followed_state">Suivi</string>
+    <string name="podcasts_area">Pays</string>
+    <plurals name="podcasts_count">
+        <item quantity="one">%d balado</item>
+        <item quantity="many">%d balados</item>
+        <item quantity="other">%d balados</item>
+    </plurals>
 </resources>

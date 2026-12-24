@@ -7,58 +7,40 @@
 
 package moe.rukamori.archivetune.ui.screens.podcast
 
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.core.net.toUri
-import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadRequest
-import androidx.media3.exoplayer.offline.DownloadService
-import moe.rukamori.archivetune.LocalDatabase
-import moe.rukamori.archivetune.LocalDownloadUtil
-import moe.rukamori.archivetune.constants.PodcastSubscriptionsKey
-import moe.rukamori.archivetune.extensions.togglePlayPause
-import moe.rukamori.archivetune.playback.ExoDownloadService
-import moe.rukamori.archivetune.podcast.PodcastLists
-import moe.rukamori.archivetune.podcast.PodcastShow
-import moe.rukamori.archivetune.ui.tv.LocalTvLayout
-import moe.rukamori.archivetune.utils.rememberPreference
-import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
-import moe.rukamori.archivetune.ui.tv.tvFocusRing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -69,44 +51,77 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import moe.rukamori.archivetune.LocalDatabase
+import moe.rukamori.archivetune.LocalDownloadUtil
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalPlayerConnection
 import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.constants.PodcastSubscriptionsKey
 import moe.rukamori.archivetune.extensions.toMediaItem
+import moe.rukamori.archivetune.extensions.togglePlayPause
+import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.podcast.EpisodeProgress
 import moe.rukamori.archivetune.podcast.PodcastAction
 import moe.rukamori.archivetune.podcast.PodcastEpisodeUiModel
 import moe.rukamori.archivetune.podcast.PodcastEvent
+import moe.rukamori.archivetune.podcast.PodcastLists
 import moe.rukamori.archivetune.podcast.PodcastProgress
 import moe.rukamori.archivetune.podcast.PodcastScreenState
+import moe.rukamori.archivetune.podcast.PodcastShelves
+import moe.rukamori.archivetune.podcast.PodcastShow
 import moe.rukamori.archivetune.podcast.PodcastSpeeds
 import moe.rukamori.archivetune.podcast.PodcastUiState
 import moe.rukamori.archivetune.podcast.podcastShowKey
-import moe.rukamori.archivetune.ui.component.MediaDetailHero
 import moe.rukamori.archivetune.ui.component.MediaDetailStatePanel
+import moe.rukamori.archivetune.ui.tv.LocalTvLayout
+import moe.rukamori.archivetune.ui.tv.TvTextEntryPill
+import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
+import moe.rukamori.archivetune.ui.tv.tvFocusRing
 import moe.rukamori.archivetune.ui.utils.YtimgResizePolicy
 import moe.rukamori.archivetune.ui.utils.navigateHome
 import moe.rukamori.archivetune.ui.utils.resize
-import moe.rukamori.archivetune.utils.TvPerformance
+import moe.rukamori.archivetune.utils.rememberPreference
 import moe.rukamori.archivetune.viewmodels.PodcastViewModel
 
 const val PodcastRoute = "podcast/{browseId}"
@@ -176,12 +191,32 @@ private fun PodcastScreenContent(
     onPlayEpisode: (String, Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    // The bar only covers the page once its cover and title have scrolled away.
-    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    // The bar covers the page once the show's name reaches it.
+    val titleAt = with(LocalDensity.current) { TitleOffset.roundToPx() }
+    val scrolled by remember(titleAt) {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > titleAt }
+    }
+    val strength = animateFloatAsState(if (scrolled) 0.45f else 1f, tween(400), label = "podcastLight")
+    val tv = LocalTvLayout.current
+    val waited = remember { state is PodcastScreenState.Loading }
+    val playRequester = remember { FocusRequester() }
+    if (tv && waited && state is PodcastScreenState.Success) {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { playRequester.requestFocus() }
+        }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
+        AmbientBackdrop(
+            artwork = (state as? PodcastScreenState.Success)?.uiState?.thumbnailUrl,
+            tint = null,
+            height = 560.dp,
+            strength = { strength.value },
+        )
         when (state) {
             PodcastScreenState.Loading -> {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                // Holds the remote's focus, which would go to the rail on an empty page.
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center).then(if (tv) Modifier.focusable() else Modifier))
             }
 
             PodcastScreenState.Empty -> {
@@ -208,6 +243,7 @@ private fun PodcastScreenContent(
                 PodcastSuccessContent(
                     uiState = state.uiState,
                     listState = listState,
+                    playRequester = playRequester,
                     onLoadMore = onLoadMore,
                     onPlayEpisode = onPlayEpisode,
                 )
@@ -215,7 +251,7 @@ private fun PodcastScreenContent(
         }
 
         // The remote has its own Back key, and the rail leads home.
-        if (!LocalTvLayout.current) {
+        if (!tv) {
             PodcastTopAppBar(
                 title = (state as? PodcastScreenState.Success)?.uiState?.title.orEmpty().takeIf { scrolled }.orEmpty(),
                 opaque = scrolled,
@@ -238,6 +274,7 @@ private fun PodcastScreenContent(
 private fun PodcastSuccessContent(
     uiState: PodcastUiState,
     listState: LazyListState,
+    playRequester: FocusRequester,
     onLoadMore: () -> Unit,
     onPlayEpisode: (String, Boolean) -> Unit,
 ) {
@@ -250,7 +287,6 @@ private fun PodcastSuccessContent(
     }
     val progress by PodcastProgress.entries.collectAsStateWithLifecycle()
     val speeds by PodcastSpeeds.speeds.collectAsStateWithLifecycle()
-    val subtitle = remember(uiState.author) { uiState.author?.let(::AnnotatedString) }
     val tv = LocalTvLayout.current
     val playerConnection = LocalPlayerConnection.current
     val nowPlaying = playerConnection?.mediaMetadata?.collectAsStateWithLifecycle()?.value
@@ -260,28 +296,36 @@ private fun PodcastSuccessContent(
     val isFollowed = remember(followedJson, uiState.browseId) { PodcastLists.decodeShows(followedJson).any { it.id == uiState.browseId } }
     var filter by rememberSaveable { mutableStateOf(EpisodeFilter.ALL) }
     var oldestFirst by rememberSaveable { mutableStateOf(false) }
+    var search by rememberSaveable { mutableStateOf("") }
     val shown =
-        remember(uiState.episodes, filter, oldestFirst, if (filter == EpisodeFilter.ALL) null else progress) {
+        remember(uiState.episodes, filter, oldestFirst, search, if (filter == EpisodeFilter.ALL) null else progress) {
             val kept =
                 uiState.episodes.filter { episode ->
-                    when (filter) {
-                        EpisodeFilter.ALL -> true
-                        EpisodeFilter.UNPLAYED -> progress[episode.id]?.finished != true
-                        EpisodeFilter.STARTED -> progress[episode.id]?.finished == false
-                    }
+                    val listed =
+                        when (filter) {
+                            EpisodeFilter.ALL -> true
+                            EpisodeFilter.UNPLAYED -> progress[episode.id]?.finished != true
+                            EpisodeFilter.STARTED -> progress[episode.id]?.finished == false
+                        }
+                    listed && (search.isBlank() || PodcastShelves.matches(search, "${episode.title} ${episode.description.orEmpty()}"))
                 }
             if (oldestFirst) kept.asReversed() else kept
         }
     val playEpisode: (String) -> Unit = { id ->
         if (nowPlaying?.id == id) playerConnection?.player?.togglePlayPause() else onPlayEpisode(id, oldestFirst)
     }
-    // Play goes back to what was started last, else to the first episode shown.
+    // Play goes back to what was started last, else to the newest episode.
+    val started =
+        remember(uiState.episodes, progress) {
+            uiState.episodes.filter { progress[it.id]?.finished == false }.maxByOrNull { progress[it.id]?.updatedAt ?: 0L }
+        }
+    val playingHere = isPlaying && uiState.episodes.any { it.id == nowPlaying?.id }
     val playShow: () -> Unit = {
-        val started =
-            uiState.episodes
-                .filter { progress[it.id]?.finished == false }
-                .maxByOrNull { progress[it.id]?.updatedAt ?: 0L }
-        (started ?: shown.firstOrNull() ?: uiState.episodes.firstOrNull())?.let { onPlayEpisode(it.id, oldestFirst) }
+        if (playingHere) {
+            playerConnection?.player?.togglePlayPause()
+        } else {
+            (started ?: uiState.episodes.firstOrNull())?.let { playEpisode(it.id) }
+        }
     }
 
     LaunchedEffect(listState, uiState.canLoadMore, uiState.isLoadingMore, uiState.episodes.size) {
@@ -294,31 +338,34 @@ private fun PodcastSuccessContent(
             .collect { onLoadMore() }
     }
 
+    // The newest episode stands out while the list starts with it.
+    val newestShown = filter == EpisodeFilter.ALL && !oldestFirst && search.isBlank()
+    val showKey = remember(uiState.episodes) { uiState.episodes.firstOrNull()?.playbackMetadata?.podcastShowKey() }
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "podcast_header", contentType = "podcast_header") {
-            MediaDetailHero(
-                title = uiState.title,
-                thumbnailUrl = uiState.thumbnailUrl,
-                fallbackIcon = R.drawable.mic,
-                systemBarsTopPadding = systemBarsTopPadding,
-                subtitle = subtitle,
-                metadata =
-                    if (uiState.canLoadMore) {
-                        stringResource(R.string.episodes)
-                    } else {
-                        pluralStringResource(R.plurals.n_episode, uiState.episodes.size, uiState.episodes.size)
+            ShowHeader(
+                uiState = uiState,
+                topPadding = systemBarsTopPadding,
+                playLabel =
+                    when {
+                        playingHere -> stringResource(R.string.podcasts_playing_now)
+                        started != null ->
+                            progress[started.id]?.takeIf { it.durationMs > 0L }?.let { stringResource(R.string.podcasts_resume_left, minutesLeft(it)) }
+                                ?: stringResource(R.string.podcasts_continue)
+                        else -> stringResource(R.string.podcasts_play_latest)
                     },
-                description = null,
-                isAdded = isFollowed,
-                addContentDescription = R.string.podcasts_follow,
-                removeContentDescription = R.string.podcasts_unfollow,
-                onShuffle = null,
+                playing = playingHere,
+                followed = isFollowed,
+                speed = if (tv || showKey == null) null else speeds[showKey] ?: 1f,
+                tv = tv,
+                playRequester = playRequester,
                 onPlay = playShow,
-                onToggleAdd = {
+                onSpeed = { speed -> showKey?.let { PodcastSpeeds.set(context, it, speed) } },
+                onToggleFollow = {
                     followedJson =
                         PodcastLists.toggle(
                             followedJson,
@@ -334,8 +381,7 @@ private fun PodcastSuccessContent(
             }
         }
 
-        val showKey = uiState.episodes.firstOrNull()?.playbackMetadata?.podcastShowKey()
-        if (showKey != null) {
+        if (tv && showKey != null) {
             item(key = "podcast_speed", contentType = "podcast_speed") {
                 PodcastSpeedRow(
                     selected = speeds[showKey],
@@ -344,6 +390,17 @@ private fun PodcastSuccessContent(
             }
         }
 
+        if (uiState.episodes.size >= SearchableEpisodes) {
+            item(key = "podcast_search", contentType = "podcast_search") {
+                val modifier = Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 8.dp)
+                val hint = stringResource(R.string.podcasts_search_episode)
+                if (tv) {
+                    TvTextEntryPill(text = search, placeholder = hint, onTextChange = { search = it }, modifier = modifier)
+                } else {
+                    GlassTextField(search, hint, modifier) { search = it }
+                }
+            }
+        }
         item(key = "podcast_filters", contentType = "podcast_filters") {
             EpisodeFilters(
                 filter = filter,
@@ -373,6 +430,7 @@ private fun PodcastSuccessContent(
                 progress = progress[episode.id],
                 current = nowPlaying?.id == episode.id,
                 playing = isPlaying && nowPlaying?.id == episode.id,
+                highlighted = newestShown && episode.id == uiState.episodes.first().id,
                 tv = tv,
                 onClick = { playEpisode(episode.id) },
             )
@@ -394,13 +452,185 @@ private fun PodcastSuccessContent(
     }
 }
 
-/** Speed of this show only, kept for its next episodes. */
+/** Cover, name, and what to do with the show, over the light of its cover. */
+@Composable
+private fun ShowHeader(
+    uiState: PodcastUiState,
+    topPadding: Dp,
+    playLabel: String,
+    playing: Boolean,
+    followed: Boolean,
+    speed: Float?,
+    tv: Boolean,
+    playRequester: FocusRequester,
+    onPlay: () -> Unit,
+    onSpeed: (Float) -> Unit,
+    onToggleFollow: () -> Unit,
+) {
+    val details =
+        listOfNotNull(
+            if (uiState.canLoadMore) null else pluralStringResource(R.plurals.n_episode, uiState.episodes.size, uiState.episodes.size),
+            uiState.episodes.firstOrNull()?.dateText,
+        ).joinToString(" · ")
+    val cover = uiState.thumbnailUrl.orEmpty()
+    if (tv) {
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 32.dp, top = topPadding + 24.dp, bottom = 16.dp),
+        ) {
+            PodcastArtwork(cover, 176.dp, 24.dp, Modifier.shadow(16.dp, RoundedCornerShape(24.dp)))
+            Column(Modifier.weight(1f)) {
+                ShowTexts(uiState, details, TextAlign.Start)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 16.dp)) {
+                    Pill(true, playLabel, true, Modifier.focusRequester(playRequester), icon = if (playing) R.drawable.pause else R.drawable.play, onClick = onPlay)
+                    Pill(
+                        selected = false,
+                        text = stringResource(if (followed) R.string.podcasts_followed_state else R.string.podcasts_follow),
+                        tv = true,
+                        icon = if (followed) R.drawable.done else R.drawable.add,
+                        onClick = onToggleFollow,
+                    )
+                }
+            }
+        }
+        return
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = topPadding + 56.dp, bottom = 8.dp),
+    ) {
+        PodcastArtwork(cover, 224.dp, 28.dp, Modifier.shadow(24.dp, RoundedCornerShape(28.dp)))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 20.dp)) {
+            ShowTexts(uiState, details, TextAlign.Center)
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 20.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 52.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable(onClick = onPlay)
+                        .padding(horizontal = 16.dp),
+            ) {
+                Icon(
+                    painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = playLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            FollowButton(followed, 52.dp, onClick = onToggleFollow)
+            if (speed != null) SpeedButton(speed, onSpeed)
+        }
+    }
+}
+
+@Composable
+private fun ShowTexts(
+    uiState: PodcastUiState,
+    details: String,
+    align: TextAlign,
+) {
+    Text(
+        text = uiState.title,
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+        textAlign = align,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+    uiState.author?.takeIf(String::isNotBlank)?.let { author ->
+        Text(
+            text = author,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = align,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+    if (details.isNotBlank()) {
+        Text(
+            text = details,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = align,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SpeedButton(
+    speed: Float,
+    onSpeed: (Float) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val changed = speed != 1f
+    Box {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(if (changed) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else glass(0.12f))
+                    .clickable(onClickLabel = stringResource(R.string.podcast_speed)) { expanded = true },
+        ) {
+            Text(
+                text = PodcastSpeeds.label(speed),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Text(
+                text = stringResource(R.string.podcast_speed),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+            PodcastSpeeds.options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(PodcastSpeeds.label(option), fontWeight = if (option == speed) FontWeight.Bold else null) },
+                    onClick = {
+                        expanded = false
+                        onSpeed(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Speed of this show only, kept for its next episodes. On a phone it is a button of the header. */
 @Composable
 private fun PodcastSpeedRow(
     selected: Float?,
     onSelect: (Float) -> Unit,
 ) {
-    val tv = TvPerformance.isTelevision
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(
             text = stringResource(R.string.podcast_speed),
@@ -416,20 +646,7 @@ private fun PodcastSpeedRow(
                     .padding(horizontal = 24.dp, vertical = 4.dp),
         ) {
             PodcastSpeeds.options.forEach { speed ->
-                val focus = rememberTvFocusState()
-                FilterChip(
-                    selected = (selected ?: 1f) == speed,
-                    onClick = { onSelect(speed) },
-                    label = { Text(PodcastSpeeds.label(speed)) },
-                    modifier =
-                        if (tv) {
-                            Modifier
-                                .tvFocusRing(focus, 8.dp, 2.dp)
-                                .onFocusChanged { focus.focused = it.isFocused }
-                        } else {
-                            Modifier
-                        },
-                )
+                Pill((selected ?: 1f) == speed, PodcastSpeeds.label(speed), true) { onSelect(speed) }
             }
         }
     }
@@ -451,36 +668,22 @@ private fun EpisodeFilters(
     onFilter: (EpisodeFilter) -> Unit,
     onToggleOrder: () -> Unit,
 ) {
-    @Composable
-    fun Chip(
-        selected: Boolean,
-        label: String,
-        onClick: () -> Unit,
-    ) {
-        val focus = rememberTvFocusState()
-        FilterChip(
-            selected = selected,
-            onClick = onClick,
-            label = { Text(label) },
-            modifier =
-                if (tv) {
-                    Modifier.tvFocusRing(focus, 8.dp, 2.dp).onFocusChanged { focus.focused = it.isFocused }
-                } else {
-                    Modifier
-                },
-        )
-    }
-
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier =
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 4.dp),
+                .padding(horizontal = PagePadding, vertical = 8.dp),
     ) {
-        EpisodeFilter.entries.forEach { entry -> Chip(entry == filter, stringResource(entry.labelRes)) { onFilter(entry) } }
-        Chip(oldestFirst, stringResource(if (oldestFirst) R.string.podcasts_sort_oldest else R.string.podcasts_sort_newest), onToggleOrder)
+        EpisodeFilter.entries.forEach { entry -> Pill(entry == filter, stringResource(entry.labelRes), tv) { onFilter(entry) } }
+        Pill(
+            selected = false,
+            text = stringResource(if (oldestFirst) R.string.podcasts_sort_oldest else R.string.podcasts_sort_newest),
+            tv = tv,
+            icon = R.drawable.sort_alt,
+            onClick = onToggleOrder,
+        )
     }
 }
 
@@ -512,6 +715,7 @@ private fun PodcastEpisodeRow(
     progress: EpisodeProgress?,
     current: Boolean,
     playing: Boolean,
+    highlighted: Boolean,
     tv: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -545,9 +749,25 @@ private fun PodcastEpisodeRow(
                     } else {
                         Modifier
                     },
-                ).podcastClickable(tv, 16.dp, onClick)
-                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                ).podcastClickable(tv, 24.dp, onClick = onClick)
+                .background(
+                    when {
+                        current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        highlighted -> glass(0.08f)
+                        else -> Color.Transparent
+                    },
+                ).padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
     ) {
+        if (highlighted) {
+            Text(
+                text = stringResource(R.string.podcasts_latest_episode).uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PodcastArtwork(
                 url =
@@ -559,8 +779,8 @@ private fun PodcastEpisodeRow(
                                 ytimgResizePolicy = YtimgResizePolicy.PreserveOriginal,
                             )
                     },
-                size = 64.dp,
-                corner = 12.dp,
+                size = 68.dp,
+                corner = 14.dp,
             )
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
@@ -580,7 +800,7 @@ private fun PodcastEpisodeRow(
                         text = remember(description) { description.replace('\n', ' ') },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = if (highlighted) 3 else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -588,7 +808,7 @@ private fun PodcastEpisodeRow(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PlayCircle(playing, 32.dp, strong = current)
+            PlayRing(playing, 40.dp, strong = current || highlighted, fraction = progress?.takeIf { !finished }?.fraction)
             Column(Modifier.weight(1f)) {
                 Text(
                     text = details,
@@ -597,13 +817,10 @@ private fun PodcastEpisodeRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (progress != null && !finished && progress.durationMs > 0L) {
-                    LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.width(120.dp).padding(top = 4.dp))
-                }
             }
             EpisodeDownloadButton(episode, tv, downloadRequester, onLeft = { runCatching { rowRequester.requestFocus() } })
         }
-        HorizontalDivider(Modifier.padding(top = 4.dp, end = 8.dp))
+        if (!highlighted && !current) HorizontalDivider(Modifier.padding(top = 4.dp, end = 8.dp), color = glass(0.08f))
     }
 }
 
@@ -703,12 +920,18 @@ private fun PodcastTopAppBar(
         },
         colors =
             TopAppBarDefaults.topAppBarColors(
-                containerColor = if (opaque) MaterialTheme.colorScheme.surface else Color.Transparent,
+                containerColor = if (opaque) MaterialTheme.colorScheme.surface.copy(alpha = 0.94f) else Color.Transparent,
             ),
         modifier = modifier,
     )
 }
 
 private const val PaginationThreshold = 4
+
+/** How far the page scrolls before the show's name passes under the bar. */
+private val TitleOffset = 256.dp
+
+/** Under this many episodes, looking is faster than typing. */
+private const val SearchableEpisodes = 12
 private const val EpisodeArtworkDecodeSize = 256
 private const val MetadataSeparator = "  •  "

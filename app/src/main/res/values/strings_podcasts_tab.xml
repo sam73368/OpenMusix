@@ -34,4 +34,23 @@
     <string name="podcasts_download">Download the episode</string>
     <string name="podcasts_downloaded">Downloaded. Remove the download</string>
     <string name="podcasts_feed_failed">This podcast’s feed could not be read.</string>
+    <string name="podcasts_latest_episode">Latest episode</string>
+    <string name="podcasts_see_all">See all</string>
+    <string name="podcasts_publishers">Publishers</string>
+    <string name="podcasts_rank_in">No. %1$d · %2$s</string>
+    <string name="podcasts_play_all">Play all</string>
+    <string name="podcasts_time_any">All</string>
+    <string name="podcasts_time_minutes">≤ %1$d min</string>
+    <string name="podcasts_time_none">No new episode this short.</string>
+    <string name="podcasts_back">Back</string>
+    <string name="podcasts_resume_left">Resume · %1$s</string>
+    <string name="podcasts_playing_now">Playing</string>
+    <string name="podcasts_play_latest">Play the latest</string>
+    <string name="podcasts_search_episode">Search an episode</string>
+    <string name="podcasts_followed_state">Following</string>
+    <string name="podcasts_area">Country</string>
+    <plurals name="podcasts_count">
+        <item quantity="one">%d podcast</item>
+        <item quantity="other">%d podcasts</item>
+    </plurals>
 </resources>

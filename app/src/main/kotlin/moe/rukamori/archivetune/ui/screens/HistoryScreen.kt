@@ -37,10 +37,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -54,19 +52,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -128,8 +122,6 @@ import moe.rukamori.archivetune.innertube.utils.hasYouTubeLoginCookie
 import moe.rukamori.archivetune.models.toMediaMetadata
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.playback.queues.YouTubeQueue
-import moe.rukamori.archivetune.ui.component.AppleMusicPlaylistHero
-import moe.rukamori.archivetune.ui.component.AppleMusicStyleAccentColor
 import moe.rukamori.archivetune.ui.component.DefaultDialog
 import moe.rukamori.archivetune.ui.component.FrostedHeaderPill
 import moe.rukamori.archivetune.ui.component.LiquidGlassActionPill
@@ -158,6 +150,20 @@ import moe.rukamori.archivetune.ui.component.IconButton as AppIconButton
 import dev.chrisbanes.haze.hazeSource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import android.text.format.DateFormat
+import androidx.compose.material3.TopAppBar
+import androidx.media3.common.MediaItem
+import java.time.LocalDateTime
+import java.util.Locale
+import moe.rukamori.archivetune.ui.screens.library.LibraryFilterPills
+import moe.rukamori.archivetune.ui.screens.library.LibraryHeroAction
+import moe.rukamori.archivetune.ui.screens.library.LibraryListRowInset
+import moe.rukamori.archivetune.ui.screens.library.LibraryPageGutter
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionHero
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionStyle
+import moe.rukamori.archivetune.ui.screens.library.LibrarySongTrailing
+import moe.rukamori.archivetune.ui.screens.library.librarySecondaryTextColor
+import moe.rukamori.archivetune.ui.screens.library.librarySongsSummary
 
 @Composable
 fun HistoryScreen(
@@ -294,7 +300,10 @@ fun HistoryScreen(
                     DateAgo.Yesterday -> context.getString(R.string.yesterday)
                     DateAgo.ThisWeek -> context.getString(R.string.this_week)
                     DateAgo.LastWeek -> context.getString(R.string.last_week)
-                    is DateAgo.Other -> dateAgo.date.format(DateTimeFormatter.ofPattern("yyyy/MM"))
+                    is DateAgo.Other ->
+                        dateAgo.date
+                            .format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+                            .replaceFirstChar { it.titlecase(Locale.getDefault()) }
                 }
             }
         }
@@ -354,103 +363,89 @@ fun HistoryScreen(
         )
     }
 
-    val historySourceDock: @Composable () -> Unit = {
+    val visibleQueueItems: () -> List<MediaItem> = {
+        if (historySource == HistorySource.REMOTE) {
+            remoteVisibleSongs.map { it.toMediaItem() }
+        } else {
+            localVisibleEvents.map { it.song.toMediaItem() }
+        }
+    }
+    val heroCovers =
+        remember(historySource, remoteVisibleSongs, localVisibleEvents) {
+            if (historySource == HistorySource.REMOTE) {
+                remoteVisibleSongs.asSequence().map { it.thumbnail }.distinct().take(2).toList()
+            } else {
+                localVisibleEvents.asSequence().mapNotNull { it.song.song.thumbnailUrl }.distinct().take(2).toList()
+            }
+        }
+    val selectSource: (HistorySource) -> Unit = { newSource ->
+        if (newSource != historySource) {
+            viewModel.historySource.value = newSource
+            if (newSource == HistorySource.REMOTE) {
+                when (remoteHistoryState) {
+                    is RemoteHistoryUiState.Error -> viewModel.fetchRemoteHistory()
+                    is RemoteHistoryUiState.Empty -> viewModel.enqueueSilentFetch()
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    val historyHeader: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxWidth()) {
-            AppleMusicPlaylistHero(
-                sectionLabel = stringResource(R.string.recently_played),
+            LibrarySectionHero(
+                style = LibrarySectionStyle.History,
                 title = stringResource(R.string.history),
-                subtitle = pluralStringResource(R.plurals.n_song, currentVisibleCount, currentVisibleCount),
-                onPlay = {
-                    if (historySource == HistorySource.REMOTE) {
-                        if (remoteVisibleSongs.isNotEmpty()) {
+                subtitle = librarySongsSummary(currentVisibleCount, 0),
+                artworkUrls = heroCovers,
+                onPlay =
+                    if (currentVisibleCount == 0) {
+                        null
+                    } else {
+                        {
                             playerConnection.playQueue(
-                                ListQueue(
-                                    title = context.getString(R.string.history),
-                                    items = remoteVisibleSongs.map { it.toMediaItem() },
-                                ),
+                                ListQueue(title = context.getString(R.string.history), items = visibleQueueItems()),
                             )
                         }
-                    } else if (localVisibleEvents.isNotEmpty()) {
-                        playerConnection.playQueue(
-                            ListQueue(
-                                title = context.getString(R.string.history),
-                                items = localVisibleEvents.map { it.song.toMediaItem() },
-                            ),
-                        )
-                    }
-                },
-                onShuffle = {
-                    if (historySource == HistorySource.REMOTE) {
-                        if (remoteVisibleSongs.isNotEmpty()) {
+                    },
+                onShuffle =
+                    if (currentVisibleCount == 0) {
+                        null
+                    } else {
+                        {
                             playerConnection.playQueue(
-                                ListQueue(
-                                    title = context.getString(R.string.history),
-                                    items = remoteVisibleSongs.map { it.toMediaItem() }.shuffled(),
-                                ),
+                                ListQueue(title = context.getString(R.string.history), items = visibleQueueItems().shuffled()),
                             )
                         }
-                    } else if (localVisibleEvents.isNotEmpty()) {
-                        playerConnection.playQueue(
-                            ListQueue(
-                                title = context.getString(R.string.history),
-                                items = localVisibleEvents.map { it.song.toMediaItem() }.shuffled(),
-                            ),
-                        )
-                    }
-                },
-                onPrimaryTrailing =
+                    },
+                actions =
                     if (historySource == HistorySource.LOCAL && localVisibleEvents.isNotEmpty()) {
-                        { showClearHistoryDialog = true }
+                        {
+                            LibraryHeroAction(
+                                iconRes = R.drawable.delete,
+                                description = stringResource(R.string.clear),
+                                onClick = { showClearHistoryDialog = true },
+                            )
+                        }
                     } else {
                         null
                     },
-                primaryTrailingIcon = R.drawable.close,
-                primaryTrailingDescription = R.string.clear,
                 modifier =
-                    Modifier
-                        .fillMaxWidth()
-
-                        .padding(
-                            top = if (showPersistentLiquidGlassHeader) {
+                    Modifier.padding(
+                        top =
+                            if (showPersistentLiquidGlassHeader) {
                                 systemBarsTopPadding + AppBarHeight + 8.dp
                             } else {
                                 8.dp
                             },
-                        ),
+                    ),
             )
             if (availableSources.size > 1) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-
-                            .padding(top = 12.dp, start = 20.dp, end = 20.dp),
-                    horizontalArrangement = Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    HistorySourcePill(
-                        currentSource = historySource,
-                        availableSources = availableSources,
-                        onSourceChange = { newSource ->
-                            if (newSource == historySource) return@HistorySourcePill
-
-                            viewModel.historySource.value = newSource
-                            if (newSource == HistorySource.REMOTE) {
-                                when (remoteHistoryState) {
-                                    is RemoteHistoryUiState.Error -> {
-                                        viewModel.fetchRemoteHistory()
-                                    }
-
-                                    is RemoteHistoryUiState.Empty -> {
-                                        viewModel.enqueueSilentFetch()
-                                    }
-
-                                    else -> {
-                                        Unit
-                                    }
-                                }
-                            }
-                        },
+                Box(modifier = Modifier.padding(top = 12.dp)) {
+                    LibraryFilterPills(
+                        options = availableSources.map { it to stringResource(it.titleResId()) },
+                        selected = historySource,
+                        onSelect = selectSource,
                     )
                 }
             }
@@ -471,7 +466,7 @@ fun HistoryScreen(
                     RemoteHistoryFeed(
                         listState = activeRemoteState,
                         topPadding = topPadding,
-                        headerContent = historySourceDock,
+                        headerContent = historyHeader,
                         remoteHistoryState = remoteHistoryState,
                         filteredSections = filteredRemoteSections,
                         isPlaying = isPlaying,
@@ -503,7 +498,7 @@ fun HistoryScreen(
                     LocalHistoryFeed(
                         listState = activeLocalState,
                         topPadding = topPadding,
-                        headerContent = historySourceDock,
+                        headerContent = historyHeader,
                         filteredEvents = filteredEvents,
                         visibleEvents = localVisibleEvents,
                         isLoadingMore = isLoadingMoreEvents,
@@ -617,7 +612,7 @@ fun HistoryScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (!showSearchBar && !showPersistentLiquidGlassHeader) {
-                LargeFlexibleTopAppBar(
+                TopAppBar(
                     title = {
                         if (selectionCount > 0) {
                             FrostedHeaderPill {
@@ -689,7 +684,7 @@ fun HistoryScreen(
                     },
                     scrollBehavior = scrollBehavior,
                     colors =
-                        TopAppBarDefaults.largeTopAppBarColors(
+                        TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
                             scrolledContainerColor = Color.Transparent,
                         ),
@@ -1005,8 +1000,6 @@ private fun LocalHistoryFeed(
                 ) { index, event ->
                     val isActive = event.song.id == activeMediaId
                     HistorySongGroupItem(
-                        index = index,
-                        lastIndex = songsForDate.lastIndex,
                         isSelected = event.event.id in selectedEventIds,
                         isActive = isActive,
                         modifier = Modifier.animateItem(),
@@ -1020,17 +1013,8 @@ private fun LocalHistoryFeed(
                             swipeContentBackgroundColor = containerColor,
                             showActiveContainer = false,
                             trailingContent = {
-                                androidx.compose.material3.IconButton(
-                                    onClick = {
-                                        if (!isSelectionMode) {
-                                            onSongMenu(event)
-                                        }
-                                    },
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.more_vert),
-                                        contentDescription = null,
-                                    )
+                                LibrarySongTrailing(label = playedAtLabel(dateAgo, event.event.timestamp)) {
+                                    if (!isSelectionMode) onSongMenu(event)
                                 }
                             },
                             modifier =
@@ -1170,8 +1154,6 @@ private fun RemoteHistoryFeed(
                         ) { index, song ->
                             val isActive = song.id == activeMediaId
                             HistorySongGroupItem(
-                                index = index,
-                                lastIndex = section.songs.lastIndex,
                                 isActive = isActive,
                                 modifier = Modifier.animateItem(),
                             ) { containerColor ->
@@ -1182,14 +1164,7 @@ private fun RemoteHistoryFeed(
                                     swipeContentBackgroundColor = containerColor,
                                     showActiveContainer = false,
                                     trailingContent = {
-                                        androidx.compose.material3.IconButton(
-                                            onClick = { onSongMenu(song) },
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.more_vert),
-                                                contentDescription = null,
-                                            )
-                                        }
+                                        LibrarySongTrailing(durationSeconds = song.duration ?: 0) { onSongMenu(song) }
                                     },
                                     modifier =
                                         Modifier
@@ -1208,62 +1183,46 @@ private fun RemoteHistoryFeed(
     }
 }
 
+private val HistoryDayFormatter: DateTimeFormatter
+    get() = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM"), Locale.getDefault())
+
+@Composable
+private fun playedAtLabel(
+    dateAgo: DateAgo,
+    playedAt: LocalDateTime,
+): String {
+    val context = LocalContext.current
+    return remember(context, dateAgo, playedAt) {
+        if (dateAgo == DateAgo.Today || dateAgo == DateAgo.Yesterday) {
+            val pattern =
+                DateFormat.getBestDateTimePattern(
+                    Locale.getDefault(),
+                    if (DateFormat.is24HourFormat(context)) "Hm" else "hma",
+                )
+            playedAt.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+        } else {
+            playedAt.format(HistoryDayFormatter)
+        }
+    }
+}
+
 @Composable
 private fun HistorySongGroupItem(
-    index: Int,
-    lastIndex: Int,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     isActive: Boolean = false,
     content: @Composable (containerColor: Color) -> Unit,
 ) {
-    val outerShape = MaterialTheme.shapes.extraLarge
-    val innerCorner = remember { CornerSize(4.dp) }
-    val shape =
-        remember(index, lastIndex, outerShape, innerCorner) {
-            when {
-                lastIndex == 0 -> {
-                    outerShape
-                }
-
-                index == 0 -> {
-                    outerShape.copy(
-                        bottomStart = innerCorner,
-                        bottomEnd = innerCorner,
-                    )
-                }
-
-                index == lastIndex -> {
-                    outerShape.copy(
-                        topStart = innerCorner,
-                        topEnd = innerCorner,
-                    )
-                }
-
-                else -> {
-                    outerShape.copy(
-                        topStart = innerCorner,
-                        topEnd = innerCorner,
-                        bottomStart = innerCorner,
-                        bottomEnd = innerCorner,
-                    )
-                }
-            }
-        }
-
     val containerColor =
         when {
             isActive -> MaterialTheme.colorScheme.secondaryContainer
             isSelected -> MaterialTheme.colorScheme.surfaceContainerHighest
-            else -> MaterialTheme.colorScheme.surfaceContainerLow
+            else -> MaterialTheme.colorScheme.surface
         }
 
     Surface(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
-        shape = shape,
+        modifier = modifier.fillMaxWidth().padding(horizontal = LibraryListRowInset),
+        shape = RoundedCornerShape(16.dp),
         color = containerColor,
     ) {
         content(containerColor)
@@ -1275,133 +1234,26 @@ private fun HistorySectionHeader(
     title: String,
     songCount: Int,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = LibraryPageGutter, top = 22.dp, end = LibraryPageGutter, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                modifier = Modifier.size(12.dp),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.primary,
-            ) {}
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = pluralStringResource(R.plurals.n_song, songCount, songCount),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun HistorySourcePill(
-    currentSource: HistorySource,
-    availableSources: List<HistorySource>,
-    onSourceChange: (HistorySource) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val accent = AppleMusicStyleAccentColor
-    val onBackgroundColor = MaterialTheme.colorScheme.onBackground
-    val containerColor = onBackgroundColor.copy(alpha = 0.06f)
-    val currentLabel =
-        stringResource(
-            if (currentSource == HistorySource.LOCAL) {
-                R.string.local_history
-            } else {
-                R.string.remote_history
-            },
+        Text(
+            text = title,
+            fontSize = 20.sp,
+            letterSpacing = 0.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
-
-    Box(
-        modifier =
-            Modifier
-
-                .wrapContentWidth(align = Alignment.Start),
-        contentAlignment = Alignment.TopStart,
-    ) {
-        Box {
-            Surface(
-                onClick = { if (availableSources.size > 1) expanded = true },
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(percent = 50))
-                        .height(46.dp),
-                shape = RoundedCornerShape(percent = 50),
-                color = containerColor,
-            ) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxHeight()
-                            .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.history),
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = currentLabel,
-                        color = accent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (availableSources.size > 1) {
-                        Icon(
-                            painter = painterResource(R.drawable.expand_more),
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-            ) {
-                availableSources.forEach { source ->
-                    val label =
-                        stringResource(source.titleResId())
-                    val isSelected = source == currentSource
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        trailingIcon = {
-                            if (isSelected) {
-                                Icon(
-                                    painter = painterResource(R.drawable.check),
-                                    contentDescription = null,
-                                    tint = accent,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        },
-                        onClick = {
-                            expanded = false
-                            if (!isSelected) onSourceChange(source)
-                        },
-                    )
-                }
-            }
-        }
+        Text(
+            text = pluralStringResource(R.plurals.n_song, songCount, songCount),
+            color = librarySecondaryTextColor(),
+            fontSize = 13.sp,
+            letterSpacing = 0.sp,
+        )
     }
 }
 

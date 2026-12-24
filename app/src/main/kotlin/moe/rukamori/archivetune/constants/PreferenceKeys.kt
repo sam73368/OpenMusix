@@ -742,6 +742,9 @@ val MixSortDescendingKey = booleanPreferencesKey("albumSortDescending")
 val SongFilterKey = stringPreferencesKey("songFilter")
 val ArtistFilterKey = stringPreferencesKey("artistFilter")
 val AlbumFilterKey = stringPreferencesKey("albumFilter")
+val LibraryAlbumsGridKey = booleanPreferencesKey("libraryAlbumsGrid")
+val LibraryArtistsGridKey = booleanPreferencesKey("libraryArtistsGrid")
+val LibraryPlaylistsGridKey = booleanPreferencesKey("libraryPlaylistsGrid")
 
 val LastLikeSongSyncKey = longPreferencesKey("last_like_song_sync")
 val LastLibSongSyncKey = longPreferencesKey("last_library_song_sync")
@@ -1105,8 +1108,9 @@ enum class NavigationBarCompactBehavior {
 
 val NavigationBarCompactBehaviorKey = stringPreferencesKey("navigationBarCompactBehavior")
 
-val NavigationBarWidthKey = floatPreferencesKey("navigationBarWidth")
-const val NAVIGATION_BAR_WIDTH_DEFAULT = 0.94f
+// New name since the bar takes the whole width: widths saved for four tabs are too narrow for five.
+val NavigationBarWidthKey = floatPreferencesKey("navigationBarFullWidth")
+const val NAVIGATION_BAR_WIDTH_DEFAULT = 1.0f
 
 val NavigationBarHeightKey = floatPreferencesKey("navigationBarHeight")
 const val NAVIGATION_BAR_HEIGHT_DEFAULT = 1.0f

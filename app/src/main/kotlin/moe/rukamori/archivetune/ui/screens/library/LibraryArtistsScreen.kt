@@ -7,68 +7,30 @@
 
 package moe.rukamori.archivetune.ui.screens.library
 
-import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
-import android.os.Build
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalDatabase
-import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalPlayerConnection
-import moe.rukamori.archivetune.LocalStableSystemBarsTopPadding
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.ArtistFilter
 import moe.rukamori.archivetune.constants.ArtistFilterKey
@@ -76,31 +38,16 @@ import moe.rukamori.archivetune.constants.ArtistSongSortType
 import moe.rukamori.archivetune.constants.ArtistSortDescendingKey
 import moe.rukamori.archivetune.constants.ArtistSortType
 import moe.rukamori.archivetune.constants.ArtistSortTypeKey
-import moe.rukamori.archivetune.constants.ListThumbnailSize
-import moe.rukamori.archivetune.constants.LiquidGlassEnabledKey
+import moe.rukamori.archivetune.constants.LibraryArtistsGridKey
 import moe.rukamori.archivetune.db.entities.Artist
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.playback.queues.ListQueue
-import moe.rukamori.archivetune.ui.component.AppleMusicStyleAccentColor
-import moe.rukamori.archivetune.ui.component.ExpressivePullToRefreshBox
-import moe.rukamori.archivetune.ui.component.FrostedHeaderPill
-import moe.rukamori.archivetune.ui.component.IconButton
 import moe.rukamori.archivetune.ui.component.ItemThumbnail
-import moe.rukamori.archivetune.ui.component.LiquidGlassActionPill
-import moe.rukamori.archivetune.ui.component.ListItem
-import moe.rukamori.archivetune.ui.component.liquidGlassContentColor
 import moe.rukamori.archivetune.ui.component.LocalMenuState
-import moe.rukamori.archivetune.ui.component.glassSource
-import moe.rukamori.archivetune.ui.component.rememberLayerBackdropSettled
-import moe.rukamori.archivetune.ui.component.rememberThrottledBackdrop
 import moe.rukamori.archivetune.ui.menu.ArtistMenu
-import moe.rukamori.archivetune.ui.player.LocalPlayerLyricsFullScreen
-import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.utils.rememberEnumPreference
 import moe.rukamori.archivetune.utils.rememberPreference
 import moe.rukamori.archivetune.viewmodels.LibraryArtistsViewModel
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 @Composable
 fun LibraryArtistsScreen(
@@ -108,438 +55,123 @@ fun LibraryArtistsScreen(
     viewModel: LibraryArtistsViewModel = hiltViewModel(),
 ) {
     val menuState = LocalMenuState.current
+    val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current
     val database = LocalDatabase.current
 
-    val (sortType, onSortTypeChange) =
-        rememberEnumPreference(
-            ArtistSortTypeKey,
-            ArtistSortType.CREATE_DATE,
-        )
+    val (sortType, onSortTypeChange) = rememberEnumPreference(ArtistSortTypeKey, ArtistSortType.CREATE_DATE)
     val (sortDescending, onSortDescendingChange) = rememberPreference(ArtistSortDescendingKey, true)
     var filter by rememberEnumPreference(ArtistFilterKey, ArtistFilter.LIKED)
+    val (isGrid, onGridChange) = rememberPreference(LibraryArtistsGridKey, true)
 
     val artists by viewModel.allArtists.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    val columns = libraryGridColumns(LibraryArtistCellMinSize)
 
-    val liquidGlassEnabled by rememberPreference(LiquidGlassEnabledKey, defaultValue = true)
-    val liquidGlassHeaderActive =
-        liquidGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val lyricsFullScreen = LocalPlayerLyricsFullScreen.current
-    val screenSettled = rememberLayerBackdropSettled()
-
-    val glassHeaderActive = liquidGlassHeaderActive && !lyricsFullScreen && screenSettled
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val artworkBackdrop = rememberThrottledBackdrop(surfaceColor)
-
-    val systemBarsTopPadding = LocalStableSystemBarsTopPadding.current
-
-    if (navController.previousBackStackEntry == null) {
-        BackHandler {
-            try {
-                if (!navController.popBackStack()) {
-                    navController.navigate("library") { launchSingleTop = true }
-                }
-            } catch (_: Exception) {
+    val playArtist: (Artist) -> Unit = { artist ->
+        coroutineScope.launch {
+            val songs = database.artistSongs(artist.id, ArtistSongSortType.CREATE_DATE, true).first()
+            if (songs.isNotEmpty()) {
+                playerConnection?.playQueue(ListQueue(title = artist.artist.name, items = songs.map { it.toMediaItem() }))
             }
         }
     }
-
-    val playerAwareBottomPadding =
-        LocalPlayerAwareWindowInsets.current
-            .only(WindowInsetsSides.Bottom)
-            .asPaddingValues()
-            .calculateBottomPadding() + 12.dp
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        ExpressivePullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = { viewModel.sync() },
-            modifier = Modifier.fillMaxSize(),
-            indicatorOffset = LibraryPullToRefreshIndicatorOffset,
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (liquidGlassHeaderActive) {
-                                Modifier.glassSource(artworkBackdrop)
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .padding(top = systemBarsTopPadding + 64.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                ) {
-                    Text(
-                        text = "LIST",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = AppleMusicStyleAccentColor,
-                    )
-                    Text(
-                        text = stringResource(R.string.artists),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = pluralStringResource(R.plurals.n_artist, artists.size, artists.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    )
-                }
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    var showSortMenu by remember { mutableStateOf(false) }
-                    val currentSortLabel =
-                        when (sortType) {
-                            ArtistSortType.CREATE_DATE -> {
-                                if (sortDescending) stringResource(R.string.newest_first) else stringResource(R.string.oldest_first)
-                            }
-
-                            ArtistSortType.NAME -> {
-                                if (sortDescending) stringResource(R.string.sort_z_to_a) else stringResource(R.string.sort_a_to_z)
-                            }
-
-                            ArtistSortType.SONG_COUNT -> {
-                                if (sortDescending) stringResource(R.string.most_tracks) else stringResource(R.string.least_tracks)
-                            }
-
-                            ArtistSortType.PLAY_TIME -> {
-                                stringResource(R.string.play_time)
-                            }
-                        }
-
-                    val sortDirectionRotation by animateFloatAsState(
-                        targetValue = if (sortDescending) 0f else 180f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-                        label = "ArtistSortDirectionRotation",
-                    )
-
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(AppleMusicStyleAccentColor.copy(alpha = 0.12f))
-                                        .clickable { showSortMenu = true }
-                                        .padding(horizontal = 18.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = currentSortLabel,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = AppleMusicStyleAccentColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    painter = painterResource(id = R.drawable.expand_more),
-                                    contentDescription = null,
-                                    tint = AppleMusicStyleAccentColor,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-
-                            DropdownMenu(
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false },
-                            ) {
-                                ArtistSortType.entries.forEach { type ->
-                                    val label =
-                                        when (type) {
-                                            ArtistSortType.CREATE_DATE -> stringResource(R.string.recently_added)
-                                            ArtistSortType.NAME -> stringResource(R.string.sort_a_to_z)
-                                            ArtistSortType.SONG_COUNT -> stringResource(R.string.tracks_count_label)
-                                            ArtistSortType.PLAY_TIME -> stringResource(R.string.play_time)
-                                        }
-                                    DropdownMenuItem(
-                                        text = { Text(label) },
-                                        onClick = {
-                                            onSortTypeChange(type)
-                                            if (type == ArtistSortType.NAME) onSortDescendingChange(false)
-                                            showSortMenu = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(4.dp))
-                        androidx.compose.material3.IconButton(
-                            onClick = { onSortDescendingChange(!sortDescending) },
-                            colors =
-                                IconButtonDefaults.iconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.arrow_downward),
-                                contentDescription =
-                                    stringResource(
-                                        if (sortDescending) {
-                                            R.string.sort_order_descending
-                                        } else {
-                                            R.string.sort_order_ascending
-                                        },
-                                    ),
-                                modifier =
-                                    Modifier
-                                        .size(16.dp)
-                                        .graphicsLayer { rotationZ = sortDirectionRotation },
-                            )
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                        .clickable {
-                                            filter =
-                                                if (filter == ArtistFilter.LIKED) {
-                                                    ArtistFilter.LIBRARY
-                                                } else {
-                                                    ArtistFilter.LIKED
-                                                }
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text =
-                                        if (filter == ArtistFilter.LIKED) {
-                                            stringResource(R.string.subscribed_only)
-                                        } else {
-                                            stringResource(R.string.all_artists_filter)
-                                        },
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                LazyColumn(
-                    contentPadding = PaddingValues(bottom = playerAwareBottomPadding),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    itemsIndexed(
-                        items = artists,
-                        key = { _, artist -> artist.id },
-                        contentType = { _, _ -> "artist_list" },
-                    ) { _, artist ->
-                        ArtistListCard(
-                            artist = artist,
-                            onClick = {
-                                navController.navigate("artist/${artist.id}")
-                            },
-                            onPlay = {
-                                coroutineScope.launch {
-                                    val songs =
-                                        database
-                                            .artistSongs(
-                                                artist.id,
-                                                ArtistSongSortType.CREATE_DATE,
-                                                true,
-                                            ).first()
-                                            .map { it.toMediaItem() }
-                                    if (songs.isNotEmpty()) {
-                                        playerConnection?.playQueue(
-                                            ListQueue(
-                                                title = artist.artist.name,
-                                                items = songs,
-                                            ),
-                                        )
-                                    }
-                                }
-                            },
-                            onMenuClick = {
-                                menuState.show {
-                                    ArtistMenu(
-                                        originalArtist = artist,
-                                        coroutineScope = coroutineScope,
-                                        onDismiss = menuState::dismiss,
-                                    )
-                                }
-                            },
-                        )
-                    }
-                }
-            }
+    val openArtist: (Artist) -> Unit = { artist -> navController.navigate("artist/${artist.id}") }
+    val showMenu: (Artist) -> Unit = { artist ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        menuState.show {
+            ArtistMenu(originalArtist = artist, coroutineScope = coroutineScope, onDismiss = menuState::dismiss)
         }
+    }
 
-        if (glassHeaderActive) {
-            LiquidGlassActionPill(
-                backdrop = artworkBackdrop,
-                interactive = true,
-                modifier =
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 12.dp, top = systemBarsTopPadding + 12.dp),
-            ) {
-                IconButton(
-                    onClick = {
-                        if (!navController.navigateUp()) {
-                            navController.navigate("library") {
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    },
-                    onLongClick = { navController.backToMain() },
-                    modifier = Modifier.size(48.dp).tvBackButtonFocus(),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.arrow_back),
-                        contentDescription = stringResource(R.string.back_button_desc),
-                        tint = liquidGlassContentColor(),
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.artists),
-                    color = liquidGlassContentColor(),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 12.dp),
+    LibrarySubpage(
+        navController = navController,
+        listState = listState,
+        isRefreshing = isRefreshing,
+        onRefresh = { viewModel.sync() },
+    ) { padding ->
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = padding) {
+            item(key = "artists_heading", contentType = "heading") {
+                LibraryPageHeading(
+                    title = stringResource(R.string.artists),
+                    subtitle = pluralStringResource(R.plurals.n_artist, artists.size, artists.size),
                 )
             }
-        } else {
-            FrostedHeaderPill(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 12.dp, top = systemBarsTopPadding + 12.dp),
-            ) {
-                IconButton(
-                    modifier = Modifier.tvBackButtonFocus(),
-                    onClick = {
-                        if (!navController.navigateUp()) {
-                            navController.navigate("library") {
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    },
-                    onLongClick = { navController.backToMain() },
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.arrow_back),
-                        contentDescription = stringResource(R.string.back_button_desc),
+            item(key = "artists_filters", contentType = "filters") {
+                LibraryFilterPills(
+                    options =
+                        listOf(
+                            ArtistFilter.LIKED to stringResource(R.string.library_filter_followed),
+                            ArtistFilter.LIBRARY to stringResource(R.string.library_filter_all),
+                        ),
+                    selected = filter,
+                    onSelect = { filter = it },
+                )
+            }
+            item(key = "artists_controls", contentType = "controls") {
+                LibraryControlRow(trailing = { LibraryViewToggle(isGrid, onGridChange) }) {
+                    LibrarySortControls(
+                        options =
+                            listOf(
+                                ArtistSortType.CREATE_DATE to stringResource(R.string.recently_added),
+                                ArtistSortType.NAME to stringResource(R.string.sort_a_to_z),
+                                ArtistSortType.SONG_COUNT to stringResource(R.string.tracks_count_label),
+                                ArtistSortType.PLAY_TIME to stringResource(R.string.most_played_sort),
+                            ),
+                        selected = sortType,
+                        onSelect = { type ->
+                            onSortTypeChange(type)
+                            onSortDescendingChange(type != ArtistSortType.NAME)
+                        },
+                        descending = sortDescending,
+                        onDescendingChange = onSortDescendingChange,
                     )
                 }
-                Text(
-                    text = stringResource(R.string.artists),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
+            }
+
+            if (artists.isEmpty()) {
+                item(key = "artists_empty") {
+                    LibraryEmptyState(R.drawable.person, stringResource(R.string.library_empty_artists))
+                }
+            } else if (isGrid) {
+                libraryGrid(items = artists, columns = columns, key = { it.id }) { artist ->
+                    LibraryGridCard(
+                        title = artist.artist.name,
+                        subtitle = librarySongsText(artist.songCount),
+                        onClick = { openArtist(artist) },
+                        onLongClick = { showMenu(artist) },
+                        centered = true,
+                    ) { size -> ArtistPicture(artist, size) }
+                }
+            } else {
+                items(items = artists, key = { it.id }, contentType = { "artist" }) { artist ->
+                    LibraryCollectionRow(
+                        title = artist.artist.name,
+                        subtitle = librarySongsText(artist.songCount),
+                        onClick = { openArtist(artist) },
+                        onMenu = { showMenu(artist) },
+                        onPlay = { playArtist(artist) },
+                    ) { size -> ArtistPicture(artist, size) }
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ArtistListCard(
+private fun ArtistPicture(
     artist: Artist,
-    onClick: () -> Unit,
-    onPlay: () -> Unit,
-    onMenuClick: () -> Unit,
+    size: Dp,
 ) {
-    val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.985f else 1.0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "ArtistListCardScale",
-    )
-
-    val subtitleText = pluralStringResource(R.plurals.n_song, artist.songCount, artist.songCount)
-
-    ListItem(
-        title = artist.artist.name,
-        subtitle = subtitleText,
-        thumbnailContent = {
-            ItemThumbnail(
-                thumbnailUrl = artist.thumbnailUrl,
-                isActive = false,
-                isPlaying = false,
-                shape = CircleShape,
-                contentScale = ContentScale.Crop,
-                showPlaceholder = true,
-                modifier = Modifier.size(ListThumbnailSize),
-            )
-        },
-        trailingContent = {
-            androidx.compose.material3.IconButton(
-                onClick = onPlay,
-                colors =
-                    IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                        contentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                modifier = Modifier.size(32.dp),
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.solar_play_linear),
-                    contentDescription = stringResource(R.string.play),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-            Icon(
-                painter = painterResource(id = R.drawable.navigate_next),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f),
-                modifier = Modifier.size(20.dp),
-            )
-        },
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }.combinedClickable(
-                    interactionSource = interactionSource,
-                    indication = moe.rukamori.archivetune.ui.tv.tvFocusIndication(),
-                    onClick = onClick,
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onMenuClick()
-                    },
-                ),
+    ItemThumbnail(
+        thumbnailUrl = artist.thumbnailUrl,
+        isActive = false,
+        isPlaying = false,
+        shape = CircleShape,
+        placeholderIconRes = R.drawable.person,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.size(size),
     )
 }

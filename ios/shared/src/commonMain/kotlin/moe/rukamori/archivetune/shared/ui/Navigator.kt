@@ -41,6 +41,7 @@ enum class LibrarySection(
     val label: String,
 ) {
     PLAYLISTS("Playlists"),
+    SONGS("Titres"),
     ARTISTS("Artistes"),
     ALBUMS("Albums"),
     LIKED("Favoris"),
@@ -126,6 +127,11 @@ sealed interface Screen {
 
     data class Podcast(
         val browseId: String,
+    ) : Screen
+
+    /** Shows of a theme, of a publisher, or all of them. */
+    data class PodcastShows(
+        val collection: String,
     ) : Screen
 
     data class AlarmEditor(

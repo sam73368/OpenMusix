@@ -2593,8 +2593,10 @@ class MainActivity : ComponentActivity() {
                             !active && navBackStackEntry?.destination?.route in topLevelScreens &&
                             navBackStackEntry?.destination?.route != "settings" &&
                             navBackStackEntry?.destination?.route != Screens.Search.route &&
+                            // This page has its own title, over the light of its covers.
+                            navBackStackEntry?.destination?.route != Screens.Podcasts.route &&
                             // TV: the bar is empty there and hid the search pill at the top of the list.
-                            !(isTvDevice && navBackStackEntry?.destination?.route in setOf(Screens.Radio.route, Screens.Podcasts.route))
+                            !(isTvDevice && navBackStackEntry?.destination?.route == Screens.Radio.route)
                     }
 
                     var sharedSong: SongItem? by remember {
@@ -3862,8 +3864,8 @@ class MainActivity : ComponentActivity() {
                                                         Modifier
                                                             .align(Alignment.BottomCenter)
                                                             .padding(
-                                                                start = navBarHorizontalPadding,
-                                                                end = navBarHorizontalPadding,
+                                                                start = NavigationBarHorizontalPadding,
+                                                                end = NavigationBarHorizontalPadding,
                                                                 bottom = bottomInset + floatingBarsBottomPadding,
                                                             ),
                                                     isSelected = { screen ->
@@ -3889,8 +3891,8 @@ class MainActivity : ComponentActivity() {
                                                     Modifier
                                                         .align(Alignment.BottomCenter)
                                                         .padding(
-                                                            start = navBarHorizontalPadding,
-                                                            end = navBarHorizontalPadding,
+                                                            start = NavigationBarHorizontalPadding,
+                                                            end = NavigationBarHorizontalPadding,
                                                             bottom = bottomInset + floatingBarsBottomPadding,
                                                         ).height(navVisibleHeight),
                                                 isSelected = { screen ->
@@ -4370,7 +4372,7 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("navigate_to")?.takeIf { it.isNotBlank() }?.let { route ->
             runCatching {
                 navController.navigate(route) {
-                    launchSingleTop = true
+                    launchSingleTop = navController.currentDestination?.route?.contains('{') != true
                 }
             }
             intent.removeExtra("navigate_to")

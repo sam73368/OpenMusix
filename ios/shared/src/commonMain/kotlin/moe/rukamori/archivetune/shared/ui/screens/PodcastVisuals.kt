@@ -1,0 +1,320 @@
+/*
+ * OpenMusix (2026) — based on ArchiveTune
+ * GPL-3.0 License | Contributors: see git history
+ *
+ * What the podcast pages are drawn with: covers, the light a cover throws on
+ * the page, progress rings, loading shapes. Same as Android's.
+ */
+
+package moe.rukamori.archivetune.shared.ui.screens
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Precision
+import moe.rukamori.archivetune.shared.podcast.EpisodeProgress
+import moe.rukamori.archivetune.shared.podcast.PodcastTheme
+import moe.rukamori.archivetune.shared.podcast.podcastCover
+import moe.rukamori.archivetune.shared.ui.AppIcons
+
+private const val MELTED_PIXELS = 10
+
+internal val PagePadding = 16.dp
+
+/** Text over a cover's colors or a theme's. */
+internal val OnTile = Color.White
+
+internal val PodcastTheme.tileColor: Color
+    get() = Color(0xFF000000L or color.toLong())
+
+internal fun Modifier.roundedClickable(
+    corner: Dp,
+    onClick: () -> Unit,
+): Modifier = clip(RoundedCornerShape(corner)).clickable(onClick = onClick)
+
+/** A see-through surface: the page's light stays visible behind it. */
+@Composable
+internal fun glass(alpha: Float = 0.08f): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
+
+@Composable
+internal fun PodcastArtwork(
+    url: String,
+    size: Dp,
+    corner: Dp,
+    modifier: Modifier = Modifier,
+) = PodcastCover(url, corner, if (size > 160.dp) 600 else if (size > 72.dp) 400 else 200, modifier.size(size))
+
+/** [modifier] gives the size. */
+@Composable
+internal fun PodcastCover(
+    url: String,
+    corner: Dp,
+    pixels: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+    ) {
+        // Under the cover: seen while it loads, or when there is none.
+        Icon(
+            imageVector = AppIcons.Podcasts,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxSize(0.34f),
+        )
+        if (url.isNotBlank()) {
+            AsyncImage(
+                model = remember(url, pixels) { podcastCover(url, pixels) },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/**
+ * The colors of a cover without its drawing. The picture is read tiny and stretched, which melts
+ * it for free: a real blur would be computed again at every frame of a scroll.
+ */
+@Composable
+internal fun MeltedCover(
+    url: String,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalPlatformContext.current
+    val request =
+        remember(url) {
+            ImageRequest
+                .Builder(context)
+                .data(podcastCover(url, 100))
+                .size(MELTED_PIXELS)
+                // Else the cache may answer with the full cover, already read for the page.
+                .precision(Precision.EXACT)
+                .memoryCacheKey("melted:$url")
+                .build()
+        }
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        filterQuality = FilterQuality.High,
+        modifier = modifier,
+    )
+}
+
+/** Light at the top of a page, from the cover in the spotlight or from a theme's color. */
+@Composable
+internal fun AmbientBackdrop(
+    artwork: String?,
+    tint: Color?,
+    height: Dp,
+    strength: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(height)
+                .graphicsLayer {
+                    alpha = strength()
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    clip = true
+                }.drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.72f),
+                            0.45f to Color.Black.copy(alpha = 0.42f),
+                            1f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+    ) {
+        Crossfade(targetState = artwork to tint, animationSpec = tween(700), label = "podcastBackdrop") { (cover, color) ->
+            when {
+                color != null -> Box(Modifier.fillMaxSize().background(color))
+                !cover.isNullOrBlank() -> MeltedCover(cover, Modifier.fillMaxSize())
+                else -> Box(Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+/** Up to three covers held like cards, the first one in front. */
+@Composable
+internal fun FannedCovers(
+    covers: List<String>,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(contentAlignment = Alignment.Center, modifier = modifier.width(size * 1.9f).height(size * 1.16f)) {
+        covers.take(3).forEachIndexed { index, cover ->
+            val side = if (index == 0) 0f else if (index == 1) -1f else 1f
+            val scale = if (index == 0) 1f else 0.82f
+            PodcastArtwork(
+                url = cover,
+                size = size * scale,
+                corner = size * 0.14f,
+                modifier =
+                    Modifier
+                        .zIndex(if (index == 0) 1f else 0f)
+                        .offset(x = size * 0.44f * side, y = if (index == 0) 0.dp else size * 0.05f)
+                        .rotate(9f * side)
+                        .shadow(if (index == 0) 12.dp else 4.dp, RoundedCornerShape(size * 0.14f)),
+            )
+        }
+    }
+}
+
+/** Play button of an episode, circled by what was already heard. */
+@Composable
+internal fun PlayRing(
+    playing: Boolean,
+    size: Dp,
+    strong: Boolean,
+    fraction: Float? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val track = glass(0.12f)
+    val fill = colors.primary
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(size)
+                .drawBehind {
+                    if (fraction == null || fraction <= 0f) return@drawBehind
+                    val width = 3.dp.toPx()
+                    val area = Size(this.size.width - width, this.size.height - width)
+                    val start = Offset(width / 2, width / 2)
+                    drawArc(track, 0f, 360f, false, start, area, style = Stroke(width))
+                    drawArc(fill, -90f, 360f * fraction, false, start, area, style = Stroke(width, cap = StrokeCap.Round))
+                }.padding(if (fraction != null && fraction > 0f) 5.dp else 0.dp)
+                .clip(CircleShape)
+                .background(if (strong) fill else glass(0.1f)),
+    ) {
+        Icon(
+            imageVector = if (playing) AppIcons.Pause else AppIcons.Play,
+            contentDescription = null,
+            tint = if (strong) colors.onPrimary else colors.onSurface,
+            modifier = Modifier.size(size * 0.46f),
+        )
+    }
+}
+
+@Composable
+internal fun CountBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onPrimary,
+        maxLines = 1,
+        modifier =
+            modifier
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
+internal fun minutesLeft(progress: EpisodeProgress): String {
+    val minutes = ((progress.durationMs - progress.positionMs) / 60_000L).coerceAtLeast(1L)
+    return if (minutes > 1L) "$minutes min restantes" else "1 min restante"
+}
+
+internal fun showCount(count: Int): String = if (count > 1) "$count balados" else "$count balado"
+
+internal fun episodeCount(count: Int): String = if (count > 1) "$count épisodes" else "$count épisode"
+
+/** Breathes slowly, for every loading shape of a page together. */
+@Composable
+internal fun rememberPulse(): () -> Float {
+    val pulse = rememberInfiniteTransition().animateFloat(0.45f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
+    return { pulse.value }
+}
+
+@Composable
+internal fun SkeletonBox(
+    modifier: Modifier,
+    shape: Shape = RoundedCornerShape(6.dp),
+    pulse: () -> Float = rememberPulse(),
+) {
+    val color = glass(0.12f)
+    Box(modifier.graphicsLayer { alpha = pulse() }.clip(shape).background(color))
+}
+
+/** Shapes of the rows to come: the page does not jump when they arrive. */
+@Composable
+internal fun RowSkeletons(count: Int) {
+    val pulse = rememberPulse()
+    Column(Modifier.fillMaxWidth().padding(horizontal = PagePadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        repeat(count) { index ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SkeletonBox(Modifier.size(64.dp), RoundedCornerShape(14.dp), pulse = pulse)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SkeletonBox(Modifier.fillMaxWidth(if (index % 2 == 0) 0.8f else 0.62f).height(16.dp), pulse = pulse)
+                    SkeletonBox(Modifier.fillMaxWidth(if (index % 2 == 0) 0.45f else 0.56f).height(12.dp), pulse = pulse)
+                }
+            }
+        }
+    }
+}

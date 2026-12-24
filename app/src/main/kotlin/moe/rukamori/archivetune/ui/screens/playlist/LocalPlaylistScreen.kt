@@ -721,6 +721,7 @@ fun LocalPlaylistScreen(
                                 sectionLabel = stringResource(R.string.playlist),
                                 title = playlist.playlist.name,
                                 subtitle = metadata,
+                                accent = MaterialTheme.colorScheme.primary,
                                 onPlay =
                                     if (songs.isEmpty()) {
                                         null

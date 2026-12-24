@@ -11,78 +11,43 @@ package moe.rukamori.archivetune.ui.screens.downloads
 
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import moe.rukamori.archivetune.ui.component.ItemThumbnail
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalPlayerConnection
@@ -92,10 +57,7 @@ import moe.rukamori.archivetune.downloads.DownloadMediaType
 import moe.rukamori.archivetune.downloads.DownloadSectionUiModel
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.playback.queues.ListQueue
-import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
 import moe.rukamori.archivetune.ui.component.ObserveOpenSearchRequest
-import moe.rukamori.archivetune.ui.lottie.ArchiveTuneLottie
-import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.ui.utils.formatFileSize
 import moe.rukamori.archivetune.utils.makeTimeString
 import moe.rukamori.archivetune.viewmodels.DownloadLibraryEvent
@@ -103,6 +65,27 @@ import moe.rukamori.archivetune.viewmodels.DownloadLibraryScreenState
 import moe.rukamori.archivetune.viewmodels.DownloadLibraryTab
 import moe.rukamori.archivetune.viewmodels.DownloadLibraryViewModel
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import moe.rukamori.archivetune.LocalDatabase
+import moe.rukamori.archivetune.ui.screens.library.LibraryBarAction
+import moe.rukamori.archivetune.ui.screens.library.LibraryEmptyState
+import moe.rukamori.archivetune.ui.screens.library.LibraryFilterPills
+import moe.rukamori.archivetune.ui.screens.library.LibraryPageGutter
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionHero
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionStyle
+import moe.rukamori.archivetune.ui.screens.library.LibrarySubpage
+import moe.rukamori.archivetune.ui.screens.library.LibraryTitleFollowsListOnTv
+import moe.rukamori.archivetune.ui.screens.library.libraryPressable
+import moe.rukamori.archivetune.ui.screens.library.librarySecondaryTextColor
+import moe.rukamori.archivetune.ui.screens.library.librarySongsSummary
 
 @Composable
 fun DownloadLibraryScreen(
@@ -140,407 +123,241 @@ fun DownloadLibraryScreen(
         }
     }
 
-    DownloadLibraryScreenContent(
-        state = state,
-        snackbarHostState = snackbarHostState,
-        onBack = navController::navigateUp,
-        onBackToMain = navController::backToMain,
-        onActivateSearch = viewModel::activateSearch,
-        onCloseSearch = viewModel::closeSearch,
-        onSubmitSearch = viewModel::submitSearch,
-        onQueryChange = viewModel::updateQuery,
-        onClearQuery = viewModel::clearQuery,
-        onTabSelected = viewModel::selectTab,
-        onOpenEntry = viewModel::open,
-        onPauseEntry = viewModel::pause,
-        onResumeEntry = viewModel::resume,
-        onRemoveEntry = viewModel::remove,
-        onPauseSection = viewModel::pause,
-        onResumeSection = viewModel::resume,
-        onRemoveSection = viewModel::remove,
-    )
-}
-
-@Composable
-private fun DownloadLibraryScreenContent(
-    state: DownloadLibraryScreenState,
-    snackbarHostState: SnackbarHostState,
-    onBack: () -> Unit,
-    onBackToMain: () -> Unit,
-    onActivateSearch: () -> Unit,
-    onCloseSearch: () -> Unit,
-    onSubmitSearch: () -> Unit,
-    onQueryChange: (String) -> Unit,
-    onClearQuery: () -> Unit,
-    onTabSelected: (DownloadLibraryTab) -> Unit,
-    onOpenEntry: (DownloadEntryUiModel) -> Unit,
-    onPauseEntry: (DownloadEntryUiModel) -> Unit,
-    onResumeEntry: (DownloadEntryUiModel) -> Unit,
-    onRemoveEntry: (DownloadEntryUiModel) -> Unit,
-    onPauseSection: (DownloadSectionUiModel) -> Unit,
-    onResumeSection: (DownloadSectionUiModel) -> Unit,
-    onRemoveSection: (DownloadSectionUiModel) -> Unit,
-) {
+    val database = LocalDatabase.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val downloadsTitle = stringResource(R.string.offline_shortcut)
     val selectedTab = state.selectedTab()
     val query = state.query()
     val isSearchActive = state.isSearchActive()
-    val tabs = remember { DownloadLibraryTab.entries }
-    val pagerState = rememberPagerState(initialPage = tabs.indexOf(selectedTab), pageCount = { tabs.size })
-    val scope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
-    BackHandler(enabled = isSearchActive, onBack = onCloseSearch)
-
-    LaunchedEffect(selectedTab) {
-        val targetPage = tabs.indexOf(selectedTab)
-        if (pagerState.currentPage != targetPage) pagerState.animateScrollToPage(targetPage)
+    val library = (state as? DownloadLibraryScreenState.Success)?.library
+    val downloadedSections = library?.downloadedSections.orEmpty()
+    val songIds = remember(downloadedSections) { downloadedSections.flatMap(DownloadSectionUiModel::songIds).distinct() }
+    val heroCovers =
+        remember(downloadedSections) {
+            downloadedSections.flatMap(DownloadSectionUiModel::entries).mapNotNull(DownloadEntryUiModel::thumbnailUrl).distinct().take(2)
+        }
+    val inProgress = selectedTab == DownloadLibraryTab.PROGRESS
+    val sections = if (inProgress) library?.progressSections.orEmpty() else downloadedSections
+    val playAll: (Boolean) -> Unit = { shuffled ->
+        scope.launch {
+            val songs =
+                withContext(Dispatchers.IO) {
+                    val byId = songIds.chunked(SONG_QUERY_CHUNK).flatMap { database.getSongsByIds(it) }.associateBy { it.id }
+                    songIds.mapNotNull(byId::get)
+                }
+            if (songs.isNotEmpty()) {
+                val items = (if (shuffled) songs.shuffled() else songs).map { it.toMediaItem() }
+                playerConnection?.playQueue(ListQueue(title = downloadsTitle, items = items))
+            }
+        }
     }
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }
-            .distinctUntilChanged()
-            .collect { page -> onTabSelected(tabs[page]) }
-    }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            AnimatedContent(
-                targetState = isSearchActive,
-                transitionSpec = {
-                    fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) togetherWith
-                        fadeOut(spring(stiffness = Spring.StiffnessMediumLow))
-                },
-                label = "downloadLibraryTopBar",
-            ) { searching ->
-                if (searching) {
-                    SearchBar(
-                        inputField = {
-                            SearchBarDefaults.InputField(
-                                query = query,
-                                onQueryChange = onQueryChange,
-                                onSearch = { onSubmitSearch() },
-                                expanded = false,
-                                onExpandedChange = {},
-                                placeholder = { Text(stringResource(R.string.search_downloads)) },
-                                leadingIcon = {
-                                    IconButton(modifier = Modifier.tvBackButtonFocus(), onClick = onCloseSearch) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.arrow_back),
-                                            contentDescription = stringResource(R.string.back_button_desc),
-                                        )
-                                    }
-                                },
-                                trailingIcon =
-                                    if (query.isNotEmpty()) {
-                                        {
-                                            IconButton(onClick = onClearQuery) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.close),
-                                                    contentDescription = stringResource(R.string.close),
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    },
-                            )
-                        },
-                        expanded = false,
-                        onExpandedChange = {},
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 8.dp, bottom = 4.dp),
-                    ) {}
-                } else {
-                    Column {
-                        MediumFlexibleTopAppBar(
-                            title = {
-                                Text(
-                                    text = stringResource(R.string.downloads),
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            navigationIcon = {
-                                moe.rukamori.archivetune.ui.component.IconButton(
-                                    modifier = Modifier.tvBackButtonFocus(),
-                                    onClick = onBack,
-                                    onLongClick = onBackToMain,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.arrow_back),
-                                        contentDescription = null,
-                                    )
-                                }
-                            },
-                            actions = {
-                                IconButton(onClick = onActivateSearch) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.search),
-                                        contentDescription = stringResource(R.string.search),
-                                    )
-                                }
-                            },
-                            colors =
-                                TopAppBarDefaults.topAppBarColors(
-                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                                    scrolledContainerColor = Color.Transparent,
-                                ),
-                            scrollBehavior = scrollBehavior,
+    BackHandler(enabled = isSearchActive, onBack = viewModel::closeSearch)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LibrarySubpage(
+            navController = navController,
+            listState = listState,
+            actions = {
+                LibraryBarAction(R.drawable.search, stringResource(R.string.search), viewModel::activateSearch)
+            },
+            searchBar =
+                if (isSearchActive) {
+                    {
+                        DownloadSearchBar(
+                            query = query,
+                            onQueryChange = viewModel::updateQuery,
+                            onSubmitSearch = viewModel::submitSearch,
+                            onClearQuery = viewModel::clearQuery,
+                            onCloseSearch = viewModel::closeSearch,
                         )
-                        DownloadTabs(
-                            tabs = tabs,
-                            pagerState = pagerState,
-                            onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+                    }
+                } else {
+                    null
+                },
+        ) { contentPadding ->
+            LibraryTitleFollowsListOnTv(listState)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
+                item(key = "hero") {
+                    LibrarySectionHero(
+                        style = LibrarySectionStyle.Offline,
+                        title = downloadsTitle,
+                        subtitle = librarySongsSummary(songIds.size, 0),
+                        artworkUrls = heroCovers,
+                        onPlay =
+                            if (songIds.isEmpty()) {
+                                null
+                            } else {
+                                { playAll(false) }
+                            },
+                        onShuffle =
+                            if (songIds.isEmpty()) {
+                                null
+                            } else {
+                                { playAll(true) }
+                            },
+                    )
+                }
+                item(key = "tabs") {
+                    Box(modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+                        LibraryFilterPills(
+                            options =
+                                listOf(
+                                    DownloadLibraryTab.DOWNLOADED to stringResource(R.string.library_filter_downloaded),
+                                    DownloadLibraryTab.PROGRESS to stringResource(R.string.download_in_progress),
+                                ),
+                            selected = selectedTab,
+                            onSelect = viewModel::selectTab,
+                        )
+                    }
+                }
+
+                val currentState = state
+                when {
+                    currentState is DownloadLibraryScreenState.Loading -> {
+                        item(key = "loading") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ContainedLoadingIndicator()
+                            }
+                        }
+                    }
+
+                    currentState is DownloadLibraryScreenState.Error -> {
+                        item(key = "error") {
+                            LibraryEmptyState(R.drawable.error, stringResource(currentState.messageRes))
+                        }
+                    }
+
+                    sections.isEmpty() -> {
+                        item(key = "empty") {
+                            LibraryEmptyState(
+                                iconRes = if (query.isNotBlank()) R.drawable.search else R.drawable.download,
+                                text =
+                                    stringResource(
+                                        if (query.isNotBlank()) {
+                                            R.string.no_matching_downloads
+                                        } else if (inProgress) {
+                                            R.string.no_downloads_in_progress
+                                        } else {
+                                            R.string.no_downloads
+                                        },
+                                    ),
+                            )
+                        }
+                    }
+
+                    else -> {
+                        downloadSections(
+                            sections = sections,
+                            inProgress = inProgress,
+                            viewModel = viewModel,
                         )
                     }
                 }
             }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        contentWindowInsets = WindowInsets(0.dp),
-    ) { innerPadding ->
-        when (state) {
-            is DownloadLibraryScreenState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ContainedLoadingIndicator()
-                }
-            }
-
-            is DownloadLibraryScreenState.Error -> {
-                EmptyPlaceholder(
-                    icon = R.drawable.error,
-                    text = stringResource(state.messageRes),
-                    modifier = Modifier.padding(innerPadding),
-                )
-            }
-
-            is DownloadLibraryScreenState.Empty -> {
-                DownloadPager(
-                    pagerState = pagerState,
-                    query = query,
-                    downloadedSections = emptyList(),
-                    progressSections = emptyList(),
-                    contentPadding = innerPadding,
-                    onOpenEntry = onOpenEntry,
-                    onPauseEntry = onPauseEntry,
-                    onResumeEntry = onResumeEntry,
-                    onRemoveEntry = onRemoveEntry,
-                    onPauseSection = onPauseSection,
-                    onResumeSection = onResumeSection,
-                    onRemoveSection = onRemoveSection,
-                )
-            }
-
-            is DownloadLibraryScreenState.Success -> {
-                DownloadPager(
-                    pagerState = pagerState,
-                    query = query,
-                    downloadedSections = state.library.downloadedSections,
-                    progressSections = state.library.progressSections,
-                    contentPadding = innerPadding,
-                    onOpenEntry = onOpenEntry,
-                    onPauseEntry = onPauseEntry,
-                    onResumeEntry = onResumeEntry,
-                    onRemoveEntry = onRemoveEntry,
-                    onPauseSection = onPauseSection,
-                    onResumeSection = onResumeSection,
-                    onRemoveSection = onRemoveSection,
-                )
-            }
         }
-    }
-}
 
-@Composable
-private fun DownloadTabs(
-    tabs: List<DownloadLibraryTab>,
-    pagerState: PagerState,
-    onSelect: (Int) -> Unit,
-) {
-    PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
-        tabs.forEachIndexed { index, tab ->
-            Tab(
-                selected = pagerState.currentPage == index,
-                onClick = { onSelect(index) },
-                icon = {
-                    Icon(
-                        painter =
-                            painterResource(
-                                if (tab == DownloadLibraryTab.DOWNLOADED) {
-                                    R.drawable.offline
-                                } else {
-                                    R.drawable.download
-                                },
-                            ),
-                        contentDescription = null,
-                    )
-                },
-                text = {
-                    Text(
-                        text =
-                            stringResource(
-                                if (tab == DownloadLibraryTab.DOWNLOADED) {
-                                    R.string.filter_downloaded
-                                } else {
-                                    R.string.download_in_progress
-                                },
-                            ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun DownloadPager(
-    pagerState: PagerState,
-    query: String,
-    downloadedSections: List<DownloadSectionUiModel>,
-    progressSections: List<DownloadSectionUiModel>,
-    contentPadding: PaddingValues,
-    onOpenEntry: (DownloadEntryUiModel) -> Unit,
-    onPauseEntry: (DownloadEntryUiModel) -> Unit,
-    onResumeEntry: (DownloadEntryUiModel) -> Unit,
-    onRemoveEntry: (DownloadEntryUiModel) -> Unit,
-    onPauseSection: (DownloadSectionUiModel) -> Unit,
-    onResumeSection: (DownloadSectionUiModel) -> Unit,
-    onRemoveSection: (DownloadSectionUiModel) -> Unit,
-) {
-    HorizontalPager(
-        state = pagerState,
-        modifier = Modifier.fillMaxSize(),
-        verticalAlignment = Alignment.Top,
-    ) { page ->
-        val inProgress = page == DownloadLibraryTab.PROGRESS.ordinal
-        DownloadSections(
-            sections = if (inProgress) progressSections else downloadedSections,
-            inProgress = inProgress,
-            query = query,
-            contentPadding = contentPadding,
-            onOpenEntry = onOpenEntry,
-            onPauseEntry = onPauseEntry,
-            onResumeEntry = onResumeEntry,
-            onRemoveEntry = onRemoveEntry,
-            onPauseSection = onPauseSection,
-            onResumeSection = onResumeSection,
-            onRemoveSection = onRemoveSection,
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
         )
     }
 }
 
 @Composable
-private fun DownloadSections(
+private fun DownloadSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSubmitSearch: () -> Unit,
+    onClearQuery: () -> Unit,
+    onCloseSearch: () -> Unit,
+) {
+    SearchBar(
+        inputField = {
+            SearchBarDefaults.InputField(
+                query = query,
+                onQueryChange = onQueryChange,
+                onSearch = { onSubmitSearch() },
+                expanded = false,
+                onExpandedChange = {},
+                placeholder = { Text(stringResource(R.string.search_downloads)) },
+                leadingIcon = {
+                    IconButton(modifier = Modifier.tvBackButtonFocus(), onClick = onCloseSearch) {
+                        Icon(
+                            painter = painterResource(R.drawable.arrow_back),
+                            contentDescription = stringResource(R.string.back_button_desc),
+                        )
+                    }
+                },
+                trailingIcon =
+                    if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = onClearQuery) {
+                                Icon(
+                                    painter = painterResource(R.drawable.close),
+                                    contentDescription = stringResource(R.string.close),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
+            )
+        },
+        expanded = false,
+        onExpandedChange = {},
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 4.dp),
+    ) {}
+}
+
+private fun LazyListScope.downloadSections(
     sections: List<DownloadSectionUiModel>,
     inProgress: Boolean,
-    query: String,
-    contentPadding: PaddingValues,
-    onOpenEntry: (DownloadEntryUiModel) -> Unit,
-    onPauseEntry: (DownloadEntryUiModel) -> Unit,
-    onResumeEntry: (DownloadEntryUiModel) -> Unit,
-    onRemoveEntry: (DownloadEntryUiModel) -> Unit,
-    onPauseSection: (DownloadSectionUiModel) -> Unit,
-    onResumeSection: (DownloadSectionUiModel) -> Unit,
-    onRemoveSection: (DownloadSectionUiModel) -> Unit,
+    viewModel: DownloadLibraryViewModel,
 ) {
-    if (sections.isEmpty()) {
-        EmptyPlaceholder(
-            icon =
-                if (query.isNotBlank()) {
-                    R.drawable.search
-                } else if (inProgress) {
-                    R.drawable.download
-                } else {
-                    R.drawable.offline
-                },
-            text =
-                stringResource(
-                    if (query.isNotBlank()) {
-                        R.string.no_matching_downloads
-                    } else if (inProgress) {
-                        R.string.no_downloads_in_progress
-                    } else {
-                        R.string.no_downloads
-                    },
-                ),
-
-            lottieRes =
-                if (query.isBlank() && !inProgress) {
-                    ArchiveTuneLottie.EmptyStateRes
-                } else {
-                    null
-                },
-            modifier = Modifier.padding(contentPadding),
-        )
-        return
-    }
-
-    val layoutDirection = LocalLayoutDirection.current
-    val playerPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding =
-            PaddingValues(
-                start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,
-                top = contentPadding.calculateTopPadding() + 16.dp,
-                end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
-                bottom = playerPadding.calculateBottomPadding() + 24.dp,
-            ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        sections.forEach { section ->
-            item(
-                key = "header:${section.mediaType}",
-                contentType = CONTENT_TYPE_SECTION_HEADER,
-            ) {
-                val pauseAction = remember(section, onPauseSection) { { onPauseSection(section) } }
-                val resumeAction = remember(section, onResumeSection) { { onResumeSection(section) } }
-                val removeAction = remember(section, onRemoveSection) { { onRemoveSection(section) } }
-                DownloadSectionHeader(
-                    section = section,
-                    inProgress = inProgress,
-                    onPause = pauseAction,
-                    onResume = resumeAction,
-                    onRemove = removeAction,
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
-                )
-            }
-            items(
-                items = section.entries,
-                key = DownloadEntryUiModel::id,
-                contentType = { CONTENT_TYPE_DOWNLOAD_ENTRY },
-            ) { entry ->
-                val openAction = remember(entry, onOpenEntry) { { onOpenEntry(entry) } }
-                val pauseAction = remember(entry, onPauseEntry) { { onPauseEntry(entry) } }
-                val resumeAction = remember(entry, onResumeEntry) { { onResumeEntry(entry) } }
-                val removeAction = remember(entry, onRemoveEntry) { { onRemoveEntry(entry) } }
-                DownloadEntry(
-                    entry = entry,
-                    inProgress = inProgress,
-                    onOpen = openAction,
-                    onPause = pauseAction,
-                    onResume = resumeAction,
-                    onRemove = removeAction,
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
-                )
-            }
-            item(
-                key = "spacer:${section.mediaType}",
-                contentType = CONTENT_TYPE_SECTION_SPACER,
-            ) {
-                Spacer(Modifier.height(14.dp))
-            }
+    sections.forEach { section ->
+        item(
+            key = "header:${section.mediaType}",
+            contentType = CONTENT_TYPE_SECTION_HEADER,
+        ) {
+            DownloadSectionHeader(
+                section = section,
+                inProgress = inProgress,
+                onPause = { viewModel.pause(section) },
+                onResume = { viewModel.resume(section) },
+                onRemove = { viewModel.remove(section) },
+                modifier = Modifier.animateItem(),
+            )
+        }
+        items(
+            items = section.entries,
+            key = DownloadEntryUiModel::id,
+            contentType = { CONTENT_TYPE_DOWNLOAD_ENTRY },
+        ) { entry ->
+            DownloadEntry(
+                entry = entry,
+                inProgress = inProgress,
+                onOpen = { viewModel.open(entry) },
+                onPause = { viewModel.pause(entry) },
+                onResume = { viewModel.resume(entry) },
+                onRemove = { viewModel.remove(entry) },
+                modifier = Modifier.animateItem(),
+            )
         }
     }
 }
@@ -554,72 +371,46 @@ private fun DownloadSectionHeader(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    Row(
+        modifier = modifier.fillMaxWidth().padding(start = LibraryPageGutter, end = 10.dp, top = 16.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ListItem(
-            headlineContent = {
-                Text(
-                    text = stringResource(section.mediaType.titleRes()),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            },
-            supportingContent = {
-                Text(
-                    text =
-                        if (inProgress) {
-                            stringResource(
-                                R.string.download_progress_summary,
-                                section.percent,
-                                formatFileSize(section.speedBytesPerSecond),
-                            )
-                        } else {
-                            section.countText()
-                        },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            leadingContent = {
-                Surface(
-                    modifier = Modifier.size(52.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(section.mediaType.iconRes()),
-                            contentDescription = null,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                }
-            },
-            trailingContent = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(section.mediaType.titleRes()),
+                fontSize = 20.sp,
+                letterSpacing = 0.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text =
                     if (inProgress) {
-                        PrimaryFilledIconButton(
-                            icon = if (section.paused) R.drawable.play else R.drawable.pause,
-                            contentDescription =
-                                stringResource(
-                                    if (section.paused) R.string.resume_download else R.string.pause_download,
-                                ),
-                            onClick = if (section.paused) onResume else onPause,
+                        stringResource(
+                            R.string.download_progress_summary,
+                            section.percent,
+                            formatFileSize(section.speedBytesPerSecond),
                         )
-                    }
-                    PrimaryFilledIconButton(
-                        icon = if (inProgress) R.drawable.close else R.drawable.delete,
-                        contentDescription =
-                            stringResource(if (inProgress) android.R.string.cancel else R.string.remove_download),
-                        onClick = onRemove,
-                    )
-                }
-            },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    } else {
+                        section.countText()
+                    },
+                color = librarySecondaryTextColor(),
+                fontSize = 13.sp,
+                letterSpacing = 0.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (inProgress) {
+            DownloadAction(
+                icon = if (section.paused) R.drawable.play else R.drawable.pause,
+                contentDescription = stringResource(if (section.paused) R.string.resume_download else R.string.pause_download),
+                onClick = if (section.paused) onResume else onPause,
+            )
+        }
+        DownloadAction(
+            icon = if (inProgress) R.drawable.close else R.drawable.delete,
+            contentDescription = stringResource(if (inProgress) android.R.string.cancel else R.string.remove_download),
+            onClick = onRemove,
         )
     }
 }
@@ -634,135 +425,102 @@ private fun DownloadEntry(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        onClick = onOpen,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    val details =
+        listOfNotNull(
+            entry.supportingText?.takeIf { it.isNotBlank() },
+            if (!inProgress && (entry.destinationRoute != null || entry.totalCount > 1)) {
+                pluralStringResource(R.plurals.n_song, entry.totalCount, entry.totalCount)
+            } else {
+                null
+            },
+            entry.durationSeconds?.takeIf { !inProgress && it > 0 }?.let { makeTimeString(it * 1_000L) },
+        ).joinToString(" • ")
+
+    Row(
+        modifier =
+            modifier
+                .padding(horizontal = 10.dp)
+                .fillMaxWidth()
+                .libraryPressable(shape = RoundedCornerShape(16.dp), onClick = onOpen)
+                .padding(start = LibraryPageGutter - 10.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ListItem(
-            headlineContent = {
+        ItemThumbnail(
+            thumbnailUrl = entry.thumbnailUrl,
+            isActive = false,
+            isPlaying = false,
+            shape = RoundedCornerShape(10.dp),
+            placeholderIconRes = entry.placeholderIcon(),
+            modifier = Modifier.size(56.dp),
+        )
+        Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(
+                text = entry.title,
+                fontSize = 15.5.sp,
+                lineHeight = 21.sp,
+                letterSpacing = 0.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (details.isNotEmpty()) {
                 Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
+                    text = details,
+                    color = librarySecondaryTextColor(),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    letterSpacing = 0.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            },
-            supportingContent = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    entry.supportingText?.let { supportingText ->
-                        Text(
-                            text = supportingText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (inProgress) {
-                        if (entry.failed) {
-                            Text(
-                                text = stringResource(R.string.download_failed_state),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.download_progress_percent, entry.percent),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Text(
-                                text = stringResource(R.string.download_speed, formatFileSize(entry.speedBytesPerSecond)),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                        LinearWavyProgressIndicator(
-                            progress = { entry.progress },
-                            modifier = Modifier.fillMaxWidth(),
-                            amplitude = { if (entry.paused) 0f else 1f },
-                        )
-                    } else if (entry.destinationRoute != null || entry.totalCount > 1) {
-                        Text(
-                            text = pluralStringResource(R.plurals.n_song, entry.totalCount, entry.totalCount),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            },
-            leadingContent = {
-                ItemThumbnail(
-                    thumbnailUrl = entry.thumbnailUrl,
-                    isActive = false,
-                    isPlaying = false,
-                    shape = MaterialTheme.shapes.medium,
-                    placeholderIconRes = entry.placeholderIcon(),
-                    modifier = Modifier.size(64.dp),
+            }
+            if (inProgress) {
+                LinearWavyProgressIndicator(
+                    progress = { entry.progress },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    amplitude = { if (entry.paused) 0f else 1f },
                 )
-            },
-            trailingContent = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (!inProgress) {
-                        entry.durationSeconds?.let { durationSeconds ->
-                            Surface(
-                                shape = MaterialTheme.shapes.extraLarge,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            ) {
-                                Text(
-                                    text = makeTimeString(durationSeconds * 1_000L),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                )
-                            }
-                        }
-                    } else {
-                        PrimaryFilledIconButton(
-                            icon = if (entry.paused) R.drawable.play else R.drawable.pause,
-                            contentDescription =
-                                stringResource(
-                                    if (entry.paused) R.string.resume_download else R.string.pause_download,
-                                ),
-                            onClick = if (entry.paused) onResume else onPause,
-                        )
-                    }
-                    PrimaryFilledIconButton(
-                        icon = if (inProgress) R.drawable.close else R.drawable.delete,
-                        contentDescription =
-                            stringResource(if (inProgress) android.R.string.cancel else R.string.remove_download),
-                        onClick = onRemove,
-                    )
-                }
-            },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                Text(
+                    text =
+                        if (entry.failed) {
+                            stringResource(R.string.download_failed_state)
+                        } else {
+                            stringResource(R.string.download_progress_percent, entry.percent) + " • " +
+                                stringResource(R.string.download_speed, formatFileSize(entry.speedBytesPerSecond))
+                        },
+                    color = if (entry.failed) MaterialTheme.colorScheme.error else librarySecondaryTextColor(),
+                    fontSize = 12.sp,
+                    letterSpacing = 0.sp,
+                )
+            }
+        }
+        if (inProgress) {
+            DownloadAction(
+                icon = if (entry.paused) R.drawable.play else R.drawable.pause,
+                contentDescription = stringResource(if (entry.paused) R.string.resume_download else R.string.pause_download),
+                onClick = if (entry.paused) onResume else onPause,
+            )
+        }
+        DownloadAction(
+            icon = if (inProgress) R.drawable.close else R.drawable.delete,
+            contentDescription = stringResource(if (inProgress) android.R.string.cancel else R.string.remove_download),
+            onClick = onRemove,
         )
     }
 }
 
 @Composable
-private fun PrimaryFilledIconButton(
+private fun DownloadAction(
     icon: Int,
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    FilledIconButton(
-        onClick = onClick,
-        shapes = IconButtonDefaults.shapes(),
-        colors =
-            IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-    ) {
+    IconButton(onClick = onClick) {
         Icon(
             painter = painterResource(icon),
             contentDescription = contentDescription,
-            modifier = Modifier.size(20.dp),
+            tint = librarySecondaryTextColor(),
+            modifier = Modifier.size(22.dp),
         )
     }
 }
@@ -780,13 +538,6 @@ private fun DownloadMediaType.titleRes(): Int =
         DownloadMediaType.PLAYLIST -> R.string.playlists
         DownloadMediaType.ALBUM -> R.string.albums
         DownloadMediaType.SONG -> R.string.songs
-    }
-
-private fun DownloadMediaType.iconRes(): Int =
-    when (this) {
-        DownloadMediaType.PLAYLIST -> R.drawable.queue_music
-        DownloadMediaType.ALBUM -> R.drawable.album
-        DownloadMediaType.SONG -> R.drawable.music_note
     }
 
 private fun DownloadEntryUiModel.placeholderIcon(): Int =
@@ -822,4 +573,4 @@ private fun DownloadLibraryScreenState.isSearchActive(): Boolean =
 
 private const val CONTENT_TYPE_SECTION_HEADER = "download_section_header"
 private const val CONTENT_TYPE_DOWNLOAD_ENTRY = "download_entry"
-private const val CONTENT_TYPE_SECTION_SPACER = "download_section_spacer"
+private const val SONG_QUERY_CHUNK = 500
