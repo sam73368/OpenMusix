@@ -8123,7 +8123,18 @@ Work Log:
 Stage Summary: version 24.1, notes in release-notes/24.1.md.
 
 ---
-Task ID: PODCASTS-LOOK-24.6
+Task ID: LIBRARY-SECTIONS-24.6
+Agent: Claude (Samy's fork)
+Task: Samy: the Library main page was redone but its sub-sections had not changed; improve each of them.
+Work Log:
+- Shared parts in `LibrarySectionParts.kt`, used by Playlists, Songs, Albums, Artists, Spotify, Liked, Offline, Cached, Local files, Top, History and smart playlists (list and detail).
+- Bugs found on the way: an empty period in My top hid the period selector, Local files showed its title three times, Downloads used a pager that traps the D-pad on TV.
+- My top no longer fetches a canvas video for its first song.
+- iPhone: same parts in `LibraryParts.kt`, new Songs page, history entries now keep the time they were played.
+Stage Summary: version 24.6, notes in release-notes/24.6.md.
+
+---
+Task ID: PODCASTS-LOOK-25.1
 Agent: Claude (Samy's fork)
 Task: Samy: improve the UI of the podcasts section, "impress me".
 Work Log:
@@ -8132,4 +8143,4 @@ Work Log:
 - Show page: one main button that resumes, speed and follow beside it, newest episode highlighted, search among episodes.
 - TV: the focused cover lights the page and is told about above its row; Back returns to what was opened. The show page keeps the focus while it loads, else the rail took it. iPhone: same pages, collections are a real screen.
 - `PodcastShelves.kt` holds the pure logic, tested on both sides.
-Stage Summary: version 24.6, notes in release-notes/24.6.md.
+Stage Summary: version 25.1, notes in release-notes/25.1.md.

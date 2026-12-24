@@ -79,9 +79,9 @@ internal val LibraryCardSize = 148.dp
 internal val LibrarySmallCardSize = 120.dp
 
 private val ArtistCardSize = 96.dp
-private val ShelfSpacing = 14.dp
+internal val LibraryShelfSpacing = 14.dp
 private val TileSpacing = 10.dp
-private val CardShape = RoundedCornerShape(16.dp)
+internal val LibraryCardShape = RoundedCornerShape(16.dp)
 private val TileShape = RoundedCornerShape(18.dp)
 private val FavoritesShape = RoundedCornerShape(24.dp)
 private val FavoritesBrush = Brush.linearGradient(listOf(Color(0xFFB3264F), Color(0xFF5A1A52), Color(0xFF2A1238)))
@@ -112,7 +112,7 @@ internal class LibraryTile(
 )
 
 @Composable
-private fun formattedCount(count: Int): String {
+internal fun formattedCount(count: Int): String {
     val locale = LocalConfiguration.current.locales[0]
     return remember(count, locale) { NumberFormat.getIntegerInstance(locale).format(count) }
 }
@@ -124,14 +124,14 @@ internal fun librarySongsText(count: Int): String = pluralStringResource(R.plura
 internal fun libraryPlaysText(count: Int): String = pluralStringResource(R.plurals.library_plays, count, formattedCount(count))
 
 @Composable
-private fun tileColor(): Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+internal fun libraryTileColor(): Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
 
 @Composable
-private fun secondaryTextColor(): Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+internal fun librarySecondaryTextColor(): Color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.libraryPressable(
+internal fun Modifier.libraryPressable(
     shape: Shape,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
@@ -262,7 +262,7 @@ private fun CategoryChip(
             Modifier
                 .focusRequester(focusRequester)
                 .libraryPressable(shape = CircleShape, onClick = onClick)
-                .background(if (isSelected) MaterialTheme.colorScheme.primary else tileColor())
+                .background(if (isSelected) MaterialTheme.colorScheme.primary else libraryTileColor())
                 .heightIn(min = 44.dp)
                 .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -301,7 +301,7 @@ internal fun LibraryFavoritesCard(
                 .libraryPressable(shape = FavoritesShape, onClick = onClick)
                 .background(FavoritesBrush),
     ) {
-        FavoritesArtwork(
+        LibraryTiltedCovers(
             artworkUrls = artworkUrls,
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = if (showActions) 62.dp else 24.dp),
         )
@@ -352,7 +352,7 @@ internal fun LibraryFavoritesCard(
                     maxLines = 1,
                 )
             }
-            PlayBadge(
+            LibraryPlayBadge(
                 size = 50.dp,
                 containerColor = Color.White,
                 contentColor = Color(0xFF2A1238),
@@ -364,7 +364,7 @@ internal fun LibraryFavoritesCard(
 }
 
 @Composable
-private fun FavoritesArtwork(
+internal fun LibraryTiltedCovers(
     artworkUrls: List<String>,
     modifier: Modifier = Modifier,
 ) {
@@ -404,7 +404,7 @@ private fun FavoritesArtwork(
 }
 
 @Composable
-private fun PlayBadge(
+internal fun LibraryPlayBadge(
     size: Dp,
     containerColor: Color,
     contentColor: Color,
@@ -454,7 +454,7 @@ private fun TileCard(
         modifier =
             modifier
                 .libraryPressable(shape = TileShape, onClick = tile.onClick)
-                .background(tileColor())
+                .background(libraryTileColor())
                 .heightIn(min = 68.dp)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -488,7 +488,7 @@ private fun TileCard(
             )
             Text(
                 text = tile.subtitle,
-                color = secondaryTextColor(),
+                color = librarySecondaryTextColor(),
                 fontSize = 12.5.sp,
                 letterSpacing = 0.sp,
                 lineHeight = 17.sp,
@@ -542,13 +542,13 @@ internal fun LibraryShelf(content: LazyListScope.() -> Unit) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = LibraryPageGutter),
-        horizontalArrangement = Arrangement.spacedBy(ShelfSpacing),
+        horizontalArrangement = Arrangement.spacedBy(LibraryShelfSpacing),
         content = content,
     )
 }
 
 @Composable
-private fun CardTexts(
+internal fun LibraryCardTexts(
     title: String,
     subtitle: String,
     isActive: Boolean = false,
@@ -566,7 +566,7 @@ private fun CardTexts(
     )
     Text(
         text = subtitle,
-        color = secondaryTextColor(),
+        color = librarySecondaryTextColor(),
         fontSize = 13.sp,
         letterSpacing = 0.sp,
         lineHeight = 18.sp,
@@ -589,7 +589,7 @@ internal fun LibraryPlaylistCard(
         modifier =
             Modifier
                 .width(LibraryCardSize)
-                .libraryPressable(shape = CardShape, onLongClick = onLongClick, onClick = onClick),
+                .libraryPressable(shape = LibraryCardShape, onLongClick = onLongClick, onClick = onClick),
     ) {
         Box {
             PlaylistThumbnail(
@@ -599,14 +599,14 @@ internal fun LibraryPlaylistCard(
                     Icon(
                         painter = painterResource(R.drawable.queue_music),
                         contentDescription = null,
-                        tint = secondaryTextColor(),
+                        tint = librarySecondaryTextColor(),
                         modifier = Modifier.size(44.dp),
                     )
                 },
-                shape = CardShape,
+                shape = LibraryCardShape,
             )
             if (onPlay != null) {
-                PlayBadge(
+                LibraryPlayBadge(
                     size = 40.dp,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -615,7 +615,7 @@ internal fun LibraryPlaylistCard(
                 )
             }
         }
-        CardTexts(title = playlist.playlist.name, subtitle = librarySongsText(songCount))
+        LibraryCardTexts(title = playlist.playlist.name, subtitle = librarySongsText(songCount))
     }
 }
 
@@ -627,8 +627,8 @@ internal fun LibraryNewPlaylistCard(onClick: () -> Unit) {
         modifier =
             Modifier
                 .size(LibraryCardSize)
-                .libraryPressable(shape = CardShape, onClick = onClick)
-                .background(tileColor()),
+                .libraryPressable(shape = LibraryCardShape, onClick = onClick)
+                .background(libraryTileColor()),
     ) {
         Icon(
             painter = painterResource(R.drawable.add),
@@ -662,18 +662,18 @@ internal fun LibraryMediaCard(
         modifier =
             Modifier
                 .width(size)
-                .libraryPressable(shape = CardShape, onLongClick = onLongClick, onClick = onClick),
+                .libraryPressable(shape = LibraryCardShape, onLongClick = onLongClick, onClick = onClick),
     ) {
         ItemThumbnail(
             thumbnailUrl = artworkUrl,
             isActive = false,
             isPlaying = false,
-            shape = CardShape,
+            shape = LibraryCardShape,
             placeholderIconRes = R.drawable.music_note,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(size),
         )
-        CardTexts(title = title, subtitle = subtitle, isActive = isActive)
+        LibraryCardTexts(title = title, subtitle = subtitle, isActive = isActive)
     }
 }
 
@@ -689,7 +689,7 @@ internal fun LibraryArtistCard(
         modifier =
             Modifier
                 .width(ArtistCardSize)
-                .libraryPressable(shape = CardShape, onLongClick = onLongClick, onClick = onClick),
+                .libraryPressable(shape = LibraryCardShape, onLongClick = onLongClick, onClick = onClick),
     ) {
         ItemThumbnail(
             thumbnailUrl = artworkUrl,
@@ -756,7 +756,7 @@ internal fun LibrarySongRow(
             )
             Text(
                 text = subtitle,
-                color = secondaryTextColor(),
+                color = librarySecondaryTextColor(),
                 fontSize = 13.sp,
                 letterSpacing = 0.sp,
                 lineHeight = 18.sp,
@@ -772,7 +772,7 @@ internal fun LibrarySongRow(
                 Icon(
                     painter = painterResource(R.drawable.more_vert),
                     contentDescription = stringResource(R.string.menu),
-                    tint = secondaryTextColor(),
+                    tint = librarySecondaryTextColor(),
                     modifier = Modifier.size(22.dp),
                 )
             }

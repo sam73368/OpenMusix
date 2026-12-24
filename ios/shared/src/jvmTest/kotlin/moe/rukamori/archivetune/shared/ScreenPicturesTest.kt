@@ -201,6 +201,20 @@ class ScreenPicturesTest {
             tapBack()
             tapBack()
             picture("bibliotheque", steps = 60) { tapTab("Bibliothèque") }
+            listOf("Titres", "Playlists", "Albums", "Artistes", "Favoris", "Hors ligne", "Mon top 50", "Historique").forEach { section ->
+                picture("bibliotheque-$section", steps = 60) { tapText(section) }
+                tapBack()
+            }
+            picture("bibliotheque-playlists-liste", steps = 40) {
+                tapText("Playlists")
+                settle(20)
+                tapButton("Afficher en liste")
+            }
+            tapBack()
+            picture("bibliotheque-intelligentes", steps = 30) { tapText("Intelligentes") }
+            picture("bibliotheque-ajoutes", steps = 60) { tapText("Ajoutés ce mois-ci") }
+            tapBack()
+            tapBack()
             picture("bibliotheque-suite", steps = 60) { onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeUp() } }
             picture("balados", steps = 240) { tapTab("Balados") }
             picture("balados-theme", steps = 60) { onAllNodesWithText("Actualités").onFirst().performClick() }

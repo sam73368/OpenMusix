@@ -63,6 +63,7 @@ fun AppleMusicPlaylistHero(
     canvasIsPlaying: Boolean = false,
     canvasVisible: Boolean = true,
     scrimColor: Color? = null,
+    accent: Color = AppleMusicStyleAccentColor,
     modifier: Modifier = Modifier,
 ) {
     if (canvasPrimaryUrl.isNullOrBlank() && canvasFallbackUrl.isNullOrBlank()) {
@@ -76,6 +77,7 @@ fun AppleMusicPlaylistHero(
             primaryTrailingIcon = primaryTrailingIcon,
             primaryTrailingDescription = primaryTrailingDescription,
             additionalActions = additionalActions,
+            accent = accent,
             modifier = modifier,
         )
         return
@@ -120,6 +122,7 @@ fun AppleMusicPlaylistHero(
             primaryTrailingIcon = primaryTrailingIcon,
             primaryTrailingDescription = primaryTrailingDescription,
             additionalActions = additionalActions,
+            accent = accent,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -136,9 +139,9 @@ private fun AppleMusicPlaylistHeroContent(
     @DrawableRes primaryTrailingIcon: Int?,
     @StringRes primaryTrailingDescription: Int?,
     additionalActions: @Composable (() -> Unit)?,
+    accent: Color,
     modifier: Modifier = Modifier,
 ) {
-    val accent = AppleMusicStyleAccentColor
     val onBackgroundColor = MaterialTheme.colorScheme.onBackground
     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 

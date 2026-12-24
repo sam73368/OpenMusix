@@ -66,7 +66,7 @@ inline fun <reified T : Enum<T>> SortHeader(
         label = "SortHeaderDirection",
     )
 
-    val accent = AppleMusicStyleAccentColor
+    val accent = MaterialTheme.colorScheme.primary
     val onBackgroundColor = MaterialTheme.colorScheme.onBackground
     val containerColor = onBackgroundColor.copy(alpha = 0.06f)
     val pillShape = RoundedCornerShape(percent = 50)

@@ -86,7 +86,10 @@ fun FrostedHeaderPill(
             color = baseColor.copy(alpha = 0.88f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.72f)),
         ) {
-            Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 content()
             }
         }

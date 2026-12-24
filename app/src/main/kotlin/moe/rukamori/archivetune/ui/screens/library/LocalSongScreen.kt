@@ -26,7 +26,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +37,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -62,14 +60,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -81,7 +77,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -90,18 +85,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.kyant.backdrop.Backdrop
-import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalPlayerConnection
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.CONTENT_TYPE_HEADER
 import moe.rukamori.archivetune.constants.CONTENT_TYPE_SONG
-import moe.rukamori.archivetune.constants.LiquidGlassEnabledKey
 import moe.rukamori.archivetune.constants.LocalSongsExcludedFoldersKey
 import moe.rukamori.archivetune.constants.LocalSongsIncludedFoldersKey
 import moe.rukamori.archivetune.constants.LocalSongsMinDurationSecondsKey
@@ -112,18 +102,9 @@ import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.localmedia.LocalSongScanConfig
 import moe.rukamori.archivetune.localmedia.SupportedLocalAudio
 import moe.rukamori.archivetune.playback.queues.ListQueue
-import moe.rukamori.archivetune.ui.component.LargeFrostedTopAppBar
-import moe.rukamori.archivetune.ui.component.LocalBottomUiCompactFraction
-import moe.rukamori.archivetune.ui.component.AppleMusicPlaylistHero
 import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.SongListItem
-import moe.rukamori.archivetune.ui.component.SortHeader
-import moe.rukamori.archivetune.ui.component.glassSource
-import moe.rukamori.archivetune.ui.component.rememberLayerBackdropSettled
-import moe.rukamori.archivetune.ui.component.rememberThrottledBackdrop
 import moe.rukamori.archivetune.ui.menu.SongMenu
-import moe.rukamori.archivetune.ui.player.LocalPlayerLyricsFullScreen
-import moe.rukamori.archivetune.ui.utils.backToMain
 import moe.rukamori.archivetune.utils.rememberPreference
 import moe.rukamori.archivetune.viewmodels.LocalSongsScanState
 import moe.rukamori.archivetune.viewmodels.LocalSongsViewModel
@@ -135,6 +116,18 @@ import moe.rukamori.archivetune.ui.component.KeepStatusBarHiddenInDialog
 import moe.rukamori.archivetune.ui.component.ObserveOpenSearchRequest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.activity.compose.BackHandler
+import moe.rukamori.archivetune.ui.screens.library.LibraryBarAction
+import moe.rukamori.archivetune.ui.screens.library.LibraryControlRow
+import moe.rukamori.archivetune.ui.screens.library.LibraryEmptyState
+import moe.rukamori.archivetune.ui.screens.library.LibraryListRowInset
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionHero
+import moe.rukamori.archivetune.ui.screens.library.LibrarySectionStyle
+import moe.rukamori.archivetune.ui.screens.library.LibrarySongTrailing
+import moe.rukamori.archivetune.ui.screens.library.LibrarySortControls
+import moe.rukamori.archivetune.ui.screens.library.LibrarySubpage
+import moe.rukamori.archivetune.ui.screens.library.LibraryTitleFollowsListOnTv
+import moe.rukamori.archivetune.ui.screens.library.librarySongsSummary
 
 @OptIn(
     ExperimentalFoundationApi::class,
@@ -161,21 +154,8 @@ fun LocalSongScreen(
 
     ObserveOpenSearchRequest(navController) { isSearchActive = true }
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var query by rememberSaveable { mutableStateOf("") }
 
-    val liquidGlassEnabled by rememberPreference(LiquidGlassEnabledKey, defaultValue = true)
-    val liquidGlassHeaderActive =
-        liquidGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val lyricsFullScreen = LocalPlayerLyricsFullScreen.current
-
-    val screenSettled = rememberLayerBackdropSettled()
-
-    val glassHeaderActive = liquidGlassHeaderActive && !lyricsFullScreen && screenSettled
-
-    val backdrop = rememberThrottledBackdrop(MaterialTheme.colorScheme.surface)
-
-    val pillBackdrop: Backdrop? = backdrop.takeIf { glassHeaderActive }
     val (sortDescending, onSortDescendingChange) = rememberPreference(LocalSongsSortDescendingKey, true)
     val (sortTypeName, onSortTypeNameChange) = rememberPreference(LocalSongsSortTypeKey, LocalSongSortType.MODIFIED.name)
     val (minimumDurationSeconds, onMinimumDurationSecondsChange) =
@@ -265,8 +245,6 @@ fun LocalSongScreen(
                 strength = Collator.PRIMARY
             }
         }
-    val bottomContentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding() + 20.dp
-
     val visibleSongs by remember(songs, query, sortType, sortDescending, collator) {
         derivedStateOf {
             val normalizedQuery = query.trim()
@@ -344,216 +322,106 @@ fun LocalSongScreen(
         )
     }
 
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface),
-    ) {
-        Scaffold(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = Color.Transparent,
-            topBar = {
-            AnimatedContent(
-                targetState = isSearchActive,
-                transitionSpec = {
-                    fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) togetherWith
-                        fadeOut(spring(stiffness = Spring.StiffnessMediumLow))
-                },
-                label = "localSongTopBar",
-            ) { searching ->
-                if (searching) {
-                    SearchBar(
-                        inputField = {
-                            SearchBarDefaults.InputField(
-                                query = query,
-                                onQueryChange = { query = it },
-                                onSearch = { isSearchActive = false },
-                                expanded = false,
-                                onExpandedChange = {},
-                                placeholder = {
-                                    Text(text = stringResource(R.string.search_library))
-                                },
-                                leadingIcon = {
-                                    IconButton(
-                                        modifier = Modifier.tvBackButtonFocus(),
-                                        onClick = {
-                                            query = ""
-                                            isSearchActive = false
-                                        },
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.arrow_back),
-                                            contentDescription = stringResource(R.string.back_button_desc),
-                                        )
-                                    }
-                                },
-                                trailingIcon =
-                                    if (query.isNotEmpty()) {
-                                        {
-                                            IconButton(onClick = { query = "" }) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.close),
-                                                    contentDescription = stringResource(R.string.close),
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    },
-                            )
-                        },
-                        expanded = false,
-                        onExpandedChange = {},
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 8.dp, bottom = 4.dp),
-                    ) {}
-                } else {
-                    val compactFraction = LocalBottomUiCompactFraction.current
-                    LargeFrostedTopAppBar(
-                        titleRes = R.string.local_files,
-                        onBack = navController::navigateUp,
-                        onBackLongClick = { navController.backToMain() },
-                        backdrop = pillBackdrop,
-                        actions = {
-                            IconButton(
-                                onClick = { if (compactFraction.value < 0.5f) isSearchActive = true },
-                                modifier = Modifier.graphicsLayer {
-                                    alpha = 1f - compactFraction.value
-                                },
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.search),
-                                    contentDescription = stringResource(R.string.search),
-                                )
-                            }
-                            IconButton(onClick = { showScanSheet = true }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.settings),
-                                    contentDescription = stringResource(R.string.settings),
-                                )
-                            }
-                        },
-                        scrollBehavior = scrollBehavior,
-                    )
-                }
-            }
+    val queueTitle = stringResource(if (query.isBlank()) R.string.local_files else R.string.queue_searched_songs)
+    val heroCovers = remember(visibleSongs) { visibleSongs.mapNotNull { it.song.thumbnailUrl }.distinct().take(2) }
+    val totalDuration = remember(visibleSongs) { visibleSongs.sumOf { it.song.duration.coerceAtLeast(0) } }
+
+    BackHandler(enabled = isSearchActive) {
+        query = ""
+        isSearchActive = false
+    }
+
+    LibrarySubpage(
+        navController = navController,
+        listState = listState,
+        actions = {
+            LibraryBarAction(R.drawable.search, stringResource(R.string.search)) { isSearchActive = true }
+            LibraryBarAction(R.drawable.settings, stringResource(R.string.settings)) { showScanSheet = true }
         },
-    ) { paddingValues ->
-        LazyColumn(
-            state = listState,
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (liquidGlassHeaderActive) {
-                            Modifier.glassSource(backdrop)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(paddingValues),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding =
-                PaddingValues(
-                    top = 12.dp,
-                    bottom = bottomContentPadding,
-                ),
-        ) {
-            item(
-                key = "controls",
-                contentType = CONTENT_TYPE_HEADER,
-            ) {
-                val localFilesLabel = stringResource(R.string.local_files)
-                AppleMusicPlaylistHero(
-                    sectionLabel = localFilesLabel,
-                    title = localFilesLabel,
-                    subtitle =
-                        pluralStringResource(
-                            R.plurals.n_song,
-                            visibleSongs.size,
-                            visibleSongs.size,
-                        ),
-                    onPlay =
-                        if (queueItems.isNotEmpty()) {
-                            {
-                                playerConnection.playQueue(
-                                    ListQueue(
-                                        title =
-                                            if (query.isBlank()) {
-                                                context.getString(R.string.local_files)
-                                            } else {
-                                                context.getString(R.string.queue_searched_songs)
-                                            },
-                                        items = queueItems,
-                                    ),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    onShuffle =
-                        if (queueItems.isNotEmpty()) {
-                            {
-                                playerConnection.playQueue(
-                                    ListQueue(
-                                        title =
-                                            if (query.isBlank()) {
-                                                context.getString(R.string.local_files)
-                                            } else {
-                                                context.getString(R.string.queue_searched_songs)
-                                            },
-                                        items = queueItems.shuffled(),
-                                    ),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    onPrimaryTrailing = { showScanSheet = true },
-                    primaryTrailingIcon = R.drawable.settings,
-                    primaryTrailingDescription = R.string.settings,
+        searchBar =
+            if (isSearchActive) {
+                {
+                SearchBar(
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            query = query,
+                            onQueryChange = { query = it },
+                            onSearch = { isSearchActive = false },
+                            expanded = false,
+                            onExpandedChange = {},
+                            placeholder = {
+                                Text(text = stringResource(R.string.search_library))
+                            },
+                            leadingIcon = {
+                                IconButton(
+                                    modifier = Modifier.tvBackButtonFocus(),
+                                    onClick = {
+                                        query = ""
+                                        isSearchActive = false
+                                    },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.arrow_back),
+                                        contentDescription = stringResource(R.string.back_button_desc),
+                                    )
+                                }
+                            },
+                            trailingIcon =
+                                if (query.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = { query = "" }) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.close),
+                                                contentDescription = stringResource(R.string.close),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                        )
+                    },
+                    expanded = false,
+                    onExpandedChange = {},
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp),
-                )
-            }
-
-            if (visibleSongs.isNotEmpty()) {
-                item(
-                    key = "sortHeader",
-                    contentType = CONTENT_TYPE_HEADER,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                    ) {
-                        SortHeader(
-                            sortType = sortType,
-                            sortDescending = sortDescending,
-                            onSortTypeChange = { onSortTypeNameChange(it.name) },
-                            onSortDescendingChange = onSortDescendingChange,
-                            sortTypeText = { selectedSort ->
-                                when (selectedSort) {
-                                    LocalSongSortType.MODIFIED -> R.string.sort_by_last_updated
-                                    LocalSongSortType.NAME -> R.string.sort_by_name
-                                    LocalSongSortType.ARTIST -> R.string.sort_by_artist
-                                    LocalSongSortType.ALBUM -> R.string.sort_by_album
-                                }
-                            },
-                        )
-                    }
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 8.dp, bottom = 4.dp),
+                ) {}
                 }
+            } else {
+                null
+            },
+    ) { contentPadding ->
+        LibraryTitleFollowsListOnTv(listState)
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            item(
+                key = "hero",
+                contentType = CONTENT_TYPE_HEADER,
+            ) {
+                LibrarySectionHero(
+                    style = LibrarySectionStyle.LocalFiles,
+                    title = stringResource(R.string.local_files),
+                    subtitle = librarySongsSummary(visibleSongs.size, totalDuration),
+                    artworkUrls = heroCovers,
+                    onPlay =
+                        if (queueItems.isEmpty()) {
+                            null
+                        } else {
+                            { playerConnection.playQueue(ListQueue(title = queueTitle, items = queueItems)) }
+                        },
+                    onShuffle =
+                        if (queueItems.isEmpty()) {
+                            null
+                        } else {
+                            { playerConnection.playQueue(ListQueue(title = queueTitle, items = queueItems.shuffled())) }
+                        },
+                )
             }
 
             if (visibleSongs.isEmpty()) {
@@ -561,14 +429,28 @@ fun LocalSongScreen(
                     key = "empty",
                     contentType = CONTENT_TYPE_HEADER,
                 ) {
-                    LocalSongEmptyState(query = query)
+                    LocalSongEmptyState(query = query, onScan = { showScanSheet = true })
                 }
             } else {
                 item(
-                    key = "divider",
+                    key = "sort",
                     contentType = CONTENT_TYPE_HEADER,
                 ) {
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    LibraryControlRow {
+                        LibrarySortControls(
+                            options =
+                                listOf(
+                                    LocalSongSortType.MODIFIED to stringResource(R.string.sort_by_last_updated),
+                                    LocalSongSortType.NAME to stringResource(R.string.sort_a_to_z),
+                                    LocalSongSortType.ARTIST to stringResource(R.string.sort_artist),
+                                    LocalSongSortType.ALBUM to stringResource(R.string.sort_by_album),
+                                ),
+                            selected = sortType,
+                            onSelect = { onSortTypeNameChange(it.name) },
+                            descending = sortDescending,
+                            onDescendingChange = onSortDescendingChange,
+                        )
+                    }
                 }
 
                 itemsIndexed(
@@ -584,21 +466,14 @@ fun LocalSongScreen(
                         isActive = song.id == mediaMetadata?.id,
                         isPlaying = isPlaying,
                         trailingContent = {
-                            IconButton(
-                                onClick = {
-                                    menuState.show {
-                                        SongMenu(
-                                            originalSong = song,
-                                            navController = navController,
-                                            onDismiss = menuState::dismiss,
-                                        )
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = null,
-                                )
+                            LibrarySongTrailing(song.song.duration) {
+                                menuState.show {
+                                    SongMenu(
+                                        originalSong = song,
+                                        navController = navController,
+                                        onDismiss = menuState::dismiss,
+                                    )
+                                }
                             }
                         },
                         modifier =
@@ -611,12 +486,7 @@ fun LocalSongScreen(
                                         } else {
                                             playerConnection.playQueue(
                                                 ListQueue(
-                                                    title =
-                                                        if (query.isBlank()) {
-                                                            context.getString(R.string.local_files)
-                                                        } else {
-                                                            context.getString(R.string.queue_searched_songs)
-                                                        },
+                                                    title = queueTitle,
                                                     items = queueItems,
                                                     startIndex = index,
                                                 ),
@@ -633,57 +503,33 @@ fun LocalSongScreen(
                                             )
                                         }
                                     },
-                                ).padding(horizontal = 16.dp),
+                                ).padding(horizontal = LibraryListRowInset),
                     )
                 }
             }
         }
-        }
-
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LocalSongEmptyState(query: String) {
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+private fun LocalSongEmptyState(
+    query: String,
+    onScan: () -> Unit,
+) {
+    val searching = query.isNotBlank()
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
-        ) {
-            Icon(
-                painter = painterResource(if (query.isBlank()) R.drawable.music_note else R.drawable.search),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp),
-            )
-            Text(
-                text =
-                    if (query.isBlank()) {
-                        stringResource(R.string.local_songs_empty_title)
-                    } else {
-                        stringResource(R.string.local_songs_no_matches_title)
-                    },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text =
-                    if (query.isBlank()) {
-                        stringResource(R.string.local_songs_empty_desc)
-                    } else {
-                        stringResource(R.string.local_songs_no_matches_desc)
-                    },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        LibraryEmptyState(
+            iconRes = if (searching) R.drawable.search else R.drawable.snippet_folder,
+            text = stringResource(if (searching) R.string.local_songs_no_matches_title else R.string.local_songs_empty_title),
+        )
+        if (!searching) {
+            Button(onClick = onScan, shapes = ButtonDefaults.shapes()) {
+                Text(text = stringResource(R.string.library_scan_device))
+            }
         }
     }
 }
