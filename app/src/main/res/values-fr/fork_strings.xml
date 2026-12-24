@@ -185,7 +185,6 @@
     <string name="artist_group_live">Albums live et tournées</string>
     <string name="artist_group_eps">EP</string>
     <string name="artist_group_singles">Singles</string>
-    <string name="artist_group_other_versions">Autres versions</string>
     <string name="artist_group_compilations">Compilations et autres</string>
     <string name="auto_install_updates">Installer les mises à jour automatiquement</string>
     <string name="auto_install_updates_desc">Télécharge chaque nouvelle version en arrière-plan et lance son installation. Android ou Play Protect peuvent quand même demander une confirmation. Désactivé : une notification s\'affiche et vous installez quand vous voulez.</string>

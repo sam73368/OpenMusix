@@ -12,7 +12,7 @@ import moe.rukamori.archivetune.innertube.models.AlbumReleaseType
 
 object ArtistAlbumGrouping {
 
-    enum class Kind { ALBUMS, LIVE, COMPILATIONS, EPS, SINGLES, OTHER_VERSIONS }
+    enum class Kind { ALBUMS, LIVE, COMPILATIONS, EPS, SINGLES }
 
     data class Override(
         val kind: Kind,
@@ -89,24 +89,6 @@ object ArtistAlbumGrouping {
         }
         return overrides
     }
-
-    /** Marks bloated editions (see AlbumEditions.isBloated) so [group] puts them last, under "Other versions". */
-    fun withOtherVersions(
-        overrides: Map<String, Override>,
-        otherVersions: List<AlbumItem>,
-    ): Map<String, Override> {
-        if (otherVersions.isEmpty()) return overrides
-        val merged = HashMap(overrides)
-        otherVersions.forEach { merged[it.id] = Override(Kind.OTHER_VERSIONS, it.year) }
-        return merged
-    }
-
-    /** The albums a grouped page shows: edition replacements applied, then the bloated editions appended. */
-    fun withEditions(
-        albums: List<AlbumItem>,
-        replacements: Map<String, AlbumItem>,
-        otherVersions: List<AlbumItem>,
-    ): List<AlbumItem> = (albums.map { replacements[it.id] ?: it } + otherVersions).distinctBy { it.id }
 
     fun group(
         albums: List<AlbumItem>,

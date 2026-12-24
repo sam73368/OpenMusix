@@ -32,7 +32,7 @@ class AlbumEditionService(
         val display: List<AlbumItem>,
         val replacements: Map<String, AlbumItem>,
         val baseOf: Map<String, AlbumItem>,
-        /** Bloated editions (huge deluxe/box sets) hidden from the main list, shown under "Other versions". */
+        /** Bloated editions (huge deluxe/box sets) hidden from the artist pages; they stay on the album page under other versions. */
         val otherVersions: List<AlbumItem> = emptyList(),
     )
 
