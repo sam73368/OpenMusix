@@ -1,0 +1,22 @@
+## podcast_transcript (podcast/omfeed%253Ahttps%253A%252F%252Fici.radio-canada.ca%252Fohdio%252Fbalados%252F8367%252Fconvictions)
+   start: focus='Start' bounds=[640, 312, 836, 408] interactive=19
+   01 CENTER: focus='Playing' bounds=[640, 312, 876, 408] interactive=21
+   02 EXPAND: focus='' bounds=[578, 786, 702, 910] interactive=34
+   03 DISMISS: focus='' bounds=[578, 786, 702, 910] interactive=34
+   04 RIGHT: focus='' bounds=[743, 795, 849, 901] interactive=34
+   05 DOWN: focus='More' bounds=[776, 910, 920, 1010] interactive=34
+   06 DOWN: focus='More' bounds=[776, 910, 920, 1010] interactive=34
+   07 CENTER: focus='Source' bounds=[1032, 204, 1231, 361] interactive=14
+   08 LEFT: focus='Source' bounds=[1032, 204, 1231, 361] interactive=14
+   09 UP: focus='Pin to speed dial' bounds=[1676, 74, 1772, 170] interactive=14
+   10 BACK: focus='Home | Home' bounds=[40, 159, 484, 265] interactive=35
+   LOG player entry attempt=0 result=Success(true)
+   LOG sheet focus request result=Success(true)
+   LOG player entry attempt=2 result=Success(true)
+   LOG pane Right origin=Rect.fromLTRB(578.4, 786.4, 701.6, 909.6) rail=false player=true scope=false
+   LOG pane Down origin=Rect.fromLTRB(752.0, 804.0, 840.0, 892.0) rail=false player=true scope=false
+   LOG pane Down origin=Rect.fromLTRB(775.6, 930.6, 920.5, 989.4) rail=false player=true scope=false
+   LOG pane Left origin=Rect.fromLTRB(1032.0, 204.0, 1231.0, 361.0) rail=false player=false scope=false
+   LOG pane Up origin=Rect.fromLTRB(1032.0, 204.0, 1231.0, 361.0) rail=false player=false scope=false
+   FATAL --------- beginning of main
+   FATAL --------- beginning of system
