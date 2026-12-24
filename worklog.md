@@ -8144,3 +8144,14 @@ Work Log:
 - TV: the focused cover lights the page and is told about above its row; Back returns to what was opened. The show page keeps the focus while it loads, else the rail took it. iPhone: same pages, collections are a real screen.
 - `PodcastShelves.kt` holds the pure logic, tested on both sides.
 Stage Summary: version 25.1, notes in release-notes/25.1.md.
+
+---
+Task ID: PODCASTS-ORDER-25.7
+Agent: Claude (Samy's fork)
+Task: Samy: the podcasts page felt "free for all", take inspiration from Radio-Canada OHdio; better search, like the radio's; split episodes by season with the season's cover.
+Work Log:
+- OHdio is only an example, not a model to copy (Samy). Discover now has a fixed order: featured, a grid of categories, the top five, publishers, recently updated. The shelves by theme are gone; collections are lists that sort and filter.
+- Québec's popular list is ordered with Canada's Apple charts instead of one show per publisher in turn.
+- Search: instant answers from known shows, then the catalog, typos, themes, publishers and episodes, recent searches, a start page with the categories.
+- Show page: a card per season with its cover, a header between seasons with "play from the first", episodes of the same day ordered by number.
+Stage Summary: version 25.7, notes in release-notes/25.7.md.

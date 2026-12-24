@@ -242,11 +242,136 @@ class PodcastFeedTest {
         // Elsewhere two spellings are two publishers, and neither has three shows.
         assertTrue(PodcastShelves.publishers(shows, PodcastArea.FRANCE).isEmpty())
 
-        assertEquals(listOf(PodcastTheme.NEWS), PodcastShelves.themes(shows).map { it.theme })
+        assertEquals(listOf(PodcastTheme.NEWS to 4, PodcastTheme.COMEDY to 2), PodcastShelves.themes(shows).map { it.theme to it.count })
         val covers = PodcastShelves.themeCovers(shows)
         assertEquals("cover-a", covers[PodcastTheme.NEWS])
         assertEquals("cover-e", covers[PodcastTheme.COMEDY])
         assertNull(covers[PodcastTheme.SPORTS])
+    }
+
+    @Test
+    fun ordersAListOfShows() {
+        val shows =
+            listOf(
+                PodcastShow("1", "Zoo", "A", updatedAt = 900_000L),
+                PodcastShow("2", "Été", "A", updatedAt = 1_000_000L),
+                PodcastShow("3", "Dodo", "A", updatedAt = 950_000L),
+                PodcastShow("4", "Fin", "B", updatedAt = 100L),
+            )
+        assertEquals(listOf("3", "2", "4", "1"), PodcastShelves.arranged(shows, PodcastSort.NAME).map { it.id })
+        assertEquals(listOf("2", "3", "1", "4"), PodcastShelves.arranged(shows, PodcastSort.RECENT).map { it.id })
+        // Two shows of a publisher at most, and none older than a week.
+        assertEquals(listOf("2", "3"), PodcastShelves.recent(shows, 1_000_000L, 12).map { it.id })
+    }
+
+    @Test
+    fun putsChartedShowsFirst() {
+        fun found(id: String) = PodcastCatalog.Found(id, PodcastShow(id, id))
+        val ordered = PodcastCatalog.byPopularity(listOf("a", "b", "c", "d").map(::found), listOf(listOf("x", "d"), listOf("c", "d")))
+        assertEquals(listOf("d", "c", "a", "b"), ordered.map { it.show.title })
+        assertEquals(listOf(true, true, false, false), ordered.map { it.show.charted })
+    }
+
+    @Test
+    fun findsSeasons() {
+        assertEquals(9 to 52, PodcastSeasons.inTitle("S9E52 - La course au pôle Sud"))
+        assertEquals(2 to 3, PodcastSeasons.inTitle("[S02 Ép. 03] Début"))
+        assertEquals(4 to 1, PodcastSeasons.inTitle("Saison 4 | Épisode 1 : le retour"))
+        assertEquals(3 to 0, PodcastSeasons.inTitle("Saison 3 : bande-annonce"))
+        assertEquals(0 to 0, PodcastSeasons.inTitle("Retour sur la saison 3 de la série"))
+        assertEquals(0 to 0, PodcastSeasons.inTitle("Les 3 épisodes, succès 4 ep 5"))
+
+        fun item(
+            title: String,
+            date: String,
+            cover: String,
+            more: String = "",
+        ) = """<item><title>$title</title><enclosure url="https://a/$title.mp3" type="audio/mpeg"/><pubDate>$date</pubDate><itunes:image href="$cover"/>$more</item>"""
+
+        val day = "Fri, 19 Dec 2025 05:00:00 GMT"
+        val feed =
+            PodcastFeedParser.parse(
+                "<rss><channel><title>Un</title>" +
+                    item("S8E47", day, "huit") + item("S8E49", day, "huit") + item("S8E48", day, "autre") +
+                    item("La suite", "Sat, 19 Dec 2026 05:00:00 GMT", "neuf", "<itunes:season>9</itunes:season><itunes:episode>1</itunes:episode>") +
+                    "</channel></rss>",
+            )!!
+        assertEquals(listOf("La suite", "S8E49", "S8E48", "S8E47"), feed.episodes.map { it.title })
+        assertEquals(listOf(PodcastSeason(9, "neuf", 1), PodcastSeason(8, "huit", 3)), PodcastSeasons.of(feed))
+        // One season says nothing.
+        assertTrue(PodcastSeasons.of(feed.copy(episodes = feed.episodes.drop(1))).isEmpty())
+    }
+
+    private val known =
+        listOf(
+            PodcastShow("ward", "Mike Ward Sous Écoute", "Mike Ward", themes = listOf("COMEDY")),
+            PodcastShow("pires", "Les Pires Moments de l'Histoire", "URBANIA", themes = listOf("HISTORY")),
+            PodcastShow("soir", "La soirée est (encore) jeune", "Radio-Canada", themes = listOf("COMEDY")),
+            PodcastShow("affaire", "Affaires criminelles", "QUB", themes = listOf("TRUE_CRIME")),
+            PodcastShow("autre", "Ward et compagnie", "Quelqu'un"),
+        )
+
+    private fun search(
+        query: String,
+        found: List<PodcastShow> = emptyList(),
+    ) = PodcastSearch.rank(query, known, found, emptySet(), 0L).map { it.id }
+
+    @Test
+    fun searchForgivesTyposAndAccents() {
+        assertEquals("ward", search("mike ward").first())
+        assertEquals(listOf("ward"), search("sous ecoute"))
+        assertEquals(listOf("ward"), search("sousecoute"))
+        assertEquals(listOf("pires"), search("pire moment histoir"))
+        assertEquals(listOf("pires"), search("urbannia"))
+        assertEquals(listOf("soir"), search("soiree jeune"))
+        assertEquals(listOf("affaire"), search("affiares"))
+        assertTrue(search("hockey").isEmpty())
+        // What only the catalog finds comes after what is named so.
+        val guest = PodcastShow("guest", "Un balado", "Un auteur")
+        assertEquals(listOf("ward", "guest"), search("sous écoute", listOf(guest)))
+        assertEquals("pires moments", PodcastSearch.corrected("pirse moments", known))
+        assertNull(PodcastSearch.corrected("pires mom", known))
+    }
+
+    @Test
+    fun searchNamesThemesAndPublishers() {
+        assertEquals(listOf(PodcastTheme.COMEDY), PodcastSearch.themes("humour"))
+        assertEquals(listOf(PodcastTheme.TRUE_CRIME), PodcastSearch.themes("faits vecus"))
+        assertEquals(listOf(PodcastTheme.TRUE_CRIME), PodcastSearch.themes("Crime"))
+        assertTrue(PodcastSearch.themes("mike ward").isEmpty())
+        val publishers = listOf(PublisherShelf("Radio-Canada", emptyList()), PublisherShelf("QUB", emptyList()))
+        assertEquals(listOf("Radio-Canada"), PodcastSearch.publishers("radio canada", publishers).map { it.name })
+        assertEquals(listOf("QUB"), PodcastSearch.publishers("qub", publishers).map { it.name })
+    }
+
+    @Test
+    fun searchReadsEpisodes() {
+        val body =
+            """{"results":[
+            {"trackName":"Avec un invité","collectionName":"Un","feedUrl":"https://a/1","episodeUrl":"https://a/1.mp3","releaseDate":"2026-12-20T10:00:00Z","trackTimeMillis":600000},
+            {"trackName":"Napoléon","collectionName":"Deux","feedUrl":"https://a/2","episodeUrl":"https://a/2.mp3","releaseDate":"2025-12-20T10:00:00Z"},
+            {"trackName":"Sans audio","feedUrl":"https://a/3"}]}"""
+        val found = PodcastCatalog.parseEpisodes(body)!!
+        assertEquals(listOf("ompod:https://a/1.mp3", "ompod:https://a/2.mp3"), found.map { it.id })
+        assertEquals(600, found.first().durationSec)
+        assertEquals(listOf("Napoléon", "Avec un invité"), PodcastSearch.rankEpisodes("napoleon", emptyList(), found).map { it.title })
+    }
+
+    @Test
+    fun searchAnswersBeforeTheCatalog() {
+        val directory = PodcastDirectory(FakePlatform(emptyMap(), 0L))
+        val steps = ArrayList<PodcastResults>()
+        runBlocking { PodcastSearcher(directory) { 0L }.search("urbania", PodcastArea.QUEBEC, known, emptyList(), emptyList()).collect { steps += it } }
+        assertEquals(listOf("pires"), steps.first().shows.map { it.id })
+        assertTrue(steps.first().searching)
+        assertTrue(steps.last().failed)
+        assertFalse(steps.last().searching)
+    }
+
+    @Test
+    fun remembersSearches() {
+        val raw = PodcastLists.addSearch(PodcastLists.addSearch(PodcastLists.addSearch("", "un"), "deux "), "UN")
+        assertEquals(listOf("UN", "deux"), PodcastLists.decodeSearches(raw))
     }
 
     @Test

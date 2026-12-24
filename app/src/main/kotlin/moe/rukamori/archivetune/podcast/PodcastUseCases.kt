@@ -115,6 +115,7 @@ private fun PodcastFeed.toUiState(showId: String): PodcastUiState {
                 durationText = PodcastTexts.duration(ref.durationSec).takeIf { it.isNotBlank() },
                 thumbnailUrl = ref.artwork,
                 playbackMetadata = ref.toMediaMetadata(),
+                season = episode.season,
             )
         }
     return PodcastUiState(
@@ -126,6 +127,7 @@ private fun PodcastFeed.toUiState(showId: String): PodcastUiState {
         episodes = ImmutableList.copyOf(models),
         isLoadingMore = false,
         canLoadMore = false,
+        seasons = ImmutableList.copyOf(PodcastSeasons.of(this)),
     )
 }
 

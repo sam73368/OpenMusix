@@ -219,6 +219,19 @@ class ScreenPicturesTest {
             picture("balados", steps = 240) { tapTab("Balados") }
             picture("balados-theme", steps = 60) { onAllNodesWithText("Actualités").onFirst().performClick() }
             tapBack()
+            picture("balados-recherche", steps = 160) { runOnUiThread { PodcastsModel.shared.onQueryChange("pire moment histoir") } }
+            picture("balados-episodes", steps = 20) { runOnUiThread { PodcastsModel.shared.episodesChosen.value = true } }
+            picture("balado-saisons", steps = 160) {
+                runOnUiThread {
+                    PodcastsModel.shared.episodesChosen.value = false
+                    PodcastsModel.shared.themeChosen.value = null
+                }
+                settle(20)
+                onAllNodesWithText("Les Pires Moments", substring = true).onLast().performClick()
+            }
+            picture("balado-saisons-suite", steps = 40) { onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeUp() } }
+            tapBack()
+            runOnUiThread { PodcastsModel.shared.onQueryChange("") }
             picture("balados-suite", steps = 40) { runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(PODCAST_SHELVES) } }
             val shows = (PodcastsModel.shared.featured.value as? ShowsState.Loaded)?.shows.orEmpty()
             println("screen podcasts: ${shows.size} shows, ${shows.take(5).map { it.title }}")
@@ -308,8 +321,8 @@ class ScreenPicturesTest {
         const val DRAG_STEP = 30f
         const val STEP_MS = 50L
 
-        // Under the spotlight and the themes.
-        const val PODCAST_SHELVES = 5
+        // The popular shows, under the categories.
+        const val PODCAST_SHELVES = 6
         const val POSITION_MS = 42_000L
     }
 }

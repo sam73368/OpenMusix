@@ -14,6 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -41,9 +44,11 @@ data class PodcastEpisodeRef(
 /** The lists kept in the settings, as JSON. */
 object PodcastLists {
     private const val MAX_RECENTS = 60
+    private const val MAX_SEARCHES = 8
     private val json = Json { ignoreUnknownKeys = true }
     private val shows = ListSerializer(PodcastShow.serializer())
     private val episodes = ListSerializer(PodcastEpisodeRef.serializer())
+    private val texts = ListSerializer(String.serializer())
 
     fun decodeShows(raw: String): List<PodcastShow> =
         if (raw.isBlank()) emptyList() else runCatching { json.decodeFromString(shows, raw) }.getOrDefault(emptyList())
@@ -69,6 +74,20 @@ object PodcastLists {
         current: List<PodcastEpisodeRef>,
         episode: PodcastEpisodeRef,
     ): List<PodcastEpisodeRef> = (listOf(episode) + current.filterNot { it.id == episode.id }).take(MAX_RECENTS)
+
+    fun decodeSearches(raw: String): List<String> =
+        if (raw.isBlank()) emptyList() else runCatching { json.decodeFromString(texts, raw) }.getOrDefault(emptyList())
+
+    /** The searches that led somewhere, last one first. */
+    fun addSearch(
+        raw: String,
+        search: String,
+    ): String {
+        val text = search.trim()
+        val current = decodeSearches(raw)
+        if (text.isEmpty()) return raw
+        return json.encodeToString(texts, (listOf(text) + current.filterNot { it.equals(text, ignoreCase = true) }).take(MAX_SEARCHES))
+    }
 }
 
 interface PodcastPlatform {
@@ -118,10 +137,18 @@ class PodcastDirectory(
     private val latestSerializer = MapSerializer(String.serializer(), Latest.serializer())
     private val listLock = Mutex()
     private val lists = HashMap<String, StoredList>()
+    private var recalled = false
     private val feedLock = Mutex()
     private val feeds = LinkedHashMap<String, ReadFeed>()
     private val latestLock = Mutex()
     private var latest: Map<String, Latest>? = null
+    private val answersLock = Mutex()
+    private val showAnswers = LinkedHashMap<String, List<PodcastShow>>()
+    private val episodeAnswers = LinkedHashMap<String, List<PodcastEpisodeRef>>()
+    private val _known = MutableStateFlow<List<PodcastShow>>(emptyList())
+
+    /** Every show of the lists read so far: the search finds them without the network. */
+    val known: StateFlow<List<PodcastShow>> = _known.asStateFlow()
 
     /** Shows by popularity. For Québec, those of its publishers. Null when nothing could be read. */
     suspend fun chart(
@@ -129,15 +156,15 @@ class PodcastDirectory(
         theme: PodcastTheme?,
     ): List<PodcastShow>? =
         if (area == PodcastArea.QUEBEC) {
-            val all = remembered("quebec") { quebecShows() }
+            val all = remembered(QUEBEC_LIST) { quebecShows() }
             if (theme == null) all else all?.filter { theme.name in it.themes }
         } else {
-            remembered("chart_${area.name}_${theme?.name ?: "ALL"}") {
+            remembered(chartName(area, theme)) {
                 val ids = PodcastCatalog.parseChart(text(PodcastCatalog.chartUrl(area.storeCountry, theme)) ?: return@remembered null)
                 if (ids.isNullOrEmpty()) return@remembered null
                 val found = PodcastCatalog.parseShows(text(PodcastCatalog.lookupUrl(ids, area.storeCountry)) ?: return@remembered null)
                 val byId = found.orEmpty().associateBy { it.collectionId }
-                ids.mapNotNull { byId[it]?.show }.distinctBy { it.id }
+                ids.mapNotNull { byId[it]?.show?.copy(charted = true) }.distinctBy { it.id }
             }
         }
 
@@ -164,15 +191,63 @@ class PodcastDirectory(
         if (found.count { it == null } > found.size / 2) return null
         // The shows still going first: a publisher's list keeps those that ended years ago.
         val since = platform.now() / 1000L - ACTIVE_SECONDS
-        val (active, ended) = found.filterNotNull().map { shows -> shows.partition { it.updatedAt >= since } }.unzip()
-        return (PodcastCatalog.interleave(active) + PodcastCatalog.interleave(ended)).map { it.show }.distinctBy { it.id }
+        val (active, ended) = found.filterNotNull().map { shows -> shows.partition { it.show.updatedAt >= since } }.unzip()
+        val all = (PodcastCatalog.interleave(active) + PodcastCatalog.interleave(ended)).distinctBy { it.show.id }
+        // Québec has no chart, but its shows have places in Canada's: a chart that does not answer only loses places.
+        val charts =
+            coroutineScope {
+                (listOf(null) + PodcastTheme.entries)
+                    .map { theme ->
+                        async { gate.withPermit { text(PodcastCatalog.chartUrl("CA", theme))?.let(PodcastCatalog::parseChart).orEmpty() } }
+                    }.awaitAll()
+            }
+        return PodcastCatalog.byPopularity(all, charts).map { it.show }
     }
 
+    /** The main lists kept from an earlier visit, for the search. Asks nothing to the network. */
+    suspend fun recallLists() {
+        // Not while a list is being read: the search does not wait for the network.
+        if (!listLock.tryLock()) return
+        try {
+            if (recalled) return
+            recalled = true
+            (listOf(QUEBEC_LIST) + PodcastArea.entries.map { chartName(it, null) }).forEach { stored(it) }
+        } finally {
+            listLock.unlock()
+        }
+    }
+
+    /** Shows of the catalog for [term], in its order. Null when it does not answer. */
     suspend fun search(
-        query: String,
+        term: String,
         area: PodcastArea,
     ): List<PodcastShow>? =
-        text(PodcastCatalog.searchUrl(query, area.storeCountry))?.let(PodcastCatalog::parseShows)?.map { it.show }
+        answer(showAnswers, "${area.storeCountry} $term") {
+            text(PodcastCatalog.searchUrl(term, area.storeCountry))?.let(PodcastCatalog::parseShows)?.map { it.show }
+        }
+
+    suspend fun searchEpisodes(
+        term: String,
+        area: PodcastArea,
+    ): List<PodcastEpisodeRef>? =
+        answer(episodeAnswers, "${area.storeCountry} $term") {
+            text(PodcastCatalog.episodeSearchUrl(term, area.storeCountry))?.let(PodcastCatalog::parseEpisodes)
+        }
+
+    /** The last answers are kept: a letter taken back asks nothing again. */
+    private suspend fun <T> answer(
+        answers: LinkedHashMap<String, List<T>>,
+        key: String,
+        load: suspend () -> List<T>?,
+    ): List<T>? {
+        answersLock.withLock { answers[key] }?.let { return it }
+        val fresh = load() ?: return null
+        answersLock.withLock {
+            answers[key] = fresh
+            while (answers.size > MAX_ANSWERS) answers.remove(answers.keys.first())
+        }
+        return fresh
+    }
 
     /** The show with all its episodes. */
     suspend fun feed(showId: String): PodcastFeed? =
@@ -258,21 +333,38 @@ class PodcastDirectory(
         load: suspend () -> List<PodcastShow>?,
     ): List<PodcastShow>? =
         listLock.withLock {
-            val stored =
-                lists[name]
-                    ?: platform.readCache("podcasts_$name.json")
-                        ?.let { runCatching { json.decodeFromString(StoredList.serializer(), it) }.getOrNull() }
-                        ?.also { lists[name] = it }
+            val stored = stored(name)
             val now = platform.now()
             if (stored != null && now - stored.savedAt < LIST_LIFE_MS) return@withLock stored.shows
             val fresh = load()?.takeIf { it.isNotEmpty() } ?: return@withLock stored?.shows
             val list = StoredList(now, fresh)
-            lists[name] = list
+            keep(name, list)
             platform.writeCache("podcasts_$name.json", json.encodeToString(StoredList.serializer(), list))
             fresh
         }
 
+    private suspend fun stored(name: String): StoredList? =
+        lists[name]
+            ?: platform.readCache("podcasts_$name.json")
+                ?.let { runCatching { json.decodeFromString(StoredList.serializer(), it) }.getOrNull() }
+                ?.also { keep(name, it) }
+
+    private fun keep(
+        name: String,
+        list: StoredList,
+    ) {
+        lists[name] = list
+        _known.value = lists.values.flatMap { it.shows }.distinctBy { it.id }
+    }
+
+    private fun chartName(
+        area: PodcastArea,
+        theme: PodcastTheme?,
+    ): String = "top_${area.name}_${theme?.name ?: "ALL"}"
+
     private companion object {
+        const val QUEBEC_LIST = "top_quebec"
+        const val MAX_ANSWERS = 40
         const val PARALLEL_READS = 4
         const val CATALOG_BYTES = 6_000_000
         const val FULL_FEED_BYTES = 15_000_000
