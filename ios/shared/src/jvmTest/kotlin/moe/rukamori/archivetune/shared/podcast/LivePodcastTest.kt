@@ -7,7 +7,6 @@ package moe.rukamori.archivetune.shared.podcast
 
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -69,16 +68,23 @@ class LivePodcastTest {
                 notice("'histoire' in $place: ${found.shows.size} shows ${found.shows.take(5).map { it.title }}, ${found.episodes.size} episodes")
             }
             listOf(PodcastArea.QUEBEC, PodcastArea.FRANCE, PodcastArea.USA).forEach { area ->
-                val feeds = directory.chart(area, null).orEmpty().filterNot { Ohdio.isPage(podcastFeedUrl(it.id)) }.take(12).mapNotNull { show -> directory.feed(show.id)?.let { show to it } }
-                val written = feeds.filter { (_, feed) -> feed.episodes.firstOrNull()?.transcript?.isNotBlank() == true }
+                val feeds = directory.chart(area, null).orEmpty().filterNot { Ohdio.isPage(podcastFeedUrl(it.id)) }.take(25).mapNotNull { show -> directory.feed(show.id)?.let { show to it } }
+                val written = feeds.filter { (_, feed) -> feed.episodes.take(5).any { it.transcript.isNotBlank() } }
                 notice("transcripts in $area: ${written.size} of ${feeds.size} feeds, ${written.map { it.second.title }}")
                 written.take(3).forEach { (show, feed) ->
-                    val episode = feed.episodes.first()
+                    val episode = feed.episodes.first { it.transcript.isNotBlank() }
                     val lines = directory.transcript(episode.mediaId, show.id)?.lyrics?.lines()
                     notice("transcript of '${feed.title}' at ${episode.transcript.substringBefore('?')}: ${lines?.size} lines, ${lines?.drop(3)?.take(4)}")
                 }
             }
-            notice("captions of a YouTube video: ${YouTube.transcript("jNQXAC9IVRw").map { it.take(200) }}")
+            // Shows known to publish theirs.
+            listOf("https://feeds.buzzsprout.com/231452.rss", "https://feeds.podcastindex.org/pc20.xml").forEach { address ->
+                val show = PODCAST_FEED_PREFIX + address
+                val feed = directory.feed(show)
+                val episode = feed?.episodes?.firstOrNull { it.transcript.isNotBlank() }
+                val lines = episode?.let { directory.transcript(it.mediaId, show) }?.lyrics?.lines()
+                notice("transcript of '${feed?.title}' (${feed?.episodes?.size} episodes) at ${episode?.transcript}: ${lines?.size} lines, ${lines?.drop(3)?.take(5)}")
+            }
             val france = directory.chart(PodcastArea.FRANCE, PodcastTheme.NEWS).orEmpty()
             notice("France, news: ${france.take(5).map { it.title }}")
             assertTrue(france.isNotEmpty(), "no chart for France")

@@ -110,15 +110,12 @@ def back():
 
 SHOW = "podcast/omfeed%253Ahttps%253A%252F%252Fici.radio-canada.ca%252Fohdio%252Fbalados%252F8367%252Fconvictions"
 start(SHOW); time.sleep(15); shot("01-show")
-print([n.get("text") or n.get("content-desc") for n in nodes()][:60])
-if not tap("Commencer", "Écouter le premier épisode", "Lire", "Écouter", "Play"):
-    at(400, 1010, 3)
-time.sleep(15); shot("02-playing")
-adb("shell", "am", "start", "-n", ACT, "--ez", "expand_player", "true"); time.sleep(6); shot("03-player")
+at(370, 1172, 15); shot("02-playing")
+adb("shell", "am", "start", "-n", ACT, "--ez", "expand_player", "true"); time.sleep(8); shot("03-player")
 print([(n.get("text") or n.get("content-desc"), n.get("bounds")) for n in nodes() if n.get("text") or n.get("content-desc")][:60])
-tap("Paroles", "Lyrics"); time.sleep(8); shot("04-transcript")
-time.sleep(12); shot("05-later")
-swipe(1500, 700); shot("06-scrolled")
-at(400, 1000, 5); shot("07-tapped")
+if tap("Paroles", "Lyrics"):
+    time.sleep(6); shot("04-transcript"); time.sleep(12); shot("05-later")
+else:
+    for i, (x, y) in enumerate([(200, 2130), (330, 2130), (540, 2130), (200, 2000)]):
+        at(x, y, 7); shot(f"04-transcript-{i}")
 print(adb("logcat", "-d", "-s", "AndroidRuntime:E")[-4000:])
-print(adb("shell", "run-as " + PKG + " true"), adb("shell", f"sqlite3 {DB} \"select id,length(lyrics),providerName from lyrics\""))

@@ -27,7 +27,6 @@ import moe.rukamori.archivetune.innertube.models.SectionListRenderer
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.WatchEndpoint
 import moe.rukamori.archivetune.innertube.models.YTItem
-import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.WEB
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import moe.rukamori.archivetune.innertube.models.distinctByPlaylistEntry
 import moe.rukamori.archivetune.innertube.models.getContinuation
@@ -35,7 +34,6 @@ import moe.rukamori.archivetune.innertube.models.getItems
 import moe.rukamori.archivetune.innertube.models.response.BrowseResponse
 import moe.rukamori.archivetune.innertube.models.response.GetQueueResponse
 import moe.rukamori.archivetune.innertube.models.response.GetSearchSuggestionsResponse
-import moe.rukamori.archivetune.innertube.models.response.GetTranscriptResponse
 import moe.rukamori.archivetune.innertube.models.response.NextResponse
 import moe.rukamori.archivetune.innertube.models.response.SearchResponse
 import moe.rukamori.archivetune.innertube.pages.AlbumPage
@@ -63,27 +61,6 @@ import moe.rukamori.archivetune.innertube.pages.SearchSummaryPage
  */
 object YouTube {
     val innerTube = KmpInnerTube()
-
-    /** Captions of a video as synced lyrics. */
-    suspend fun transcript(videoId: String): Result<String> =
-        runCatching {
-            val response = innerTube.getTranscript(WEB, videoId).body<GetTranscriptResponse>()
-            response.actions
-                ?.firstOrNull()
-                ?.updateEngagementPanelAction
-                ?.content
-                ?.transcriptRenderer
-                ?.body
-                ?.transcriptBodyRenderer
-                ?.cueGroups
-                .orEmpty()
-                .mapNotNull { group -> group.transcriptCueGroupRenderer.cues.firstOrNull()?.transcriptCueRenderer }
-                .joinToString("\n") { cue ->
-                    fun two(value: Long) = value.toString().padStart(2, '0')
-                    val time = cue.startOffsetMs
-                    "[${two(time / 60_000)}:${two(time / 1000 % 60)}.${two(time % 1000 / 10)}]${cue.cue.simpleText.trim('♪', ' ')}"
-                }
-        }
 
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions> =
         runCatching {

@@ -273,17 +273,11 @@ class LyricsHelper
             mediaId: String,
             showId: String?,
         ): LyricsResult? {
-            if (mediaId.isPodcastMediaId()) {
-                return PodcastNetwork.directory
-                    .transcript(mediaId, showId.orEmpty())
-                    ?.let { LyricsResult(providerName = it.source, lyrics = it.lyrics) }
-            }
-            // An episode of YouTube Music has its captions.
-            val captions =
-                withContext(Dispatchers.IO) {
-                    withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { YouTubeSubtitleLyricsProvider.getLyrics(mediaId, "", "", null, 0).getOrNull() }
-                }
-            return captions?.takeIf(::isMeaningfulLyrics)?.let { LyricsResult(YouTubeSubtitleLyricsProvider.name, it) }
+            // YouTube does not give the captions of its episodes.
+            if (!mediaId.isPodcastMediaId()) return null
+            return PodcastNetwork.directory
+                .transcript(mediaId, showId.orEmpty())
+                ?.let { LyricsResult(providerName = it.source, lyrics = it.lyrics) }
         }
 
         private suspend fun tryFetchWordSyncedFromPriorityProviders(

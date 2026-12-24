@@ -64,4 +64,4 @@ jobs:
           montage shots/*.png -tile 4x -geometry 1100x1100\>+8+8 -background black sheet.jpg
           convert sheet.jpg -quality 72 sheet.jpg; ls -la sheet.jpg shots
           echo "B64BEGIN sheet"; base64 -w 4000 sheet.jpg; echo; echo "B64END"
-          if true; then for f in 03-player 04-transcript 05-later; do [ -f shots/$f.png ] || continue; convert shots/$f.png -quality 88 $f.jpg; echo "B64BEGIN $f"; base64 -w 4000 $f.jpg; echo "B64END"; done; fi
+          if true; then for f in 03-player 04-transcript 05-later 04-transcript-0 04-transcript-1; do [ -f shots/$f.png ] || continue; convert shots/$f.png -quality 88 $f.jpg; echo "B64BEGIN $f"; base64 -w 4000 $f.jpg; echo "B64END"; done; fi

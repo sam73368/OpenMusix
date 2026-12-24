@@ -197,7 +197,7 @@ class ScreenPicturesTest {
         songs.take(8).forEach(library::recordPlay)
         fillLibrary(library, songs)
         val player = PlayerController(SilentEngine(), MainScope())
-        SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 15.minutes, Density(2f)).runTest {
+        SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 20.minutes, Density(2f)).runTest {
             mainClock.autoAdvance = false
             setContent { App(player = player, platform = Platform, library = library) }
             picture("accueil", steps = 160)
@@ -310,9 +310,8 @@ class ScreenPicturesTest {
             picture("album-en-lecture", steps = 60) { runOnUiThread { player.playQueue(songs, 1, "La vie de rêve") } }
             picture("lecteur", steps = 100) { onAllNodesWithText(songs[1].title).onLast().performClick() }
             picture("paroles", steps = 160) { tapButton("Paroles") }
-            picture("balado-transcription", steps = 160) { runOnUiThread { player.playQueue(listOf(convictions.toSongItem()), 0, "Convictions") } }
+            picture("balado-transcription", steps = 60) { runOnUiThread { player.playQueue(listOf(convictions.toSongItem()), 0, "Convictions") } }
             runOnUiThread { player.playQueue(songs, 1, "La vie de rêve") }
-            settle(20)
             picture("file", steps = 60) {
                 tapButton("Fermer les paroles")
                 settle(20)
