@@ -115,6 +115,7 @@ fun PodcastsScreen(
 
     val started =
         remember(recents, progress, hidden) { PodcastShelves.toResume(recents, progress, hidden, MAX_STARTED) }
+    val history = remember(recents, started) { recents - started.toSet() }
     val later = remember(keptForLater, progress) { keptForLater.filterNot { progress[it.id]?.finished == true } }
     var chosenEpisode by remember { mutableStateOf<EpisodeChoice?>(null) }
     val allNew by model.allNew.collectAsState()
@@ -205,7 +206,7 @@ fun PodcastsScreen(
             item(key = "pages") { PageSwitch(forYou, Modifier.widthIn(max = 480.dp).fillMaxWidth()) { model.forYou.value = it } }
             if (forYou) {
                 forYouPage(
-                    lists = ForYouLists(started, later, followed, newEpisodes, suggestions, recents),
+                    lists = ForYouLists(started, later, followed, newEpisodes, suggestions, history),
                     progress = progress,
                     nowPlayingId = currentId,
                     isPlaying = isPlaying,
@@ -229,7 +230,7 @@ fun PodcastsScreen(
                             onShowAllHistory = { model.allHistory.value = true },
                             onClearHistory = {
                                 model.forYou.value = true
-                                library.clearHistory()
+                                library.clearHistory(started)
                             },
                         ),
                 )

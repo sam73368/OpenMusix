@@ -160,6 +160,7 @@ fun PodcastsScreen(
     LaunchedEffect(recents) { viewModel.rememberHeard(recents) }
     val started =
         remember(recents, progress, hidden) { PodcastShelves.toResume(recents, progress, hidden, MAX_STARTED) }
+    val history = remember(recents, started) { recents - started.toSet() }
     val later = remember(keptForLater, progress) { keptForLater.filterNot { progress[it.id]?.finished == true } }
     var chosenEpisode by remember { mutableStateOf<EpisodeChoice?>(null) }
 
@@ -450,7 +451,7 @@ fun PodcastsScreen(
 
                     if (forYou) {
                         forYouPage(
-                            lists = ForYouLists(started, later, followed, newEpisodes, suggestions, recents),
+                            lists = ForYouLists(started, later, followed, newEpisodes, suggestions, history),
                             progress = progress,
                             nowPlayingId = nowPlaying?.id,
                             isPlaying = isPlaying,
@@ -477,7 +478,7 @@ fun PodcastsScreen(
                                     onShowAllHistory = { allHistory = true },
                                     onClearHistory = {
                                         chosenPage = true
-                                        PodcastRecents.clear(context)
+                                        PodcastRecents.clear(context, started)
                                     },
                                 ),
                         )

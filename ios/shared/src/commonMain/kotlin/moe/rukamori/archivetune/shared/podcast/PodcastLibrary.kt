@@ -97,9 +97,10 @@ class PodcastLibrary(
         storage.set(RECENTS_KEY, PodcastLists.encodeEpisodes(_recents.value))
     }
 
-    fun clearHistory() {
-        _recents.value = emptyList()
-        storage.set(RECENTS_KEY, "")
+    /** What is still to finish stays: it is not on the history's list. */
+    fun clearHistory(kept: List<PodcastEpisodeRef>) {
+        _recents.value = kept
+        storage.set(RECENTS_KEY, PodcastLists.encodeEpisodes(kept))
     }
 
     fun chooseArea(area: PodcastArea) {

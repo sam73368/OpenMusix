@@ -54,11 +54,15 @@ object PodcastRecents {
         store.edit().putString(KEY, PodcastLists.encodeEpisodes(_episodes.value)).apply()
     }
 
+    /** What is still to finish stays: it is not on the history's list. */
     @Synchronized
-    fun clear(context: Context) {
+    fun clear(
+        context: Context,
+        kept: List<PodcastEpisodeRef>,
+    ) {
         val store = load(context)
-        _episodes.value = emptyList()
-        store.edit().remove(KEY).apply()
+        _episodes.value = kept
+        store.edit().putString(KEY, PodcastLists.encodeEpisodes(kept)).apply()
     }
 }
 
