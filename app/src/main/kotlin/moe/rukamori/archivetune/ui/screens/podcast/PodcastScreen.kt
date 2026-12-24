@@ -108,10 +108,13 @@ import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.playback.ExoDownloadService
 import moe.rukamori.archivetune.playback.queues.ListQueue
 import moe.rukamori.archivetune.podcast.EpisodeProgress
+import moe.rukamori.archivetune.podcast.Ohdio
 import moe.rukamori.archivetune.podcast.PodcastAction
 import moe.rukamori.archivetune.podcast.PodcastEpisodeUiModel
 import moe.rukamori.archivetune.podcast.PodcastEvent
 import moe.rukamori.archivetune.podcast.PodcastLists
+import moe.rukamori.archivetune.podcast.PodcastNetwork
+import moe.rukamori.archivetune.podcast.PodcastPicks
 import moe.rukamori.archivetune.podcast.PodcastProgress
 import moe.rukamori.archivetune.podcast.PodcastScreenState
 import moe.rukamori.archivetune.podcast.PodcastSeason
@@ -119,7 +122,9 @@ import moe.rukamori.archivetune.podcast.PodcastShelves
 import moe.rukamori.archivetune.podcast.PodcastShow
 import moe.rukamori.archivetune.podcast.PodcastSpeeds
 import moe.rukamori.archivetune.podcast.PodcastUiState
+import moe.rukamori.archivetune.podcast.SearchPlace
 import moe.rukamori.archivetune.podcast.podcastShowKey
+import moe.rukamori.archivetune.podcast.toEpisodeRef
 import moe.rukamori.archivetune.ui.component.MediaDetailStatePanel
 import moe.rukamori.archivetune.ui.tv.LocalTvLayout
 import moe.rukamori.archivetune.ui.tv.TvTextEntryPill
@@ -291,6 +296,7 @@ private fun PodcastSuccessContent(
     LaunchedEffect(context) {
         PodcastProgress.load(context)
         PodcastSpeeds.load(context)
+        PodcastPicks.load(context)
     }
     val progress by PodcastProgress.entries.collectAsStateWithLifecycle()
     val speeds by PodcastSpeeds.speeds.collectAsStateWithLifecycle()
@@ -302,7 +308,7 @@ private fun PodcastSuccessContent(
     var followedJson by rememberPreference(PodcastSubscriptionsKey, "")
     val isFollowed = remember(followedJson, uiState.browseId) { PodcastLists.decodeShows(followedJson).any { it.id == uiState.browseId } }
     var filter by rememberSaveable { mutableStateOf(EpisodeFilter.ALL) }
-    var oldestFirst by rememberSaveable { mutableStateOf(false) }
+    var oldestFirst by rememberSaveable { mutableStateOf(uiState.serial) }
     var search by rememberSaveable { mutableStateOf("") }
     var season by rememberSaveable { mutableStateOf<Int?>(null) }
     val shown =
@@ -322,17 +328,21 @@ private fun PodcastSuccessContent(
     val playEpisode: (String) -> Unit = { id ->
         if (nowPlaying?.id == id) playerConnection?.player?.togglePlayPause() else onPlayEpisode(id, oldestFirst)
     }
-    // Play goes back to what was started last, else to the newest episode.
+    // Play goes back to what was started last, else to the newest episode, or to the next one of a story.
     val started =
         remember(uiState.episodes, progress) {
             uiState.episodes.filter { progress[it.id]?.finished == false }.maxByOrNull { progress[it.id]?.updatedAt ?: 0L }
+        }
+    val next =
+        remember(uiState.episodes, progress) {
+            if (uiState.serial) uiState.episodes.lastOrNull { progress[it.id]?.finished != true } ?: uiState.episodes.lastOrNull() else uiState.episodes.firstOrNull()
         }
     val playingHere = isPlaying && uiState.episodes.any { it.id == nowPlaying?.id }
     val playShow: () -> Unit = {
         if (playingHere) {
             playerConnection?.player?.togglePlayPause()
         } else {
-            (started ?: uiState.episodes.firstOrNull())?.let { playEpisode(it.id) }
+            (started ?: next)?.let { playEpisode(it.id) }
         }
     }
 
@@ -346,8 +356,12 @@ private fun PodcastSuccessContent(
             .collect { onLoadMore() }
     }
 
+    val later by PodcastPicks.later.collectAsStateWithLifecycle()
+    var chosenEpisode by remember { mutableStateOf<EpisodeChoice?>(null) }
+    chosenEpisode?.let { EpisodeMenu(it, tv, onOpenShow = null) { chosenEpisode = null } }
+
     // The newest episode stands out while the list starts with it.
-    val newestShown = filter == EpisodeFilter.ALL && !oldestFirst && search.isBlank()
+    val newestShown = !uiState.serial && filter == EpisodeFilter.ALL && !oldestFirst && search.isBlank()
     val showKey = remember(uiState.episodes) { uiState.episodes.firstOrNull()?.playbackMetadata?.podcastShowKey() }
     LazyColumn(
         state = listState,
@@ -364,7 +378,9 @@ private fun PodcastSuccessContent(
                         started != null ->
                             progress[started.id]?.takeIf { it.durationMs > 0L }?.let { stringResource(R.string.podcasts_resume_left, minutesLeft(it)) }
                                 ?: stringResource(R.string.podcasts_continue)
-                        else -> stringResource(R.string.podcasts_play_latest)
+                        !uiState.serial -> stringResource(R.string.podcasts_play_latest)
+                        next?.id == uiState.episodes.lastOrNull()?.id -> stringResource(R.string.podcasts_start)
+                        else -> stringResource(R.string.podcasts_next)
                     },
                 playing = playingHere,
                 followed = isFollowed,
@@ -377,7 +393,9 @@ private fun PodcastSuccessContent(
                     followedJson =
                         PodcastLists.toggle(
                             followedJson,
-                            PodcastShow(uiState.browseId, uiState.title, uiState.author.orEmpty(), uiState.thumbnailUrl.orEmpty()),
+                            // The lists know more of it than its page.
+                            PodcastNetwork.directory.known.value[SearchPlace.ALL]?.firstOrNull { it.id == uiState.browseId }
+                                ?: PodcastShow(uiState.browseId, uiState.title, uiState.author.orEmpty(), uiState.thumbnailUrl.orEmpty()),
                         )
                 },
             )
@@ -446,6 +464,9 @@ private fun PodcastSuccessContent(
                     playing = isPlaying && nowPlaying?.id == episode.id,
                     highlighted = newestShown && episode.id == uiState.episodes.first().id,
                     tv = tv,
+                    later = later.any { it.id == episode.id },
+                    onLater = { PodcastPicks.toggleLater(context, episode.playbackMetadata.toEpisodeRef()) },
+                    onMore = { chosenEpisode = EpisodeChoice(episode.playbackMetadata.toEpisodeRef()) },
                     onClick = { playEpisode(episode.id) },
                 )
             }
@@ -603,7 +624,12 @@ private fun ShowHeader(
 ) {
     val details =
         listOfNotNull(
-            if (uiState.canLoadMore) null else pluralStringResource(R.plurals.n_episode, uiState.episodes.size, uiState.episodes.size),
+            if (uiState.canLoadMore) {
+                null
+            } else {
+                pluralStringResource(if (uiState.isBook) R.plurals.podcasts_part_count else R.plurals.n_episode, uiState.episodes.size, uiState.episodes.size)
+            },
+            uiState.lengthText,
             uiState.episodes.firstOrNull()?.dateText,
         ).joinToString(" · ")
     val cover = uiState.thumbnailUrl.orEmpty()
@@ -851,6 +877,10 @@ private fun PodcastEpisodeRow(
     playing: Boolean,
     highlighted: Boolean,
     tv: Boolean,
+    /** Kept for later. */
+    later: Boolean,
+    onLater: () -> Unit,
+    onMore: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -883,7 +913,7 @@ private fun PodcastEpisodeRow(
                     } else {
                         Modifier
                     },
-                ).podcastClickable(tv, 24.dp, onClick = onClick)
+                ).podcastClickable(tv, 24.dp, onLongClick = onMore, onClick = onClick)
                 .background(
                     when {
                         current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -952,7 +982,18 @@ private fun PodcastEpisodeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            EpisodeDownloadButton(episode, tv, downloadRequester, onLeft = { runCatching { rowRequester.requestFocus() } })
+            // On TV it is in the menu that holding OK opens.
+            if (!tv) {
+                IconButton(onClick = onLater) {
+                    Icon(
+                        painter = painterResource(if (later) R.drawable.bookmark_filled else R.drawable.bookmark),
+                        contentDescription = stringResource(if (later) R.string.podcasts_later_remove else R.string.podcasts_later_add),
+                        tint = if (later) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            // Some only exist as a stream: there is no file to keep.
+            if (!Ohdio.isStream(episode.id)) EpisodeDownloadButton(episode, tv, downloadRequester, onLeft = { runCatching { rowRequester.requestFocus() } })
         }
         if (!highlighted && !current) HorizontalDivider(Modifier.padding(top = 4.dp, end = 8.dp), color = glass(0.08f))
     }
@@ -998,7 +1039,8 @@ private fun EpisodeDownloadButton(
                 Modifier
                     .tvFocusRing(focus, 20.dp, 2.dp)
                     .onPreviewKeyEvent { event ->
-                        if (event.key != Key.DirectionLeft) return@onPreviewKeyEvent false
+                        // Held, it is not a long press of the row around it.
+                        if (event.key != Key.DirectionLeft) return@onPreviewKeyEvent event.isHeldOk
                         if (event.type == KeyEventType.KeyDown) onLeft()
                         true
                     }.focusRequester(requester)

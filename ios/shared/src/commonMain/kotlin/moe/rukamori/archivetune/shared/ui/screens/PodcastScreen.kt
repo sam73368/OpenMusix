@@ -69,6 +69,7 @@ import moe.rukamori.archivetune.shared.download.DownloadState
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.podcast.EpisodeProgress
+import moe.rukamori.archivetune.shared.podcast.Ohdio
 import moe.rukamori.archivetune.shared.podcast.PodcastFeed
 import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.podcast.PodcastSeason
@@ -77,9 +78,11 @@ import moe.rukamori.archivetune.shared.podcast.PodcastShelves
 import moe.rukamori.archivetune.shared.podcast.PodcastShow
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.podcast.PodcastTexts
+import moe.rukamori.archivetune.shared.podcast.SearchPlace
 import moe.rukamori.archivetune.shared.podcast.isPodcastFeedId
 import moe.rukamori.archivetune.shared.podcast.playShow
 import moe.rukamori.archivetune.shared.podcast.podcastShowKey
+import moe.rukamori.archivetune.shared.podcast.toEpisodeRef
 import moe.rukamori.archivetune.shared.podcast.toRef
 import moe.rukamori.archivetune.shared.podcast.toSongItem
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -107,6 +110,10 @@ private class ShownShow(
     val description: String,
     /** Last one first; empty when the show is not cut in seasons. */
     val seasons: List<PodcastSeason> = emptyList(),
+    /** Told from its first episode: that is where the list and the play button start. */
+    val serial: Boolean = false,
+    /** Length of the whole book, null for a show. */
+    val bookLength: String? = null,
 )
 
 private fun EpisodeItem.toShown() =
@@ -185,7 +192,17 @@ fun PodcastScreen(
             }
             val known = followed.firstOrNull { it.id == screen.browseId }
             episodes = feed.shownEpisodes(screen.browseId, known)
-            show = ShownShow(feed.title, feed.author, feed.artwork, feed.description, PodcastSeasons.of(feed))
+            if (show == null) oldestFirst = feed.serial
+            show =
+                ShownShow(
+                    feed.title,
+                    feed.author,
+                    feed.artwork,
+                    feed.description,
+                    PodcastSeasons.of(feed),
+                    feed.serial,
+                    if (Ohdio.isBook(screen.browseId)) PodcastTexts.duration(feed.episodes.sumOf { it.durationSec }) else null,
+                )
             return@LaunchedEffect
         }
         YouTube
@@ -228,19 +245,27 @@ fun PodcastScreen(
         index: Int,
     ) = player.playShow(list.map { it.song }, index, show?.title.orEmpty())
 
-    // Play goes back to what was started last, else to the newest episode.
+    // Play goes back to what was started last, else to the newest episode, or to the next one of a story.
     val started =
         remember(episodes, progress) {
             episodes.filter { progress[it.song.id]?.finished == false }.maxByOrNull { progress[it.song.id]?.updatedAt ?: 0L }
+        }
+    val next =
+        remember(episodes, progress, show) {
+            if (show?.serial == true) episodes.lastOrNull { progress[it.song.id]?.finished != true } ?: episodes.lastOrNull() else episodes.firstOrNull()
         }
     val playingHere = isPlaying && episodes.any { it.song.id == currentId }
 
     fun playOrResume() {
         val list = if (oldestFirst) episodes.asReversed() else episodes
-        val wanted = if (playingHere) episodes.firstOrNull { it.song.id == currentId } else started ?: episodes.firstOrNull()
+        val wanted = if (playingHere) episodes.firstOrNull { it.song.id == currentId } else started ?: next
         // Playing the episode already on stops it, like its row does.
         wanted?.let { play(list, list.indexOf(it)) }
     }
+
+    val later by library.later.collectAsState()
+    var chosenEpisode by remember { mutableStateOf<EpisodeChoice?>(null) }
+    chosenEpisode?.let { EpisodeMenu(it, onOpenShow = null) { chosenEpisode = null } }
 
     val listState = rememberLazyListState()
     val titleAt = with(LocalDensity.current) { TitleOffset.roundToPx() }
@@ -249,7 +274,7 @@ fun PodcastScreen(
     }
     val strength = animateFloatAsState(if (scrolled) 0.45f else 1f, tween(400))
     // The newest episode stands out while the list starts with it.
-    val newestShown = filter == EpisodeFilter.ALL && !oldestFirst && search.isBlank()
+    val newestShown = show?.serial != true && filter == EpisodeFilter.ALL && !oldestFirst && search.isBlank()
     val current = show
     Box(Modifier.fillMaxSize()) {
         AmbientBackdrop(current?.artwork, null, 560.dp, { strength.value })
@@ -269,7 +294,12 @@ fun PodcastScreen(
                     show = current,
                     details =
                         listOf(
-                            if (continuation == null && episodes.isNotEmpty()) episodeCount(episodes.size) else "",
+                            when {
+                                continuation != null || episodes.isEmpty() -> ""
+                                current.bookLength != null -> "${episodes.size} partie${if (episodes.size > 1) "s" else ""}"
+                                else -> episodeCount(episodes.size)
+                            },
+                            current.bookLength.orEmpty(),
                             episodes.firstOrNull()?.date.orEmpty(),
                         ).filter { it.isNotBlank() }.joinToString(" · "),
                     topPadding = contentPadding.calculateTopPadding(),
@@ -278,7 +308,9 @@ fun PodcastScreen(
                             playingHere -> "En lecture"
                             started != null ->
                                 progress[started.song.id]?.takeIf { it.durationMs > 0L }?.let { "Reprendre · ${minutesLeft(it)}" } ?: "Reprendre l'écoute"
-                            else -> "Écouter le plus récent"
+                            !current.serial -> "Écouter le plus récent"
+                            next?.song?.id == episodes.lastOrNull()?.song?.id -> "Commencer"
+                            else -> "Épisode suivant"
                         },
                     playing = playingHere,
                     followed = followed.any { it.id == screen.browseId },
@@ -290,7 +322,13 @@ fun PodcastScreen(
                             player.refreshSpeed()
                         }
                     },
-                    onToggleFollow = { library.toggle(PodcastShow(screen.browseId, current.title, current.author, current.artwork)) },
+                    onToggleFollow = {
+                        // The lists know more of it than its page.
+                        library.toggle(
+                            PodcastLibrary.directory.known.value[SearchPlace.ALL]?.firstOrNull { it.id == screen.browseId }
+                                ?: PodcastShow(screen.browseId, current.title, current.author, current.artwork),
+                        )
+                    },
                 )
             }
             if (current.description.isNotBlank()) item(key = "description") { ShowDescription(current.description) }
@@ -323,6 +361,9 @@ fun PodcastScreen(
                         playing = isPlaying && currentId == episode.song.id,
                         highlighted = newestShown && episode.song.id == newestId,
                         progress = progress[episode.song.id],
+                        later = later.any { it.id == episode.song.id },
+                        onLater = { library.toggleLater(episode.song.toEpisodeRef()) },
+                        onMore = { chosenEpisode = EpisodeChoice(episode.song.toEpisodeRef()) },
                         onClick = { play(shown, shown.indexOf(episode)) },
                     )
                 }
@@ -657,6 +698,10 @@ private fun EpisodeRow(
     playing: Boolean,
     highlighted: Boolean,
     progress: EpisodeProgress?,
+    /** Kept for later. */
+    later: Boolean,
+    onLater: () -> Unit,
+    onMore: () -> Unit,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -675,7 +720,7 @@ private fun EpisodeRow(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .roundedClickable(24.dp, onClick)
+            .roundedClickable(24.dp, onLongClick = onMore, onClick = onClick)
             .background(
                 when {
                     current -> colors.primary.copy(alpha = 0.12f)
@@ -731,7 +776,15 @@ private fun EpisodeRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            EpisodeDownload(episode.song)
+            IconButton(onClick = onLater) {
+                Icon(
+                    if (later) AppIcons.BookmarkFilled else AppIcons.Bookmark,
+                    contentDescription = if (later) "Retirer de « À écouter plus tard »" else "Écouter plus tard",
+                    tint = if (later) colors.primary else colors.onSurfaceVariant,
+                )
+            }
+            // Some only exist as a stream: there is no file to keep.
+            if (!Ohdio.isStream(episode.song.id)) EpisodeDownload(episode.song)
         }
         if (!highlighted && !current) HorizontalDivider(Modifier.padding(top = 4.dp), color = glass(0.08f))
     }

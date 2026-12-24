@@ -71,6 +71,7 @@ import moe.rukamori.archivetune.shared.podcast.PodcastShow
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.podcast.PodcastTexts
 import moe.rukamori.archivetune.shared.podcast.PodcastsModel
+import moe.rukamori.archivetune.shared.podcast.SearchPlace
 import moe.rukamori.archivetune.shared.podcast.ShowsState
 import moe.rukamori.archivetune.shared.podcast.playShow
 import moe.rukamori.archivetune.shared.podcast.toSongItem
@@ -82,6 +83,7 @@ import kotlin.time.Clock
 
 private const val NEW_BADGE_MAX = 9
 private const val MAX_STARTED = 12
+private const val SUGGESTIONS = 12
 private const val FRESH_SECONDS = 7 * 86_400L
 private val BackdropHeight = 520.dp
 
@@ -107,20 +109,31 @@ fun PodcastsScreen(
     val area by library.area.collectAsState()
     val progress by PodcastStore.shared.progress.collectAsState()
     val isPlaying by player.isPlaying.collectAsState()
+    val hidden by library.hidden.collectAsState()
+    val keptForLater by library.later.collectAsState()
     val currentId = player.currentSongIdState()
 
     val started =
-        remember(recents, progress) { recents.filter { episode -> progress[episode.id]?.let { !it.finished } == true }.take(MAX_STARTED) }
+        remember(recents, progress, hidden) { PodcastShelves.toResume(recents, progress, hidden, MAX_STARTED) }
+    val history = remember(recents, started) { recents - started.toSet() }
+    val later = remember(keptForLater, progress) { keptForLater.filterNot { progress[it.id]?.finished == true } }
+    var chosenEpisode by remember { mutableStateOf<EpisodeChoice?>(null) }
+    val allNew by model.allNew.collectAsState()
+    val allHistory by model.allHistory.collectAsState()
     val followedIds = remember(followed) { followed.mapTo(HashSet()) { it.id } }
     LaunchedEffect(followedIds) { model.loadEpisodes(followed) }
     LaunchedEffect(recents) { model.rememberHeard(recents) }
     val searches by library.searches.collectAsState()
     val episodesChosen by model.episodesChosen.collectAsState()
     val themeChosen by model.themeChosen.collectAsState()
+    val booksChosen by model.booksChosen.collectAsState()
+    val books by model.books.collectAsState()
     var typing by remember { mutableStateOf(false) }
     LaunchedEffect(area) { model.showArea(area) }
+    val place by library.place.collectAsState()
+    LaunchedEffect(place) { model.searchIn(place) }
     // A first visit has nothing of its own to show yet.
-    val forYou = chosenPage ?: (followed.isNotEmpty() || started.isNotEmpty())
+    val forYou = chosenPage ?: (followed.isNotEmpty() || started.isNotEmpty() || later.isNotEmpty())
     var maxMinutes by remember { mutableStateOf<Int?>(null) }
     var resumed by remember { mutableStateOf<String?>(null) }
 
@@ -131,6 +144,7 @@ fun PodcastsScreen(
     }
 
     val featuredShows = (featured as? ShowsState.Loaded)?.shows.orEmpty()
+    val suggestions = remember(featuredShows, followedIds, recents) { PodcastShelves.suggestions(featuredShows, followed, recents, SUGGESTIONS) }
     val light =
         when {
             results != null -> results?.shows?.firstOrNull()?.artwork
@@ -143,8 +157,8 @@ fun PodcastsScreen(
     Box(Modifier.fillMaxSize()) {
         AmbientBackdrop(light, null, BackdropHeight, { strength.value })
         LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
-            item(key = "header") { PageHeader(area.takeIf { !forYou || results != null }, library::chooseArea) }
-            item(key = "search") { SearchField(query, onFocus = { typing = it }, onChange = model::onQueryChange) }
+            item(key = "header") { PageHeader(area.takeIf { !forYou && results == null && !typing }, library::chooseArea) }
+            item(key = "search") { SearchField(query, place, onFocus = { typing = it }, onPlace = library::choosePlace, onChange = model::onQueryChange) }
 
             val feedAddress = PodcastCatalog.typedFeed(query)
             if (feedAddress != null) {
@@ -157,7 +171,7 @@ fun PodcastsScreen(
                 searchResults(
                     query = query,
                     results = found,
-                    choice = SearchChoice(episodesChosen, themeChosen),
+                    choice = SearchChoice(episodesChosen, themeChosen, booksChosen),
                     progress = progress,
                     nowPlayingId = currentId,
                     isPlaying = isPlaying,
@@ -165,12 +179,15 @@ fun PodcastsScreen(
                     onChoice = {
                         model.episodesChosen.value = it.episodes
                         model.themeChosen.value = it.theme
+                        model.booksChosen.value = it.books
                     },
                     onRetry = { model.onQueryChange(query) },
+                    onEverywhere = { library.choosePlace(SearchPlace.ALL) }.takeIf { place != SearchPlace.ALL },
                     onPlay = {
                         library.keepSearch(query)
                         play(it, emptyList())
                     },
+                    onChoose = { chosenEpisode = it },
                     actions = actions,
                 )
                 return@LazyColumn
@@ -189,24 +206,38 @@ fun PodcastsScreen(
             item(key = "pages") { PageSwitch(forYou, Modifier.widthIn(max = 480.dp).fillMaxWidth()) { model.forYou.value = it } }
             if (forYou) {
                 forYouPage(
-                    started = started,
-                    followed = followed,
-                    newEpisodes = newEpisodes,
-                    suggestions = featuredShows,
+                    lists = ForYouLists(started, later, followed, newEpisodes, suggestions, history),
                     progress = progress,
                     nowPlayingId = currentId,
                     isPlaying = isPlaying,
                     refreshing = refreshing,
                     maxMinutes = maxMinutes,
-                    onMaxMinutes = { maxMinutes = it },
-                    onLight = { resumed = it },
-                    onDiscover = { model.forYou.value = false },
-                    onOpen = actions.open,
-                    onPlay = play,
+                    allNew = allNew,
+                    allHistory = allHistory,
+                    actions =
+                        ForYouActions(
+                            onMaxMinutes = { maxMinutes = it },
+                            onLight = { resumed = it },
+                            onDiscover = { model.forYou.value = false },
+                            onOpen = actions.open,
+                            onPlay = play,
+                            onChoose = {
+                                // Its last episode gone, the page stays all the same.
+                                model.forYou.value = true
+                                chosenEpisode = it
+                            },
+                            onShowAllNew = { model.allNew.value = true },
+                            onShowAllHistory = { model.allHistory.value = true },
+                            onClearHistory = {
+                                model.forYou.value = true
+                                library.clearHistory(started)
+                            },
+                        ),
                 )
             } else {
                 discover(
                     state = featured,
+                    books = (books as? ShowsState.Loaded)?.shows.orEmpty(),
                     area = area,
                     followedIds = followedIds,
                     fetching = fetching,
@@ -216,6 +247,16 @@ fun PodcastsScreen(
             }
         }
         StatusBarShade(contentPadding, visible = scrolled)
+        chosenEpisode?.let { choice ->
+            EpisodeMenu(
+                choice = choice,
+                onOpenShow = {
+                    library.keepSearch(query)
+                    navigator.push(Screen.Podcast(choice.episode.showId))
+                }.takeIf { choice.episode.showId.isNotBlank() },
+                onDismiss = { chosenEpisode = null },
+            )
+        }
     }
 }
 
@@ -231,6 +272,7 @@ fun PodcastShowsScreen(
     val library = PodcastLibrary.shared
     val featured by model.featured.collectAsState()
     val themed by model.themed.collectAsState()
+    val books by model.books.collectAsState()
     val followed by library.followed.collectAsState()
     val area by library.area.collectAsState()
     val followedIds = remember(followed) { followed.mapTo(HashSet()) { it.id } }
@@ -241,6 +283,7 @@ fun PodcastShowsScreen(
     val state =
         when {
             theme != null -> themed
+            screen.collection == Collections.BOOKS -> books
             publisher != null && all is ShowsState.Loaded ->
                 remember(all, publisher, area) {
                     ShowsState.Loaded(PodcastShelves.publishers(all.shows, area).firstOrNull { it.name == publisher }?.shows.orEmpty())
@@ -255,6 +298,7 @@ fun PodcastShowsScreen(
             title =
                 theme?.label(french = true) ?: publisher ?: when {
                     screen.collection == Collections.RECENT -> "Mis à jour récemment"
+                    screen.collection == Collections.BOOKS -> "Livres audio"
                     area == PodcastArea.QUEBEC -> "Balados du Québec"
                     else -> "Les plus écoutés"
                 },
@@ -269,7 +313,13 @@ fun PodcastShowsScreen(
                     bottom = contentPadding.calculateBottomPadding(),
                 ),
             onBack = navigator::back,
-            onRetry = { if (theme != null) model.showTheme(theme) else model.showArea(area) },
+            onRetry = {
+                when {
+                    theme != null -> model.showTheme(theme)
+                    screen.collection == Collections.BOOKS -> model.loadBooks()
+                    else -> model.showArea(area)
+                }
+            },
             actions = rememberDiscoverActions(navigator, player, keepPage = {}),
         )
         StatusBarShade(contentPadding, visible = true)
@@ -399,7 +449,9 @@ private fun PageHeader(
 @Composable
 private fun SearchField(
     query: String,
+    place: SearchPlace,
     onFocus: (Boolean) -> Unit,
+    onPlace: (SearchPlace) -> Unit,
     onChange: (String) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
@@ -407,17 +459,19 @@ private fun SearchField(
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         GlassTextField(
             text = query,
-            hint = "Balado, épisode, sujet ou adresse RSS",
+            hint = "Balado, livre ou épisode",
             modifier =
                 Modifier
                     .weight(1f)
-                    .padding(start = PagePadding, end = if (focused) 0.dp else PagePadding)
+                    .padding(start = PagePadding, end = 8.dp)
                     .onFocusChanged {
                         focused = it.isFocused
                         onFocus(it.isFocused)
                     },
             onChange = onChange,
         )
+        // Only its pin while typing: the button that leaves the search needs the room.
+        PlacePill(place, compact = focused, Modifier.padding(end = if (focused) 0.dp else PagePadding), onPlace)
         // There is no Back key here to leave the search.
         if (focused) {
             TextButton(
@@ -426,6 +480,59 @@ private fun SearchField(
                     focusManager.clearFocus()
                 },
             ) { Text("Annuler") }
+        }
+    }
+}
+
+/** Where the search looks, beside its field. */
+@Composable
+private fun PlacePill(
+    place: SearchPlace,
+    compact: Boolean,
+    modifier: Modifier,
+    onSelect: (SearchPlace) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val narrowed = place != SearchPlace.ALL
+    val content = if (narrowed) colors.primary else colors.onSurface
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier =
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(CircleShape)
+                    .background(if (narrowed) colors.primary.copy(alpha = 0.2f) else glass(0.1f))
+                    .clickable(onClickLabel = "Où chercher") { expanded = true }
+                    .padding(start = if (compact) 14.dp else 12.dp, end = if (compact) 14.dp else 16.dp),
+        ) {
+            Icon(AppIcons.Place, contentDescription = if (compact) place.label(french = true) else null, tint = content, modifier = Modifier.size(20.dp))
+            if (!compact) Text(place.label(french = true), style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Text(
+                text = "Où chercher",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+            SearchPlace.entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = { Text(entry.label(french = true), fontWeight = if (entry == place) FontWeight.Bold else null) },
+                    onClick = {
+                        expanded = false
+                        onSelect(entry)
+                    },
+                    trailingIcon =
+                        if (entry == place) {
+                            { Icon(AppIcons.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                )
+            }
         }
     }
 }
@@ -552,7 +659,7 @@ private fun AddressRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth().padding(8.dp).roundedClickable(16.dp, onClick).padding(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(8.dp).roundedClickable(16.dp, onClick = onClick).padding(8.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -598,7 +705,7 @@ internal fun ShowRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .roundedClickable(16.dp, onClick)
+                .roundedClickable(16.dp, onClick = onClick)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         PodcastArtwork(show.artwork, 64.dp, 14.dp)
@@ -617,7 +724,7 @@ internal fun ShowRow(
         Column(Modifier.weight(1f).padding(horizontal = if (rank != null) 8.dp else 12.dp)) {
             Text(show.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                text = listOf(show.author, show.theme?.label(french = true).orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+                text = PodcastShelves.caption(show, french = true),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -653,7 +760,7 @@ internal fun CoverCard(
     size: Dp,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.width(size).roundedClickable(18.dp, onClick)) {
+    Column(Modifier.width(size).roundedClickable(18.dp, onClick = onClick)) {
         PodcastArtwork(show.artwork, size, 18.dp)
         Text(
             text = show.title,
@@ -663,7 +770,7 @@ internal fun CoverCard(
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
         )
         Text(
-            text = show.author,
+            text = show.hosts.ifBlank { show.author },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

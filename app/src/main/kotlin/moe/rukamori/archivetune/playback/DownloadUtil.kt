@@ -531,7 +531,7 @@ class DownloadUtil
 
         private val plexDownloadDataSourceFactory = moe.rukamori.archivetune.plex.PlexDataSource.Factory(context)
 
-        private val podcastDownloadDataSourceFactory = PodcastDataSource.Factory()
+        private val podcastDownloadDataSourceFactory = PodcastDataSource.Factory(toKeep = true)
 
         private val deezerDownloadDataSourceFactory =
             CacheDataSource

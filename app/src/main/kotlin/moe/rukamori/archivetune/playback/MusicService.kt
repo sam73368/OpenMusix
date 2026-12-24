@@ -444,7 +444,7 @@ import moe.rukamori.archivetune.radio.RadioStreamResolver
 import moe.rukamori.archivetune.podcast.PODCAST_MEDIA_ID_SCHEME
 import moe.rukamori.archivetune.podcast.PodcastDataSource
 import moe.rukamori.archivetune.podcast.isPodcastMediaId
-import moe.rukamori.archivetune.podcast.podcastAudioUrl
+import moe.rukamori.archivetune.podcast.PodcastNetwork
 import moe.rukamori.archivetune.radio.isRadioMediaId
 import moe.rukamori.archivetune.utils.isLowDataModeActive
 import moe.rukamori.archivetune.utils.reportException
@@ -9514,7 +9514,8 @@ class MusicService :
             return mediaItem.buildUpon().setUri(streamUrl).build()
         }
         if (mediaItem.mediaId.isPodcastMediaId()) {
-            return mediaItem.buildUpon().setUri(podcastAudioUrl(mediaItem.mediaId)).build()
+            val audio = runCatching { PodcastNetwork.audioAddress(mediaItem.mediaId) }.getOrNull() ?: return mediaItem
+            return mediaItem.buildUpon().setUri(audio).build()
         }
         if (castMediaId.isPlexMediaId() || uri.scheme.equals(moe.rukamori.archivetune.plex.PLEX_MEDIA_ID_SCHEME, true)) {
             val plexId = if (castMediaId.isPlexMediaId()) castMediaId else uri.toString()
@@ -12827,7 +12828,9 @@ class MusicService :
                 ) {
                     // Live radio (and its HLS playlists/segments): uncached, never through the song resolver.
                     radioFactory
-                } else if (normalizedScheme == PODCAST_MEDIA_ID_SCHEME) {
+                } else if (normalizedScheme == PODCAST_MEDIA_ID_SCHEME ||
+                    (normalizedScheme == "https" && PodcastNetwork.isStreamHost(dataSpec.uri.host))
+                ) {
                     podcastFactory
                 } else if (normalizedScheme == "telegram") {
                     telegramFactory

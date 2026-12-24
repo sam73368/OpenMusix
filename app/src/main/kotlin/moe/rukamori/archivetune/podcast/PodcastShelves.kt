@@ -58,12 +58,56 @@ object PodcastShelves {
             }.take(count)
     }
 
+    /** Episodes started and not finished, the last one heard first. One taken off the list ([hidden], at what time) comes back once it is played again. */
+    fun toResume(
+        recents: List<PodcastEpisodeRef>,
+        progress: Map<String, EpisodeProgress>,
+        hidden: Map<String, Long>,
+        count: Int,
+    ): List<PodcastEpisodeRef> =
+        recents
+            .filter { episode -> progress[episode.id]?.let { !it.finished && it.updatedAt > (hidden[episode.id] ?: 0L) } == true }
+            .take(count)
+
+    /** Popular shows in the themes the person listens to, one theme after the other. The most popular ones when nothing is known. */
+    fun suggestions(
+        shows: List<PodcastShow>,
+        followed: List<PodcastShow>,
+        recents: List<PodcastEpisodeRef>,
+        count: Int,
+    ): List<PodcastShow> {
+        val mine = followed.mapTo(HashSet()) { it.id }.also { ids -> recents.mapTo(ids) { it.showId } }
+        val weights = HashMap<String, Int>()
+        (shows.filter { it.id in mine } + followed)
+            .distinctBy { it.id }
+            .forEach { show -> show.themes.forEachIndexed { index, theme -> weights[theme] = (weights[theme] ?: 0) + if (index == 0) 2 else 1 } }
+        val others = shows.filter { it.id !in mine && it.artwork.isNotBlank() }
+        val liked = weights.entries.sortedByDescending { it.value }.take(3).map { (theme, _) -> others.filter { it.themes.firstOrNull() == theme } }
+        val inTurn = (0 until count).flatMap { rank -> liked.mapNotNull { it.getOrNull(rank) } }
+        return (inTurn + others).distinctBy { it.id }.take(count)
+    }
+
     /** Every theme found in the list, the fullest first. A show counts in each of its themes. */
     fun themes(shows: List<PodcastShow>): List<ThemeCount> =
         PodcastTheme.entries
             .map { theme -> ThemeCount(theme, shows.count { theme.name in it.themes }) }
             .filter { it.count > 0 }
             .sortedByDescending { it.count }
+
+    /** The line under a title: who makes it, then what it is. */
+    fun caption(
+        show: PodcastShow,
+        french: Boolean,
+    ): String =
+        if (show.isBook) {
+            listOf(show.author, show.genre, PodcastTexts.duration(show.durationSec))
+        } else {
+            listOf(show.hosts.ifBlank { show.author }, show.theme?.label(french).orEmpty())
+        }.filter { it.isNotBlank() }.joinToString(" · ")
+
+    /** Kinds of books, the fullest first. */
+    fun genres(books: List<PodcastShow>): List<Pair<String, Int>> =
+        books.groupingBy { it.genre }.eachCount().toList().sortedByDescending { it.second }
 
     fun arranged(
         shows: List<PodcastShow>,

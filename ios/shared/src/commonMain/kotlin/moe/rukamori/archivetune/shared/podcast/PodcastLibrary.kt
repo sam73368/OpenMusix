@@ -13,6 +13,7 @@ import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
 import moe.rukamori.archivetune.shared.player.PlayerController
+import kotlin.time.Clock
 
 /** Followed shows and the last episodes played. */
 class PodcastLibrary(
@@ -26,6 +27,11 @@ class PodcastLibrary(
 
     private val _area = MutableStateFlow(PodcastArea.entries.firstOrNull { it.name == storage.get(AREA_KEY) } ?: PodcastArea.QUEBEC)
     val area: StateFlow<PodcastArea> = _area.asStateFlow()
+
+    private val _place = MutableStateFlow(SearchPlace.named(storage.get(PLACE_KEY)))
+
+    /** Where the search looks: it stays as it was chosen. */
+    val place: StateFlow<SearchPlace> = _place.asStateFlow()
 
     private val _searches = MutableStateFlow(PodcastLists.decodeSearches(storage.get(SEARCHES_KEY).orEmpty()))
 
@@ -56,15 +62,65 @@ class PodcastLibrary(
         storage.set(RECENTS_KEY, PodcastLists.encodeEpisodes(_recents.value))
     }
 
+    private val _later = MutableStateFlow(PodcastLists.decodeEpisodes(storage.get(LATER_KEY).orEmpty()))
+
+    /** Episodes kept for later, in the order they were added. */
+    val later: StateFlow<List<PodcastEpisodeRef>> = _later.asStateFlow()
+
+    private val _hidden = MutableStateFlow(PodcastLists.decodeTimes(storage.get(HIDDEN_KEY).orEmpty()))
+
+    /** When each episode was taken off "Reprendre l'écoute". */
+    val hidden: StateFlow<Map<String, Long>> = _hidden.asStateFlow()
+
+    fun toggleLater(episode: PodcastEpisodeRef) {
+        val others = _later.value.filterNot { it.id == episode.id }
+        val added = others.size == _later.value.size
+        // One already heard is wanted again.
+        if (added && PodcastStore.shared.progress.value[episode.id]?.finished == true) PodcastStore.shared.setFinished(episode, false)
+        _later.value = if (added) others + episode else others
+        storage.set(LATER_KEY, PodcastLists.encodeEpisodes(_later.value))
+    }
+
+    fun hide(episodeId: String) {
+        _hidden.value =
+            (_hidden.value + (episodeId to Clock.System.now().toEpochMilliseconds()))
+                .entries
+                .sortedByDescending { it.value }
+                .take(MAX_HIDDEN)
+                .associate { it.key to it.value }
+        storage.set(HIDDEN_KEY, PodcastLists.encodeTimes(_hidden.value))
+    }
+
+    /** Takes one episode off the history. */
+    fun forget(episodeId: String) {
+        _recents.value = _recents.value.filterNot { it.id == episodeId }
+        storage.set(RECENTS_KEY, PodcastLists.encodeEpisodes(_recents.value))
+    }
+
+    /** What is still to finish stays: it is not on the history's list. */
+    fun clearHistory(kept: List<PodcastEpisodeRef>) {
+        _recents.value = kept
+        storage.set(RECENTS_KEY, PodcastLists.encodeEpisodes(kept))
+    }
+
     fun chooseArea(area: PodcastArea) {
         _area.value = area
         storage.set(AREA_KEY, area.name)
+    }
+
+    fun choosePlace(place: SearchPlace) {
+        _place.value = place
+        storage.set(PLACE_KEY, place.name)
     }
 
     companion object {
         const val FOLLOWS_KEY = "openmusix.podcast.follows.v1"
         const val RECENTS_KEY = "openmusix.podcast.recents.v1"
         const val AREA_KEY = "openmusix.podcast.area.v1"
+        const val LATER_KEY = "openmusix.podcast.later.v1"
+        const val HIDDEN_KEY = "openmusix.podcast.hidden.v1"
+        private const val MAX_HIDDEN = 60
+        const val PLACE_KEY = "openmusix.podcast.place.v1"
         const val SEARCHES_KEY = "openmusix.podcast.searches.v1"
 
         var shared: PodcastLibrary = PodcastLibrary(InMemoryStorage())

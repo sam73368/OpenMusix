@@ -40,6 +40,11 @@ data class PodcastUiState(
     val canLoadMore: Boolean,
     /** Last one first; empty when the show is not cut in seasons. */
     val seasons: ImmutableList<PodcastSeason> = ImmutableList.of(),
+    /** Told from its first episode: that is where the list and the play button start. */
+    val serial: Boolean = false,
+    val isBook: Boolean = false,
+    /** Length of the whole book. */
+    val lengthText: String? = null,
 )
 
 @Immutable

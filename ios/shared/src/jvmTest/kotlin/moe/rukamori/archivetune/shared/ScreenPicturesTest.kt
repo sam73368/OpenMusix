@@ -49,6 +49,7 @@ import moe.rukamori.archivetune.shared.podcast.PodcastArea
 import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.podcast.PodcastsModel
+import moe.rukamori.archivetune.shared.podcast.SearchPlace
 import moe.rukamori.archivetune.shared.podcast.ShowsState
 import moe.rukamori.archivetune.shared.podcast.toSongItem
 import moe.rukamori.archivetune.shared.theme.AppFont
@@ -131,6 +132,8 @@ class ScreenPicturesTest {
     }
 
     private val folder = File("build/screens").apply { mkdirs() }
+
+    /** At the size of the sheet: a few dozen whole screens do not fit in memory. */
     private val pictures = mutableListOf<BufferedImage>()
 
     private fun SkikoComposeUiTest.settle(steps: Int) =
@@ -150,7 +153,9 @@ class ScreenPicturesTest {
         val flat = BufferedImage(drawn.width, drawn.height, BufferedImage.TYPE_INT_RGB)
         flat.createGraphics().drawImage(drawn, 0, 0, null)
         ImageIO.write(flat, "png", File(folder, "${pictures.size.toString().padStart(2, '0')}-$name.png"))
-        pictures += flat
+        val small = BufferedImage(WIDTH - GAP, HEIGHT - GAP, BufferedImage.TYPE_INT_RGB)
+        small.createGraphics().drawImage(flat.getScaledInstance(small.width, small.height, Image.SCALE_AREA_AVERAGING), 0, 0, null)
+        pictures += small
     }
 
     private fun SkikoComposeUiTest.tapText(text: String) = onAllNodesWithText(text).onFirst().performClick()
@@ -164,8 +169,7 @@ class ScreenPicturesTest {
         val sheet = BufferedImage(COLUMNS * WIDTH, rows * HEIGHT, BufferedImage.TYPE_INT_RGB)
         val canvas = sheet.createGraphics()
         pictures.forEachIndexed { index, picture ->
-            val small = picture.getScaledInstance(WIDTH - GAP, HEIGHT - GAP, Image.SCALE_AREA_AVERAGING)
-            canvas.drawImage(small, index % COLUMNS * WIDTH, index / COLUMNS * HEIGHT, null)
+            canvas.drawImage(picture, index % COLUMNS * WIDTH, index / COLUMNS * HEIGHT, null)
         }
         ImageIO.write(sheet, "jpg", File(folder, "sheet.jpg"))
     }
@@ -231,7 +235,25 @@ class ScreenPicturesTest {
             }
             picture("balado-saisons-suite", steps = 40) { onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeUp() } }
             tapBack()
+            picture("balados-lieu", steps = 160) {
+                runOnUiThread {
+                    PodcastLibrary.shared.choosePlace(SearchPlace.QUEBEC)
+                    PodcastsModel.shared.onQueryChange("libraire")
+                }
+            }
+            picture("livre-audio", steps = 100) { onAllNodesWithText("Le libraire", substring = true).onFirst().performClick() }
+            tapBack()
+            runOnUiThread { PodcastsModel.shared.onQueryChange("convictions") }
+            settle(160)
+            picture("balado-histoire", steps = 100) { onAllNodesWithText("Convictions", substring = true).onFirst().performClick() }
+            tapBack()
             runOnUiThread { PodcastsModel.shared.onQueryChange("") }
+            picture("livres-audio", steps = 60) {
+                runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(PODCAST_SHELVES) }
+                settle(20)
+                onAllNodesWithText("Tout voir").onLast().performClick()
+            }
+            tapBack()
             picture("balados-suite", steps = 40) { runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(PODCAST_SHELVES) } }
             val shows = (PodcastsModel.shared.featured.value as? ShowsState.Loaded)?.shows.orEmpty()
             println("screen podcasts: ${shows.size} shows, ${shows.take(5).map { it.title }}")
@@ -256,6 +278,14 @@ class ScreenPicturesTest {
                     }
                 }
             }
+            picture("balados-plus-tard", steps = 40) {
+                runOnUiThread { PodcastsModel.shared.newEpisodes.value.drop(2).take(2).forEach(PodcastLibrary.shared::toggleLater) }
+            }
+            picture("balados-menu", steps = 40) { onAllNodesWithContentDescription("Plus d'options").onFirst().performClick() }
+            picture("balados-retire", steps = 40) { tapText("Retirer de « Reprendre l'écoute »") }
+            picture("balados-historique", steps = 60) { runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(LAST) } }
+            runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(0) }
+            settle(20)
             picture("balado", steps = 100) { tapText(shows.first().title) }
             tapBack()
             picture("radio", steps = 60) { tapTab("Radio") }
@@ -317,6 +347,9 @@ class ScreenPicturesTest {
         const val COLUMNS = 6
         const val GAP = 8
         const val SAMPLE = 48
+
+        /** Past the end of any list. */
+        const val LAST = 500
         const val DRAG_STEPS = 12
         const val DRAG_STEP = 30f
         const val STEP_MS = 50L

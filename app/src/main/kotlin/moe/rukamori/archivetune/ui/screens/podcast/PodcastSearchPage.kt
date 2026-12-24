@@ -54,6 +54,8 @@ internal data class SearchChoice(
     /** Null until they choose: the shows, unless only episodes were found. */
     val episodes: Boolean? = null,
     val theme: PodcastTheme? = null,
+    /** Only the audiobooks. */
+    val books: Boolean = false,
 )
 
 /** Shown while the empty field is being typed in. */
@@ -135,7 +137,10 @@ internal fun LazyListScope.searchResults(
     returnTo: MutableState<String?>,
     onChoice: (SearchChoice) -> Unit,
     onRetry: () -> Unit,
+    /** Null when the search already looks everywhere. */
+    onEverywhere: (() -> Unit)?,
     onPlay: (PodcastEpisodeRef) -> Unit,
+    onChoose: (EpisodeChoice) -> Unit,
     actions: DiscoverActions,
 ) {
     if (results.isEmpty) {
@@ -143,7 +148,7 @@ internal fun LazyListScope.searchResults(
             when {
                 results.searching -> RowSkeletons(6)
                 results.failed -> LoadFailed(onRetry)
-                else -> NothingFound(query)
+                else -> NothingFound(query, tv, onEverywhere)
             }
         }
         return
@@ -173,18 +178,28 @@ internal fun LazyListScope.searchResults(
     val themes = if (episodesShown) emptyList() else PodcastShelves.themes(results.shows).take(MAX_THEME_FILTERS)
     // A theme the new letters no longer find would hide every show.
     val theme = choice.theme?.takeIf { wanted -> themes.any { it.theme == wanted } }
+    val bookCount = results.shows.count { it.isBook }
+    val books = choice.books && bookCount > 0
     item(key = "results_choices", contentType = "choices") {
         LazyRow(
             contentPadding = PaddingValues(horizontal = PagePadding, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "shows") {
-                Pill(!episodesShown && theme == null, "${stringResource(R.string.podcasts_tab)} ${results.shows.size}", tv) {
+                val label = stringResource(if (bookCount > 0) R.string.podcasts_filter_all else R.string.podcasts_tab)
+                Pill(!episodesShown && theme == null && !books, "$label ${results.shows.size}", tv) {
                     onChoice(SearchChoice(episodes = false))
                 }
             }
             item(key = "episodes") {
                 Pill(episodesShown, "${stringResource(R.string.episodes)} ${results.episodes.size}", tv) { onChoice(SearchChoice(episodes = true)) }
+            }
+            if (bookCount > 0) {
+                item(key = "books") {
+                    Pill(!episodesShown && books, "${stringResource(R.string.podcasts_books)} $bookCount", tv) {
+                        onChoice(SearchChoice(episodes = false, books = episodesShown || !books))
+                    }
+                }
             }
             if (themes.size > 1) {
                 items(themes, key = { it.theme.name }) { entry ->
@@ -223,6 +238,7 @@ internal fun LazyListScope.searchResults(
                 playing = isPlaying && nowPlayingId == episode.id,
                 current = nowPlayingId == episode.id,
                 tv = tv,
+                onMore = { onChoose(EpisodeChoice(episode)) },
                 onClick = { onPlay(episode) },
             )
         }
@@ -231,7 +247,12 @@ internal fun LazyListScope.searchResults(
     if (results.shows.isEmpty() && !results.searching) {
         item(key = "results_no_show", contentType = "message") { Message(R.string.podcasts_nothing_found) }
     }
-    val shown = if (theme == null) results.shows else results.shows.filter { theme.name in it.themes }
+    val shown =
+        when {
+            books -> results.shows.filter { it.isBook }
+            theme != null -> results.shows.filter { theme.name in it.themes }
+            else -> results.shows
+        }
     items(shown, key = { "results_${it.id}" }, contentType = { "show" }) { show ->
         Box(Modifier.padding(horizontal = PagePadding - 8.dp)) {
             ShowRow(
@@ -250,7 +271,11 @@ internal fun LazyListScope.searchResults(
 }
 
 @Composable
-private fun NothingFound(query: String) {
+private fun NothingFound(
+    query: String,
+    tv: Boolean,
+    onEverywhere: (() -> Unit)?,
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -274,6 +299,9 @@ private fun NothingFound(query: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (onEverywhere != null) {
+            Pill(true, stringResource(R.string.podcasts_search_everywhere), tv, icon = R.drawable.search, onClick = onEverywhere)
+        }
     }
 }
 

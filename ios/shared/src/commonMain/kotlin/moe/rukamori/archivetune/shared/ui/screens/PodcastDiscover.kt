@@ -86,6 +86,7 @@ import kotlin.time.Clock
 
 private const val FEATURED_COUNT = 6
 private const val RECENT_COUNT = 12
+private const val BOOK_COUNT = 15
 private const val THEME_ROWS = 4
 private val ThemeTileWidth = 164.dp
 
@@ -106,6 +107,7 @@ internal object Collections {
 
     /** Every show too, the last updated first. */
     const val RECENT = "recent"
+    const val BOOKS = "books"
     private const val THEME = "theme:"
     private const val PUBLISHER = "publisher:"
 
@@ -121,6 +123,7 @@ internal object Collections {
 
 internal fun LazyListScope.discover(
     state: ShowsState,
+    books: List<PodcastShow>,
     area: PodcastArea,
     followedIds: Set<String>,
     fetching: String?,
@@ -172,6 +175,22 @@ internal fun LazyListScope.discover(
                 onToggleFollow = { actions.toggleFollow(show) },
                 onClick = { actions.open(show) },
             )
+        }
+    }
+
+    if (books.isNotEmpty()) {
+        item(key = "books_title", contentType = "title") {
+            SectionTitle("Livres audio", details = "Gratuits sur OHdio", onSeeAll = { actions.openCollection(Collections.BOOKS) })
+        }
+        item(key = "books", contentType = "covers") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(books.take(BOOK_COUNT), key = { it.id }) { show ->
+                    CoverCard(show, 132.dp) { actions.open(show) }
+                }
+            }
         }
     }
 
@@ -354,14 +373,14 @@ private fun FeaturedCard(
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
-                    text = show.author,
+                    text = show.hosts.ifBlank { show.author },
                     style = MaterialTheme.typography.bodySmall,
                     color = OnTile.copy(alpha = 0.76f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    CardButton("Écouter le plus récent", OnTile, onPlay) {
+                    CardButton("Écouter", OnTile, onPlay) {
                         if (loading) {
                             CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
                         } else {
@@ -586,11 +605,14 @@ internal fun CollectionPage(
     actions: DiscoverActions,
 ) {
     val shows = (state as? ShowsState.Loaded)?.shows.orEmpty()
-    // A theme is cut by publisher, everything else by theme.
+    // A theme is cut by publisher, books by kind, everything else by theme.
     val byPublisher = Collections.theme(collection) != null
+    val books = collection == Collections.BOOKS
     val filters =
         remember(shows, byPublisher) {
-            if (byPublisher) {
+            if (books) {
+                PodcastShelves.genres(shows).map { (genre, count) -> ShowFilter(genre, genre, count) }
+            } else if (byPublisher) {
                 PodcastShelves.publishers(shows, area).map { ShowFilter(it.name, it.name, it.shows.size) }
             } else {
                 PodcastShelves.themes(shows).map { ShowFilter(it.theme.name, it.theme.label(french = true), it.count) }
@@ -610,7 +632,14 @@ internal fun CollectionPage(
             val kept =
                 when (val wanted = filter) {
                     null -> shows
-                    else -> shows.filter { if (byPublisher) PodcastShelves.publisherName(it.author, area) == wanted else wanted in it.themes }
+                    else ->
+                        shows.filter {
+                            when {
+                                books -> it.genre == wanted
+                                byPublisher -> PodcastShelves.publisherName(it.author, area) == wanted
+                                else -> wanted in it.themes
+                            }
+                        }
                 }
             PodcastShelves.arranged(kept, sort)
         }
@@ -621,7 +650,7 @@ internal fun CollectionPage(
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-            CollectionHeader(title, shows, onBack)
+            CollectionHeader(title, shows, books, onBack)
         }
         if (shows.size > 1) {
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }, contentType = "filters") {
@@ -698,6 +727,7 @@ private fun SortPill(
 private fun CollectionHeader(
     title: String,
     shows: List<PodcastShow>,
+    books: Boolean,
     onBack: () -> Unit,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -720,7 +750,7 @@ private fun CollectionHeader(
                 )
                 if (shows.isNotEmpty()) {
                     Text(
-                        text = showCount(shows.size),
+                        text = if (books) "${shows.size} livre${if (shows.size > 1) "s" else ""} audio" else showCount(shows.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),

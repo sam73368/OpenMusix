@@ -14,6 +14,6 @@ fun podcastRoute(showId: String): String = "podcast/${Uri.encode(Uri.encode(show
 fun albumRoute(albumId: String): String =
     if (albumId.isPodcastFeedId()) podcastRoute(albumId) else "album/$albumId"
 
-/** What sharing a song sends: the audio file for an episode, else its YouTube Music page. */
+/** What sharing a song sends: the audio file for an episode (its page on OHdio), else its YouTube Music page. */
 fun songLink(mediaId: String): String =
-    if (mediaId.isPodcastMediaId()) podcastAudioUrl(mediaId) else "https://music.youtube.com/watch?v=$mediaId"
+    if (mediaId.isPodcastMediaId()) podcastAudioUrl(mediaId).let { if (Ohdio.isPage(it)) Ohdio.publicPage(it) else it } else "https://music.youtube.com/watch?v=$mediaId"

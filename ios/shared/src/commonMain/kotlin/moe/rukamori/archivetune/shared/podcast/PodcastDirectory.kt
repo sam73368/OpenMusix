@@ -49,6 +49,7 @@ object PodcastLists {
     private val shows = ListSerializer(PodcastShow.serializer())
     private val episodes = ListSerializer(PodcastEpisodeRef.serializer())
     private val texts = ListSerializer(String.serializer())
+    private val times = MapSerializer(String.serializer(), Long.serializer())
 
     fun decodeShows(raw: String): List<PodcastShow> =
         if (raw.isBlank()) emptyList() else runCatching { json.decodeFromString(shows, raw) }.getOrDefault(emptyList())
@@ -74,6 +75,11 @@ object PodcastLists {
         current: List<PodcastEpisodeRef>,
         episode: PodcastEpisodeRef,
     ): List<PodcastEpisodeRef> = (listOf(episode) + current.filterNot { it.id == episode.id }).take(MAX_RECENTS)
+
+    fun decodeTimes(raw: String): Map<String, Long> =
+        if (raw.isBlank()) emptyMap() else runCatching { json.decodeFromString(times, raw) }.getOrDefault(emptyMap())
+
+    fun encodeTimes(value: Map<String, Long>): String = json.encodeToString(times, value)
 
     fun decodeSearches(raw: String): List<String> =
         if (raw.isBlank()) emptyList() else runCatching { json.decodeFromString(texts, raw) }.getOrDefault(emptyList())
@@ -128,6 +134,11 @@ class PodcastDirectory(
         val episodes: List<PodcastEpisodeRef>,
     )
 
+    private class Audio(
+        val readAt: Long,
+        val address: String,
+    )
+
     private class ReadFeed(
         val readAt: Long,
         val feed: PodcastFeed,
@@ -135,9 +146,12 @@ class PodcastDirectory(
 
     private val json = Json { ignoreUnknownKeys = true }
     private val latestSerializer = MapSerializer(String.serializer(), Latest.serializer())
-    private val listLock = Mutex()
+    private val mapLock = Mutex()
     private val lists = HashMap<String, StoredList>()
+    private val listLocks = HashMap<String, Mutex>()
     private var recalled = false
+    private val audioLock = Mutex()
+    private val audios = LinkedHashMap<String, Audio>()
     private val feedLock = Mutex()
     private val feeds = LinkedHashMap<String, ReadFeed>()
     private val latestLock = Mutex()
@@ -145,10 +159,11 @@ class PodcastDirectory(
     private val answersLock = Mutex()
     private val showAnswers = LinkedHashMap<String, List<PodcastShow>>()
     private val episodeAnswers = LinkedHashMap<String, List<PodcastEpisodeRef>>()
-    private val _known = MutableStateFlow<List<PodcastShow>>(emptyList())
+    private var lastOhdio: Pair<String, Ohdio.Answers>? = null
+    private val _known = MutableStateFlow<Map<SearchPlace, List<PodcastShow>>>(emptyMap())
 
-    /** Every show of the lists read so far: the search finds them without the network. */
-    val known: StateFlow<List<PodcastShow>> = _known.asStateFlow()
+    /** The shows and books of the lists read so far, by place: the search finds them without the network. */
+    val known: StateFlow<Map<SearchPlace, List<PodcastShow>>> = _known.asStateFlow()
 
     /** Shows by popularity. For Québec, those of its publishers. Null when nothing could be read. */
     suspend fun chart(
@@ -156,7 +171,14 @@ class PodcastDirectory(
         theme: PodcastTheme?,
     ): List<PodcastShow>? =
         if (area == PodcastArea.QUEBEC) {
-            val all = remembered(QUEBEC_LIST) { quebecShows() }
+            // One of the two is enough for a page.
+            val (feeds, ohdio) =
+                coroutineScope {
+                    val feeds = async { remembered(QUEBEC_LIST) { quebecShows() } }
+                    val ohdio = async { remembered(OHDIO_LIST) { ohdioShows() } }
+                    feeds.await() to ohdio.await()
+                }
+            val all = if (feeds == null && ohdio == null) null else withContext(Dispatchers.Default) { Ohdio.merged(feeds.orEmpty(), ohdio.orEmpty()) }
             if (theme == null) all else all?.filter { theme.name in it.themes }
         } else {
             remembered(chartName(area, theme)) {
@@ -166,6 +188,25 @@ class PodcastDirectory(
                 val byId = found.orEmpty().associateBy { it.collectionId }
                 ids.mapNotNull { byId[it]?.show?.copy(charted = true) }.distinctBy { it.id }
             }
+        }
+
+    /** Free audiobooks, the most popular ones first. Null when they could not be read. */
+    suspend fun books(): List<PodcastShow>? =
+        remembered(BOOKS_LIST) {
+            val pages = ohdioLists(Ohdio.bookPages)
+            // The second page has them all.
+            val all = pages.last() ?: return@remembered null
+            (pages.first().orEmpty() + all.sortedByDescending { it.updatedAt }).filter { it.isBook }.distinctBy { it.id }
+        }
+
+    private suspend fun ohdioShows(): List<PodcastShow>? {
+        val pages = ohdioLists(Ohdio.showPages)
+        return if (pages.any { it == null }) null else pages.filterNotNull().flatten().distinctBy { it.id }
+    }
+
+    private suspend fun ohdioLists(addresses: List<String>): List<List<PodcastShow>?> =
+        coroutineScope {
+            addresses.map { address -> async { text(address)?.let { page -> withContext(Dispatchers.Default) { Ohdio.parseShows(page) } } } }.awaitAll()
         }
 
     private suspend fun quebecShows(): List<PodcastShow>? {
@@ -206,33 +247,92 @@ class PodcastDirectory(
 
     /** The main lists kept from an earlier visit, for the search. Asks nothing to the network. */
     suspend fun recallLists() {
-        // Not while a list is being read: the search does not wait for the network.
-        if (!listLock.tryLock()) return
-        try {
+        mapLock.withLock {
             if (recalled) return
             recalled = true
-            (listOf(QUEBEC_LIST) + PodcastArea.entries.map { chartName(it, null) }).forEach { stored(it) }
-        } finally {
-            listLock.unlock()
+            (listOf(QUEBEC_LIST, OHDIO_LIST, BOOKS_LIST) + PodcastArea.entries.map { chartName(it, null) }).forEach { stored(it) }
         }
     }
 
-    /** Shows of the catalog for [term], in its order. Null when it does not answer. */
+    /** Shows of the catalogs for [term], in their order. Null when none answers. */
     suspend fun search(
         term: String,
-        area: PodcastArea,
+        place: SearchPlace,
     ): List<PodcastShow>? =
-        answer(showAnswers, "${area.storeCountry} $term") {
-            text(PodcastCatalog.searchUrl(term, area.storeCountry))?.let(PodcastCatalog::parseShows)?.map { it.show }
+        answer(showAnswers, "${place.name} $term") {
+            // Few of the world's answers are from Québec: more are read to find them.
+            val limit = if (place == SearchPlace.QUEBEC) 200 else 50
+            coroutineScope {
+                val ohdio = async { if (place.hasOhdio) ohdioAnswers(term)?.shows else null }
+                val catalogs =
+                    place.countries
+                        .map { country ->
+                            async { text(PodcastCatalog.searchUrl(term, country, limit = limit))?.let(PodcastCatalog::parseShows)?.map { it.show } }
+                        }.awaitAll()
+                        .map { shows -> shows?.filter { inPlace(it.id, it.author, place) } }
+                val answers = (listOf(ohdio.await()) + catalogs).filterNotNull()
+                if (answers.isEmpty()) null else inTurn(answers).distinctBy { it.id }
+            }
         }
 
     suspend fun searchEpisodes(
         term: String,
-        area: PodcastArea,
+        place: SearchPlace,
     ): List<PodcastEpisodeRef>? =
-        answer(episodeAnswers, "${area.storeCountry} $term") {
-            text(PodcastCatalog.episodeSearchUrl(term, area.storeCountry))?.let(PodcastCatalog::parseEpisodes)
+        answer(episodeAnswers, "${place.name} $term") {
+            // The countries give nearly the same episodes: one is enough.
+            val limit = if (place == SearchPlace.QUEBEC) 200 else 50
+            val catalog =
+                text(PodcastCatalog.episodeSearchUrl(term, place.countries.first(), limit))
+                    ?.let(PodcastCatalog::parseEpisodes)
+                    ?.filter { inPlace(it.showId, "", place) }
+            val more = if (place.hasOhdio) ohdioAnswers(term)?.episodes else null
+            if (catalog == null && more == null) null else (more.orEmpty() + catalog.orEmpty()).distinctBy { it.id }
         }
+
+    /** Nothing in the catalog says where a show is from: Québec's are those of its publishers. */
+    private fun inPlace(
+        showId: String,
+        author: String,
+        place: SearchPlace,
+    ): Boolean =
+        place != SearchPlace.QUEBEC ||
+            PodcastCatalog.quebecPublishers.any { it.owns(author) } ||
+            _known.value[SearchPlace.QUEBEC].orEmpty().any { it.id == showId }
+
+    /** The first of each list, then the second of each. */
+    private fun <T> inTurn(lists: List<List<T>>): List<T> =
+        (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { rank -> lists.mapNotNull { it.getOrNull(rank) } }
+
+    /** OHdio answers for shows and episodes at once: the second question finds the first one's answer. */
+    private suspend fun ohdioAnswers(term: String): Ohdio.Answers? {
+        if (term.length < MIN_OHDIO_SEARCH) return null
+        lastOhdio?.takeIf { it.first == term }?.let { return it.second }
+        val page = text(Ohdio.searchUrl(term)) ?: return null
+        return withContext(Dispatchers.Default) {
+            Ohdio.parseSearch(page, _known.value[SearchPlace.QUEBEC].orEmpty().mapNotNull { show -> Ohdio.number(show.id)?.let { it to show } }.toMap())
+        }?.also { lastOhdio = term to it }
+    }
+
+    /**
+     * Address that plays [mediaId], null when it cannot be played here. An episode of OHdio is
+     * known by its page: the site says where the audio is, and changes it.
+     */
+    suspend fun audioAddress(mediaId: String): String? {
+        val address = podcastAudioUrl(mediaId)
+        if (!Ohdio.isPage(address)) return address
+        val stream = Ohdio.isStream(mediaId)
+        // The address of a stream is only good for a moment.
+        val life = if (stream) STREAM_LIFE_MS else AUDIO_LIFE_MS
+        audioLock.withLock { audios[mediaId] }?.takeIf { platform.now() - it.readAt < life }?.let { return it.address }
+        val number = Ohdio.mediaNumber(address) ?: text(Ohdio.publicPage(address))?.let(Ohdio::mediaNumberOnPage) ?: return null
+        val found = text(Ohdio.audioRequest(number, stream))?.let(Ohdio::audioAddress) ?: return null
+        audioLock.withLock {
+            audios[mediaId] = Audio(platform.now(), found)
+            while (audios.size > MAX_AUDIOS) audios.remove(audios.keys.first())
+        }
+        return found
+    }
 
     /** The last answers are kept: a letter taken back asks nothing again. */
     private suspend fun <T> answer(
@@ -305,6 +405,12 @@ class PodcastDirectory(
         nowMs: Long,
     ): List<PodcastEpisodeRef>? {
         val oldest = nowMs / 1000L - NEW_EPISODE_SECONDS
+        if (Ohdio.isPage(podcastFeedUrl(show.id))) {
+            // A book does not change.
+            if (show.isBook) return emptyList()
+            val feed = text(podcastFeedUrl(show.id))?.let { page -> withContext(Dispatchers.Default) { Ohdio.parsePage(page)?.let { Ohdio.feed(listOf(it)) } } }
+            return feed?.episodes?.filter { it.publishedAt >= oldest }?.take(MAX_NEW_PER_SHOW)?.map { it.toRef(show.id, feed, show) }
+        }
         // The newest episodes come first, so the start of the feed is enough, except in the rare
         // feeds written the other way round.
         val start = platform.fetch(podcastFeedUrl(show.id), RECENT_FEED_BYTES) ?: return null
@@ -318,8 +424,28 @@ class PodcastDirectory(
     private suspend fun readFeed(
         showId: String,
         maxBytes: Int,
-    ): PodcastFeed? =
-        platform.fetch(podcastFeedUrl(showId), maxBytes)?.let { parsed(it) }
+    ): PodcastFeed? {
+        val address = podcastFeedUrl(showId)
+        return if (Ohdio.isPage(address)) ohdioFeed(address) else platform.fetch(address, maxBytes)?.let { parsed(it) }
+    }
+
+    /** Every season and every page of the show, up to a limit: some have ten thousand episodes. */
+    private suspend fun ohdioFeed(address: String): PodcastFeed? {
+        suspend fun page(url: String) = text(url)?.let { withContext(Dispatchers.Default) { Ohdio.parsePage(it) } }
+        val first = page(address) ?: return null
+        val gate = Semaphore(PARALLEL_READS)
+        return coroutineScope {
+            val seasons = first.otherSeasons.map { (_, url) -> url to async { gate.withPermit { page(url) } } }.map { (url, page) -> url to page.await() }
+            val more =
+                (listOf(address to first) + seasons)
+                    .flatMap { (url, page) -> (2..(page?.pageCount ?: 0)).map { Ohdio.pageUrl(url, it) } }
+                    .take(MAX_OHDIO_PAGES)
+                    .map { url -> async { gate.withPermit { page(url) } } }
+                    .awaitAll()
+            // The next pages of a season are after its first one: they are put together by season, in this order.
+            Ohdio.feed((listOf(first) + seasons.map { it.second } + more).filterNotNull())
+        }
+    }
 
     /** Away from the screen's thread: a feed can weigh several megabytes. */
     private suspend fun parsed(page: PodcastPlatform.Response): PodcastFeed? =
@@ -332,13 +458,13 @@ class PodcastDirectory(
         name: String,
         load: suspend () -> List<PodcastShow>?,
     ): List<PodcastShow>? =
-        listLock.withLock {
-            val stored = stored(name)
+        mapLock.withLock { listLocks.getOrPut(name) { Mutex() } }.withLock {
+            val stored = mapLock.withLock { stored(name) }
             val now = platform.now()
             if (stored != null && now - stored.savedAt < LIST_LIFE_MS) return@withLock stored.shows
             val fresh = load()?.takeIf { it.isNotEmpty() } ?: return@withLock stored?.shows
             val list = StoredList(now, fresh)
-            keep(name, list)
+            mapLock.withLock { keep(name, list) }
             platform.writeCache("podcasts_$name.json", json.encodeToString(StoredList.serializer(), list))
             fresh
         }
@@ -349,12 +475,26 @@ class PodcastDirectory(
                 ?.let { runCatching { json.decodeFromString(StoredList.serializer(), it) }.getOrNull() }
                 ?.also { keep(name, it) }
 
-    private fun keep(
+    private suspend fun keep(
         name: String,
         list: StoredList,
     ) {
         lists[name] = list
-        _known.value = lists.values.flatMap { it.shows }.distinctBy { it.id }
+        // Off the screen's thread: a thousand shows are compared.
+        _known.value =
+            withContext(Dispatchers.Default) {
+                fun charts(area: PodcastArea) = lists.filterKeys { it.startsWith("top_${area.name}_") }.values.flatMap { it.shows }
+                val quebec =
+                    Ohdio.merged(lists[QUEBEC_LIST]?.shows.orEmpty(), lists[OHDIO_LIST]?.shows.orEmpty()) + lists[BOOKS_LIST]?.shows.orEmpty()
+                val places =
+                    mapOf(
+                        SearchPlace.QUEBEC to quebec,
+                        SearchPlace.CANADA to quebec + charts(PodcastArea.CANADA),
+                        SearchPlace.FRANCE to charts(PodcastArea.FRANCE),
+                        SearchPlace.USA to charts(PodcastArea.USA),
+                    )
+                (places + (SearchPlace.ALL to places.values.flatten())).mapValues { (_, shows) -> shows.distinctBy { it.id } }
+            }
     }
 
     private fun chartName(
@@ -364,6 +504,15 @@ class PodcastDirectory(
 
     private companion object {
         const val QUEBEC_LIST = "top_quebec"
+        const val OHDIO_LIST = "ohdio_shows"
+        const val BOOKS_LIST = "ohdio_books"
+
+        /** The site wants three letters. */
+        const val MIN_OHDIO_SEARCH = 3
+        const val MAX_OHDIO_PAGES = 12
+        const val MAX_AUDIOS = 40
+        const val AUDIO_LIFE_MS = 30 * 60_000L
+        const val STREAM_LIFE_MS = 45_000L
         const val MAX_ANSWERS = 40
         const val PARALLEL_READS = 4
         const val CATALOG_BYTES = 6_000_000
@@ -384,7 +533,13 @@ class PodcastDirectory(
 fun podcastCover(
     url: String,
     pixels: Int,
-): String = if ("mzstatic.com" in url) url.replace("600x600", "${pixels}x$pixels") else url
+): String =
+    when {
+        "mzstatic.com" in url -> url.replace("600x600", "${pixels}x$pixels")
+        // Its site only asks for a few widths.
+        "images.radio-canada.ca" in url && pixels <= 300 -> url.replace("w_600", "w_300")
+        else -> url
+    }
 
 fun FeedEpisode.toRef(
     showId: String,

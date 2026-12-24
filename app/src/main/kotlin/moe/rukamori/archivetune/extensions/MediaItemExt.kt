@@ -12,6 +12,7 @@ import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE
+import androidx.media3.common.MimeTypes
 import moe.rukamori.archivetune.db.entities.Song
 import moe.rukamori.archivetune.innertube.models.EpisodeItem
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -21,6 +22,7 @@ import moe.rukamori.archivetune.innertube.models.WatchEndpoint.WatchEndpointMusi
 import moe.rukamori.archivetune.localmedia.LocalMediaUriHeals
 import moe.rukamori.archivetune.models.MediaMetadata
 import moe.rukamori.archivetune.models.toMediaMetadata
+import moe.rukamori.archivetune.podcast.Ohdio
 import moe.rukamori.archivetune.ui.utils.YTThumbQuality
 import moe.rukamori.archivetune.ui.utils.YtimgResizePolicy
 import moe.rukamori.archivetune.ui.utils.buildYTThumbnailUrl
@@ -45,7 +47,9 @@ fun String?.toNotificationArtworkUri() =
         )?.toUri()
 
 private fun MediaItem.Builder.setCacheKeyIfRemote(mediaId: String): MediaItem.Builder {
-    if (!mediaId.isLocalMediaId()) {
+    if (Ohdio.isStream(mediaId)) {
+        setMimeType(MimeTypes.APPLICATION_M3U8)
+    } else if (!mediaId.isLocalMediaId()) {
         setCustomCacheKey(mediaId)
     }
     return this

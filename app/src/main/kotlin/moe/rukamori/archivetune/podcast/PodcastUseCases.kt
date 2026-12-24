@@ -103,6 +103,7 @@ private fun PodcastFeed.toUiState(showId: String): PodcastUiState {
     val french = Locale.getDefault().language == "fr"
     val now = System.currentTimeMillis() / 1000L
     val offset = utcOffsetSec(now)
+    val isBook = Ohdio.isBook(showId)
     val models =
         episodes.map { episode ->
             val ref = episode.toRef(showId, this)
@@ -128,6 +129,9 @@ private fun PodcastFeed.toUiState(showId: String): PodcastUiState {
         isLoadingMore = false,
         canLoadMore = false,
         seasons = ImmutableList.copyOf(PodcastSeasons.of(this)),
+        serial = serial,
+        isBook = isBook,
+        lengthText = if (isBook) PodcastTexts.duration(episodes.sumOf { it.durationSec }).takeIf { it.isNotBlank() } else null,
     )
 }
 

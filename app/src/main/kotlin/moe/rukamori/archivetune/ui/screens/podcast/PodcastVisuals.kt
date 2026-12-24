@@ -10,9 +10,11 @@ package moe.rukamori.archivetune.ui.screens.podcast
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,10 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -87,12 +93,19 @@ internal const val RETURN_FOCUS_DELAY_MS = 250L
 internal val PodcastTheme.tileColor: Color
     get() = Color(0xFF000000L or color.toLong())
 
+/** A repeat of OK while it is held. Left alone, it moves the focus to a button inside of what was held. */
+internal val KeyEvent.isHeldOk: Boolean
+    get() = nativeKeyEvent.repeatCount > 0 && (key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter)
+
 /** Clickable with the remote's focus ring on TV, before the clip that would cut it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Modifier.podcastClickable(
     tv: Boolean,
     corner: Dp,
     onFocus: (() -> Unit)? = null,
+    /** Holding OK too on TV. */
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier {
     val focus = rememberTvFocusState()
@@ -101,11 +114,12 @@ internal fun Modifier.podcastClickable(
             tvFocusRing(focus, corner, 2.dp).onFocusChanged {
                 focus.focused = it.isFocused
                 if (it.isFocused) onFocus?.invoke()
-            }
+            }.onKeyEvent { it.isHeldOk }
         } else {
             this
         }
-    return ringed.clip(RoundedCornerShape(corner)).clickable(onClick = onClick)
+    val rounded = ringed.clip(RoundedCornerShape(corner))
+    return if (onLongClick == null) rounded.clickable(onClick = onClick) else rounded.combinedClickable(onLongClick = onLongClick, onClick = onClick)
 }
 
 /** Takes the focus once, when the page comes back from what was opened here. */

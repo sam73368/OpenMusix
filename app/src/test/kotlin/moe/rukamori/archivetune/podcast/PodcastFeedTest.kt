@@ -361,7 +361,7 @@ class PodcastFeedTest {
     fun searchAnswersBeforeTheCatalog() {
         val directory = PodcastDirectory(FakePlatform(emptyMap(), 0L))
         val steps = ArrayList<PodcastResults>()
-        runBlocking { PodcastSearcher(directory) { 0L }.search("urbania", PodcastArea.QUEBEC, known, emptyList(), emptyList()).collect { steps += it } }
+        runBlocking { PodcastSearcher(directory) { 0L }.search("urbania", SearchPlace.QUEBEC, known, emptyList(), emptyList()).collect { steps += it } }
         assertEquals(listOf("pires"), steps.first().shows.map { it.id })
         assertTrue(steps.first().searching)
         assertTrue(steps.last().failed)
@@ -389,5 +389,153 @@ class PodcastFeedTest {
     fun findsEpisodesWhateverTheAccents() {
         assertTrue(PodcastShelves.matches("quebec elections", "Les Élections au Québec"))
         assertFalse(PodcastShelves.matches("quebec hockey", "Les Élections au Québec"))
+    }
+
+    private fun ohdioPage(data: String) = """<html><script>window._rcState_ = {"pages":{"pages":{"/ohdio/x":{"data":$data}}}};</script></html>"""
+
+    private fun ohdioCards(vararg cards: String) = ohdioPage("""{"superLineup":{"lineups":[{"items":[${cards.joinToString(",")}]}]}}""")
+
+    private val convictions =
+        """{"typename":"CardBalado","title":"Convictions","subtitle":"Simon Coutu","url":"/balados/8367/convictions",""" +
+            """"displayDate":"2026-12-01T10:00:00Z","picture":{"pattern":"https://images.example/w_{width}/{ratio}/c.jpg"},"primaryClassificationTagId":1}"""
+    private val libraire =
+        """{"typename":"CardLivreAudio","title":"Le libraire","subtitle":"Gérard Bessette","kicker":"Livre audio • Roman",""" +
+            """"url":"/livres-audio/105722/le-libraire","duration":{"durationInSeconds":9477}}"""
+
+    @Test
+    fun readsTheListsOfOhdio() {
+        val (show, book) = Ohdio.parseShows(ohdioCards(convictions, libraire, """{"typename":"CardAutre","title":"x","url":"/x"}"""))!!
+        assertEquals("omfeed:https://ici.radio-canada.ca/ohdio/balados/8367/convictions", show.id)
+        assertEquals("Radio-Canada", show.author)
+        assertEquals("Simon Coutu", show.hosts)
+        assertEquals("https://images.example/w_600/1x1/c.jpg", show.artwork)
+        assertFalse(show.isBook)
+        assertTrue(book.isBook)
+        assertTrue(Ohdio.isBook(book.id))
+        assertEquals("Gérard Bessette · Roman · ${PodcastTexts.duration(9477)}", PodcastShelves.caption(book, french = true))
+        assertEquals(listOf("Roman" to 1), PodcastShelves.genres(listOf(book)))
+        assertNull(Ohdio.parseShows("<html>Une autre page</html>"))
+        val known = listOf(show, book)
+        assertEquals(listOf("Convictions"), PodcastSearch.rank("simon coutu", known, emptyList(), emptySet(), 0L).map { it.title })
+        assertEquals(listOf("Le libraire"), PodcastSearch.rank("libraire bessette", known, emptyList(), emptySet(), 0L).map { it.title })
+    }
+
+    @Test
+    fun readsAShowOfOhdioFromItsBeginning() {
+        fun episode(
+            number: Int,
+            date: String,
+        ) = """{"title":"S1 EP$number - Titre","url":"/balados/8367/convictions/$number/titre","mediaIds":["$number"],""" +
+            """"broadcastedFirstTimeAt":"$date","duration":{"durationInSeconds":60}}"""
+
+        fun page(vararg episodes: String) =
+            Ohdio.parsePage(
+                ohdioPage(
+                    """{"program":{"title":"Convictions","subtitle":"Simon Coutu","summary":"<p>Une enquête {fermée}.</p>","canonicalUrl":"/balados/8367/convictions"},""" +
+                        """"episodes":[${episodes.joinToString(",")}],"pagination":{"totalCount":60,"pageSize":50}}""",
+                ),
+            )!!
+        val story = page(episode(1, "2026-01-01T10:00:00Z"), episode(2, "2026-01-08T10:00:00Z"))
+        assertEquals(2, story.pageCount)
+        val feed = Ohdio.feed(listOf(story))!!
+        assertTrue(feed.serial)
+        assertEquals("Simon Coutu\nUne enquête {fermée}.", feed.description)
+        assertEquals(listOf(2, 1), feed.episodes.map { it.number })
+        val id = feed.episodes.last().mediaId
+        assertEquals("ompod:https://ici.radio-canada.ca/ohdio/balados/8367/convictions/1/titre?idMedia=1", id)
+        assertEquals("1", Ohdio.mediaNumber(podcastAudioUrl(id)))
+        assertFalse(Ohdio.isStream(id))
+        assertFalse(Ohdio.feed(listOf(page(episode(2, "2026-01-08T10:00:00Z"), episode(1, "2026-01-01T10:00:00Z"))))!!.serial)
+    }
+
+    @Test
+    fun readsABookOfOhdio() {
+        fun part(number: Int) = """{"title":"Partie $number","playlistItemId":{"mediaId":"$number"},"duration":{"durationInSeconds":100}}"""
+        val page =
+            ohdioPage(
+                """{"typename":"AudioBook","canonicalUrl":"/livres-audio/105722/le-libraire","header":{"title":"Le libraire","subtitle":"Gérard Bessette"},""" +
+                    """"description":{"title":"Renaud Paradis"},"content":{"contentDetail":{"items":[${part(1)},${part(2)}]}}}""",
+            )
+        val feed = Ohdio.feed(listOf(Ohdio.parsePage(page)!!))!!
+        assertTrue(feed.serial)
+        assertEquals("Lu par Renaud Paradis", feed.description)
+        assertEquals(listOf("Partie 2", "Partie 1"), feed.episodes.map { it.title })
+    }
+
+    @Test
+    fun findsTheAudioOfOhdio() {
+        assertEquals("https://a.example/1.mp4", Ohdio.audioAddress("""{"url":"https://a.example/1.mp4","errorCode":0}"""))
+        assertNull(Ohdio.audioAddress("""{"url":null,"errorCode":1}"""))
+        assertNull(Ohdio.audioAddress("<html>"))
+        val id = "ompod:https://ici.radio-canada.ca/ohdio/balados/1/a/2/b?idMedia=77"
+        val answers = mapOf(Ohdio.audioRequest("77", stream = false) to """{"url":"https://a.example/77.mp4","errorCode":0}""")
+        val directory = PodcastDirectory(FakePlatform(answers, 0L))
+        runBlocking {
+            assertEquals("https://a.example/77.mp4", directory.audioAddress(id))
+            assertNull(directory.audioAddress("$id&hls=1"))
+            assertEquals("https://b.example/x.mp3", directory.audioAddress("ompod:https://b.example/x.mp3"))
+        }
+    }
+
+    @Test
+    fun putsOhdioAmongTheShowsOfQuebec() {
+        fun show(
+            id: String,
+            title: String,
+            author: String,
+            charted: Boolean = false,
+        ) = PodcastShow(id, title, author, charted = charted)
+        val feeds = listOf(show("a", "Convictions", "Radio-Canada", charted = true), show("b", "Autre", "QUB"), show("c", "Partagé", "Studio"))
+        val ohdio = listOf(show("o1", "Convictions", "Radio-Canada"), show("o2", "Partagé", "OHdio"), show("o3", "Seul", "Radio-Canada"))
+        val merged = Ohdio.merged(feeds, ohdio)
+        // Radio-Canada's comes from OHdio with its place, the others keep their own feed.
+        assertEquals(listOf("o1", "b", "c", "o3"), merged.map { it.id })
+        assertTrue(merged.first().charted)
+    }
+
+    @Test
+    fun remembersWhereToSearch() {
+        assertEquals(SearchPlace.QUEBEC, SearchPlace.named("QUEBEC"))
+        assertEquals(SearchPlace.ALL, SearchPlace.named(null))
+        assertEquals(SearchPlace.ALL, SearchPlace.entries.last().next)
+        assertFalse(SearchPlace.FRANCE.hasOhdio)
+    }
+
+    @Test
+    fun resumesWhatWasNotTakenOff() {
+        fun heard(
+            finished: Boolean,
+            at: Long,
+        ) = EpisodeProgress(60_000L, 600_000L, finished, at)
+        val recents = listOf("new", "done", "hidden", "back").map { PodcastEpisodeRef(it, it, "", "") }
+        val progress = mapOf("new" to heard(false, 5L), "done" to heard(true, 5L), "hidden" to heard(false, 5L), "back" to heard(false, 9L))
+        val hidden = PodcastLists.decodeTimes(PodcastLists.encodeTimes(mapOf("hidden" to 7L, "back" to 7L)))
+        assertEquals(listOf("new", "back"), PodcastShelves.toResume(recents, progress, hidden, 9).map { it.id })
+        assertTrue(PodcastLists.decodeTimes("").isEmpty())
+    }
+
+    @Test
+    fun suggestsShowsLikeTheFollowedOnes() {
+        fun show(
+            id: String,
+            theme: PodcastTheme,
+        ) = PodcastShow(id, id, artwork = "https://a.example/$id.jpg", themes = listOf(theme.name))
+        val shows =
+            listOf(show("n1", PodcastTheme.NEWS), show("c1", PodcastTheme.COMEDY), show("c2", PodcastTheme.COMEDY), show("n2", PodcastTheme.NEWS))
+        assertEquals(listOf("c2", "n1"), PodcastShelves.suggestions(shows, listOf(shows[1]), emptyList(), 2).map { it.id })
+        val heard = listOf(PodcastEpisodeRef("e", "e", "n1", ""))
+        assertEquals(listOf("n2", "c1", "c2"), PodcastShelves.suggestions(shows, emptyList(), heard, 9).map { it.id })
+        assertEquals(4, PodcastShelves.suggestions(shows, emptyList(), emptyList(), 9).size)
+    }
+
+    @Test
+    fun startsAtTheFirstEpisodeOnlyWithoutSeasons() {
+        fun feed(season: Int) =
+            PodcastFeedParser.parse(
+                "<rss><channel><title>t</title><itunes:type>serial</itunes:type><item><title>a</title><itunes:season>$season</itunes:season>" +
+                    "<enclosure url=\"https://a.example/a.mp3\"/></item></channel></rss>",
+            )!!
+        assertTrue(feed(1).serial)
+        assertFalse(feed(3).serial)
     }
 }

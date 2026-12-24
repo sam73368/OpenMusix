@@ -155,8 +155,16 @@ PODCAST_KEYS = ["RIGHT", "DOWN", "DOWN", "RIGHT", "DOWN", "RIGHT", "CENTER", "DO
 PODCAST_FOLLOW_KEYS = ["RIGHT", "DOWN", "DOWN", "CENTER", "RIGHT", "CENTER", "BACK", "UP", "LEFT", "CENTER", "DOWN", "DOWN", "RIGHT", "DOWN", "DOWN", "CENTER", "UP", "UP", "UP", "CENTER", "BACK"]
 
 # A show with seasons: down to the season cards, keep one season, then its episodes.
-PODCAST_SEASON_KEYS = ["DOWN", "DOWN", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "CENTER", "BACK"]
+PODCAST_SEASON_KEYS = ["DOWN", "DOWN", "DOWN", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "CENTER", "BACK"]
 PODCAST_SEASON_SHOW = "podcast/omfeed%253Ahttps%253A%252F%252Ffeeds.acast.com%252Fpublic%252Fshows%252F63a0a446157e1800116bef05"
+
+# An audiobook from OHdio (parts from the first one), then the pill that says where the search looks.
+PODCAST_BOOK_KEYS = ["DOWN", "DOWN", "DOWN", "DOWN", "RIGHT", "LEFT", "UP", "UP", "UP", "UP", "CENTER"]
+PODCAST_BOOK = "podcast/omfeed%253Ahttps%253A%252F%252Fici.radio-canada.ca%252Fohdio%252Flivres-audio%252F105722%252Fle-libraire"
+PODCAST_PLACE_KEYS = ["RIGHT", "RIGHT", "CENTER", "CENTER", "LEFT", "DOWN", "RIGHT", "DOWN", "DOWN"]
+
+# Keep episodes of a show for later by holding OK: the menu opens, its first line keeps it.
+PODCAST_LATER_KEYS = ["DOWN", "DOWN", "DOWN", "DOWN", "HOLD_CENTER", "DOWN", "UP", "CENTER", "HOLD_CENTER", "BACK"]
 
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),
@@ -172,6 +180,9 @@ SCENARIOS = [
     ("podcasts_tab", "podcasts", PODCAST_KEYS, "all"),
     ("podcasts_follow", "podcasts", PODCAST_FOLLOW_KEYS, "all"),
     ("podcast_seasons", PODCAST_SEASON_SHOW, PODCAST_SEASON_KEYS, "all"),
+    ("podcast_book", PODCAST_BOOK, PODCAST_BOOK_KEYS, "all"),
+    ("podcast_later", PODCAST_BOOK, PODCAST_LATER_KEYS, "all"),
+    ("podcast_place", "podcasts", PODCAST_PLACE_KEYS, "all"),
     ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
     # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.
     # The pill sits above the first category: UP from Account, OK opens the TV keyboard, type "CACHE".
@@ -239,6 +250,12 @@ def run_scenario(name, route, keys, shots="all"):
             if shots == "all" or i % 3 == 0:
                 shot(f"{name}_{i:02d}_BACK")
             lines.append(f"   {i:02d} BACK: " + describe_focus())
+            continue
+        if k == "HOLD_CENTER":
+            adb("shell", "input", "keyevent", "--longpress", "KEYCODE_DPAD_CENTER")
+            time.sleep(1.5)
+            shot(f"{name}_{i:02d}_HOLD_CENTER")
+            lines.append(f"   {i:02d} HOLD_CENTER: " + describe_focus())
             continue
         if k == "DISMISS":
             dismiss_dialogs()

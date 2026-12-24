@@ -6,9 +6,11 @@
 package moe.rukamori.archivetune.podcast
 
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.App
@@ -36,6 +38,14 @@ object PodcastNetwork : PodcastPlatform {
 
     /** One for the whole app, so the tab and the show page share what was read. */
     val directory: PodcastDirectory by lazy { PodcastDirectory(this) }
+
+    /** Address of the audio of an episode. Blocking: call from a loader / IO thread. */
+    @Throws(IOException::class)
+    fun audioAddress(mediaId: String): String =
+        runBlocking { directory.audioAddress(mediaId) } ?: throw IOException("No audio for $mediaId")
+
+    /** Hosts of the pieces of a stream, whose list gives their full addresses. */
+    fun isStreamHost(host: String?): Boolean = host != null && host.startsWith("rcavmedias") && host.endsWith(".akamaized.net")
 
     override suspend fun fetch(
         url: String,

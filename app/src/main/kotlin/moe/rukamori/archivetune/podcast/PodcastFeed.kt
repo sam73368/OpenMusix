@@ -46,7 +46,16 @@ data class PodcastShow(
     val updatedAt: Long = 0L,
     /** Its place in the list comes from a chart. */
     val charted: Boolean = false,
+    /** Who speaks in it, when the author is only the publisher. */
+    val hosts: String = "",
+    /** Kind of book, for an audiobook only. */
+    val genre: String = "",
+    /** Length of a whole book, 0 for a show. */
+    val durationSec: Int = 0,
 ) {
+    val isBook: Boolean
+        get() = genre.isNotBlank()
+
     val theme: PodcastTheme?
         get() = themes.firstNotNullOfOrNull { name -> PodcastTheme.entries.firstOrNull { it.name == name } }
 }
@@ -75,6 +84,8 @@ data class PodcastFeed(
     val artwork: String,
     /** Newest first. */
     val episodes: List<FeedEpisode>,
+    /** A story to follow from its first episode, such as a book: the last one is the end. */
+    val serial: Boolean = false,
 )
 
 data class PodcastSeason(
@@ -163,6 +174,7 @@ object PodcastFeedParser {
         var plainImage = ""
         var item: Item? = null
         var sawChannel = false
+        var serial = false
         var at = 0
 
         while (at < xml.length) {
@@ -229,6 +241,7 @@ object PodcastFeedParser {
                             "itunes:author" -> author = clean(text)
                             "description" -> description = clean(text)
                             "itunes:summary" -> summary = clean(text)
+                            "itunes:type" -> serial = text.toString().trim().equals("serial", ignoreCase = true)
                         }
                     } else if (current == null && parent == "image" && name == "url") {
                         plainImage = decodeEntities(text.toString()).trim()
@@ -268,6 +281,8 @@ object PodcastFeedParser {
             description = description.ifBlank { summary },
             artwork = artwork.ifBlank { plainImage },
             episodes = PodcastSeasons.ordered(episodes.distinctBy { it.audioUrl }),
+            // Shows that come back season after season also call themselves serial: people want their last episodes.
+            serial = serial && episodes.none { it.season > 1 },
         )
     }
 
@@ -449,7 +464,36 @@ enum class PodcastArea(
     USA("États-Unis", "United States", "US"),
     ;
 
+    /** Where OHdio's shows and books are offered: they can only be played in Canada. */
+    val hasOhdio: Boolean
+        get() = storeCountry == "CA"
+
     fun label(french: Boolean): String = if (french) nameFr else nameEn
+}
+
+/** Where the search looks. Apple's catalog is the same everywhere, but each country's answers put its own shows first. */
+enum class SearchPlace(
+    val nameFr: String,
+    val nameEn: String,
+    /** The catalogs asked. */
+    val countries: List<String>,
+    val hasOhdio: Boolean,
+) {
+    ALL("Tout", "Everywhere", listOf("CA", "FR", "US"), true),
+    QUEBEC("Québec", "Québec", listOf("CA"), true),
+    CANADA("Canada", "Canada", listOf("CA"), true),
+    FRANCE("France", "France", listOf("FR"), false),
+    USA("États-Unis", "United States", listOf("US"), false),
+    ;
+
+    fun label(french: Boolean): String = if (french) nameFr else nameEn
+
+    val next: SearchPlace
+        get() = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun named(name: String?): SearchPlace = entries.firstOrNull { it.name == name } ?: ALL
+    }
 }
 
 /** Apple's categories. [color] is the tile's, 0xRRGGBB. */
@@ -648,7 +692,7 @@ object PodcastCatalog {
     private fun JsonObject.text(key: String): String =
         (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
 
-    private fun encode(value: String): String =
+    internal fun encode(value: String): String =
         buildString {
             value.trim().encodeToByteArray().forEach { byte ->
                 val code = byte.toInt() and 0xFF
