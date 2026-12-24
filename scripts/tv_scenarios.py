@@ -164,7 +164,7 @@ PODCAST_BOOK = "podcast/omfeed%253Ahttps%253A%252F%252Fici.radio-canada.ca%252Fo
 PODCAST_PLACE_KEYS = ["RIGHT", "RIGHT", "CENTER", "CENTER", "LEFT", "DOWN", "RIGHT", "DOWN", "DOWN"]
 
 # Keep episodes of a show for later by holding OK: the menu opens, its first line keeps it.
-PODCAST_LATER_KEYS = ["DOWN", "DOWN", "DOWN", "HOLD_CENTER", "DOWN", "UP", "CENTER", "HOLD_CENTER", "BACK"]
+PODCAST_LATER_KEYS = ["DOWN", "DOWN", "DOWN", "DOWN", "HOLD_CENTER", "DOWN", "UP", "CENTER", "HOLD_CENTER", "BACK"]
 
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),

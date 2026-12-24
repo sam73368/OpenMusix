@@ -527,4 +527,15 @@ class PodcastFeedTest {
         assertEquals(listOf("n2", "c1", "c2"), PodcastShelves.suggestions(shows, emptyList(), heard, 9).map { it.id })
         assertEquals(4, PodcastShelves.suggestions(shows, emptyList(), emptyList(), 9).size)
     }
+
+    @Test
+    fun startsAtTheFirstEpisodeOnlyWithoutSeasons() {
+        fun feed(season: Int) =
+            PodcastFeedParser.parse(
+                "<rss><channel><title>t</title><itunes:type>serial</itunes:type><item><title>a</title><itunes:season>$season</itunes:season>" +
+                    "<enclosure url=\"https://a.example/a.mp3\"/></item></channel></rss>",
+            )!!
+        assertTrue(feed(1).serial)
+        assertFalse(feed(3).serial)
+    }
 }

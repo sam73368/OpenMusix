@@ -281,7 +281,8 @@ object PodcastFeedParser {
             description = description.ifBlank { summary },
             artwork = artwork.ifBlank { plainImage },
             episodes = PodcastSeasons.ordered(episodes.distinctBy { it.audioUrl }),
-            serial = serial,
+            // Shows that come back season after season also call themselves serial: people want their last episodes.
+            serial = serial && episodes.none { it.season > 1 },
         )
     }
 
