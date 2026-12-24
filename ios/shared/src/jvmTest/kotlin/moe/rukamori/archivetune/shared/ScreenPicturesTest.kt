@@ -134,6 +134,8 @@ class ScreenPicturesTest {
     }
 
     private val folder = File("build/screens").apply { mkdirs() }
+
+    /** At the size of the sheet: a few dozen whole screens do not fit in memory. */
     private val pictures = mutableListOf<BufferedImage>()
 
     private fun SkikoComposeUiTest.settle(steps: Int) =
@@ -153,7 +155,9 @@ class ScreenPicturesTest {
         val flat = BufferedImage(drawn.width, drawn.height, BufferedImage.TYPE_INT_RGB)
         flat.createGraphics().drawImage(drawn, 0, 0, null)
         ImageIO.write(flat, "png", File(folder, "${pictures.size.toString().padStart(2, '0')}-$name.png"))
-        pictures += flat
+        val small = BufferedImage(WIDTH - GAP, HEIGHT - GAP, BufferedImage.TYPE_INT_RGB)
+        small.createGraphics().drawImage(flat.getScaledInstance(small.width, small.height, Image.SCALE_AREA_AVERAGING), 0, 0, null)
+        pictures += small
     }
 
     private fun SkikoComposeUiTest.tapText(text: String) = onAllNodesWithText(text).onFirst().performClick()
@@ -167,8 +171,7 @@ class ScreenPicturesTest {
         val sheet = BufferedImage(COLUMNS * WIDTH, rows * HEIGHT, BufferedImage.TYPE_INT_RGB)
         val canvas = sheet.createGraphics()
         pictures.forEachIndexed { index, picture ->
-            val small = picture.getScaledInstance(WIDTH - GAP, HEIGHT - GAP, Image.SCALE_AREA_AVERAGING)
-            canvas.drawImage(small, index % COLUMNS * WIDTH, index / COLUMNS * HEIGHT, null)
+            canvas.drawImage(picture, index % COLUMNS * WIDTH, index / COLUMNS * HEIGHT, null)
         }
         ImageIO.write(sheet, "jpg", File(folder, "sheet.jpg"))
     }
