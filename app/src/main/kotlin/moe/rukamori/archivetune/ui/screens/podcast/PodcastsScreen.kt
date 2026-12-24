@@ -3,29 +3,33 @@
  * GPL-3.0 License | Contributors: see git history
  *
  * Podcasts tab. "For you": what is started, the followed shows and their new
- * episodes. "Discover": charts and themes by country. The search covers the
- * whole Apple Podcasts catalog, and opens any RSS address pasted in it.
+ * episodes. "Discover": the spotlight, themes, chart, publishers and shelves
+ * of a country. The search covers the whole Apple Podcasts catalog, and opens
+ * any RSS address pasted in it.
  */
 
 package moe.rukamori.archivetune.ui.screens.podcast
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,31 +40,29 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,27 +70,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalPlayerConnection
 import moe.rukamori.archivetune.R
@@ -100,8 +99,6 @@ import moe.rukamori.archivetune.constants.PodcastSubscriptionsKey
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.extensions.togglePlayPause
 import moe.rukamori.archivetune.playback.queues.ListQueue
-import moe.rukamori.archivetune.podcast.EpisodeAge
-import moe.rukamori.archivetune.podcast.EpisodeProgress
 import moe.rukamori.archivetune.podcast.PODCAST_FEED_PREFIX
 import moe.rukamori.archivetune.podcast.PodcastArea
 import moe.rukamori.archivetune.podcast.PodcastCatalog
@@ -109,29 +106,21 @@ import moe.rukamori.archivetune.podcast.PodcastEpisodeRef
 import moe.rukamori.archivetune.podcast.PodcastLists
 import moe.rukamori.archivetune.podcast.PodcastProgress
 import moe.rukamori.archivetune.podcast.PodcastRecents
+import moe.rukamori.archivetune.podcast.PodcastShelves
 import moe.rukamori.archivetune.podcast.PodcastShow
-import moe.rukamori.archivetune.podcast.PodcastTexts
-import moe.rukamori.archivetune.podcast.PodcastTheme
-import moe.rukamori.archivetune.podcast.podcastCover
 import moe.rukamori.archivetune.podcast.podcastRoute
 import moe.rukamori.archivetune.podcast.toMediaMetadata
-import moe.rukamori.archivetune.podcast.utcOffsetSec
 import moe.rukamori.archivetune.ui.tv.LocalTvLayout
 import moe.rukamori.archivetune.ui.tv.TvTextEntryPill
 import moe.rukamori.archivetune.ui.tv.TvTokens
-import moe.rukamori.archivetune.ui.tv.rememberTvFocusState
-import moe.rukamori.archivetune.ui.tv.tvFocusRing
 import moe.rukamori.archivetune.utils.rememberPreference
 
-private val PagePadding = 16.dp
-private const val FEATURED_COUNT = 10
 private const val NEW_BADGE_MAX = 9
+private const val MAX_STARTED = 12
 
-/** The rail takes the focus when a page closes: ask after it. */
-private const val RETURN_FOCUS_DELAY_MS = 250L
-
-/** Text over a theme's color. */
-private val OnTile = Color.White
+/** The remote runs over the covers: the page's light only follows once it stops. */
+private const val TV_LIGHT_DELAY_MS = 350L
+private val BackdropHeight = 520.dp
 
 @Composable
 fun PodcastsScreen(
@@ -147,6 +136,7 @@ fun PodcastsScreen(
     val themed by viewModel.themed.collectAsStateWithLifecycle()
     val newEpisodes by viewModel.newEpisodes.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val fetching by viewModel.fetching.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     LaunchedEffect(context) {
@@ -156,7 +146,7 @@ fun PodcastsScreen(
     val progress by PodcastProgress.entries.collectAsStateWithLifecycle()
     val recents by PodcastRecents.episodes.collectAsStateWithLifecycle()
     val started =
-        remember(recents, progress) { recents.filter { episode -> progress[episode.id]?.let { !it.finished } == true }.take(12) }
+        remember(recents, progress) { recents.filter { episode -> progress[episode.id]?.let { !it.finished } == true }.take(MAX_STARTED) }
 
     var followedJson by rememberPreference(PodcastSubscriptionsKey, "")
     val followed = remember(followedJson) { PodcastLists.decodeShows(followedJson) }
@@ -166,18 +156,22 @@ fun PodcastsScreen(
     var areaName by rememberPreference(PodcastAreaKey, PodcastArea.QUEBEC.name)
     val area = remember(areaName) { PodcastArea.entries.firstOrNull { it.name == areaName } ?: PodcastArea.QUEBEC }
     LaunchedEffect(area) { viewModel.showArea(area) }
-    var themeName by rememberSaveable { mutableStateOf<String?>(null) }
-    val theme = remember(themeName) { PodcastTheme.entries.firstOrNull { it.name == themeName } }
-    LaunchedEffect(area, theme) { viewModel.showTheme(area, theme) }
+
+    // A theme, a publisher or the whole list, opened over the tab.
+    var collection by rememberSaveable { mutableStateOf<String?>(null) }
+    var collectionOpener by rememberSaveable { mutableStateOf<String?>(null) }
+    val theme = remember(collection) { Collections.theme(collection) }
+    LaunchedEffect(area, theme) { if (theme != null) viewModel.showTheme(area, theme) }
 
     // A first visit has nothing of its own to show yet.
     var chosenPage by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val forYou = chosenPage ?: (followed.isNotEmpty() || started.isNotEmpty())
+    var maxMinutes by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val french = LocalConfiguration.current.locales[0].language == "fr"
     val tv = LocalTvLayout.current
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    val pages = rememberSaveableStateHolder()
 
     val scrollToTop =
         navController.currentBackStackEntry
@@ -186,13 +180,15 @@ fun PodcastsScreen(
             ?.collectAsStateWithLifecycle()
     LaunchedEffect(scrollToTop?.value) {
         if (scrollToTop?.value == true) {
+            collection = null
             listState.animateScrollToItem(0)
             navController.currentBackStackEntry?.savedStateHandle?.set("scrollToTop", false)
         }
     }
 
     val insets = LocalPlayerAwareWindowInsets.current
-    val topPadding = if (tv) TvTokens.SafeTop else insets.asPaddingValues().calculateTopPadding()
+    // This page draws its own title: the app's top bar is not shown over it.
+    val topPadding = if (tv) TvTokens.SafeTop else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
     val bottomPadding =
         if (tv) {
@@ -228,214 +224,252 @@ fun PodcastsScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding =
-                PaddingValues(start = horizontalPadding, end = horizontalPadding, top = topPadding + 8.dp, bottom = bottomPadding),
-        ) {
-            item(key = "search", contentType = "search") { SearchField(query, tv, viewModel::onQueryChange) }
-
-            val feedAddress = PodcastCatalog.typedFeed(query)
-            if (feedAddress != null) {
-                item(key = "address", contentType = "address") {
-                    AddressRow(feedAddress, tv) { navController.navigate(podcastRoute(PODCAST_FEED_PREFIX + feedAddress)) }
+    var spotlit by remember(area) { mutableStateOf<PodcastShow?>(null) }
+    var resumed by remember { mutableStateOf<String?>(null) }
+    val actions =
+        DiscoverActions(
+            open = openShow,
+            openCollection = { from, name ->
+                chosenPage = false
+                collectionOpener = from
+                collection = name
+            },
+            toggleFollow = toggleFollow,
+            playLatest = { show ->
+                viewModel.latestEpisodes(show) { episodes ->
+                    // Its page says why the feed cannot be read, and tries again.
+                    if (episodes.isEmpty()) openShow("spotlight", show) else play(episodes.first(), episodes.drop(1))
                 }
-                return@LazyColumn
-            }
+            },
+            spotlight = { spotlit = it },
+        )
+    val closeCollection = {
+        returnTo.value = collectionOpener
+        collection = null
+    }
+    BackHandler(enabled = collection != null) { closeCollection() }
 
-            val found = results
-            if (found != null) {
-                title("results", R.string.podcasts_results)
-                shows(
-                    key = "results",
-                    state = found,
-                    ranked = false,
-                    french = french,
+    val featuredShows = (featured as? ShowsState.Loaded)?.shows.orEmpty()
+    val publisher = Collections.publisher(collection)
+    val collected =
+        when {
+            collection == null -> null
+            theme != null -> themed
+            publisher != null ->
+                (featured as? ShowsState.Loaded)?.let { state ->
+                    remember(state, publisher, area) {
+                        ShowsState.Loaded(PodcastShelves.publishers(state.shows, area).firstOrNull { it.name == publisher }?.shows.orEmpty())
+                    }
+                } ?: featured
+            else -> featured
+        }
+
+    val wantedLight =
+        when {
+            collection != null -> if (theme != null) null else (collected as? ShowsState.Loaded)?.shows?.firstOrNull()?.artwork
+            results != null -> (results as? ShowsState.Loaded)?.shows?.firstOrNull()?.artwork
+            forYou -> resumed ?: started.firstOrNull()?.artwork ?: newEpisodes.firstOrNull()?.artwork ?: followed.firstOrNull()?.artwork
+            else -> (spotlit ?: featuredShows.firstOrNull())?.artwork
+        }
+    var light by remember { mutableStateOf(wantedLight) }
+    LaunchedEffect(wantedLight) {
+        if (tv) delay(TV_LIGHT_DELAY_MS)
+        light = wantedLight
+    }
+    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 1 } }
+    val strength = animateFloatAsState(if (scrolled && collection == null) 0.5f else 1f, tween(500), label = "podcastLight")
+    val covered = animateFloatAsState(if (scrolled || collection != null) 0.86f else 0f, tween(200), label = "statusBar")
+
+    Box(Modifier.fillMaxSize()) {
+        AmbientBackdrop(light, theme?.tileColor, BackdropHeight, { strength.value })
+        val open = collection
+        if (open != null && collected != null) {
+            pages.SaveableStateProvider(open) {
+                CollectionPage(
+                    title = theme?.label(french) ?: publisher ?: stringResource(allTitle(area)),
+                    state = collected,
+                    ranked = publisher == null && area != PodcastArea.QUEBEC,
                     tv = tv,
                     followedIds = followedIds,
                     returnTo = returnTo,
-                    onRetry = { viewModel.onQueryChange(query) },
-                    onOpen = { openShow("results", it) },
-                    onToggleFollow = toggleFollow,
-                )
-                return@LazyColumn
-            }
-
-            item(key = "pages", contentType = "pages") { PageSwitch(forYou, tv) { chosenPage = it } }
-
-            if (forYou) {
-                if (followed.isEmpty() && started.isEmpty()) {
-                    item(key = "empty", contentType = "empty") { EmptyForYou(tv) { chosenPage = false } }
-                    return@LazyColumn
-                }
-                if (started.isNotEmpty()) {
-                    title("continue", R.string.podcasts_continue)
-                    item(key = "continue_cards", contentType = "continue_cards") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            items(started, key = { it.id }) { episode ->
-                                ContinueCard(
-                                    episode = episode,
-                                    progress = progress[episode.id],
-                                    playing = isPlaying && nowPlaying?.id == episode.id,
-                                    tv = tv,
-                                    onClick = { play(episode, emptyList()) },
-                                )
-                            }
-                        }
-                    }
-                }
-                if (followed.isNotEmpty()) {
-                    val waiting = newEpisodes.filter { it.id !in progress }.groupingBy { it.showId }.eachCount()
-                    title("followed", R.string.podcasts_followed)
-                    item(key = "followed_covers", contentType = "covers") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            items(followed, key = { it.id }) { show ->
-                                CoverCard(show, 92.dp, tv, returnTo, "followed_${show.id}", newBadge(waiting[show.id] ?: 0)) {
-                                    openShow("followed", show)
-                                }
-                            }
-                        }
-                    }
-                    title("new", R.string.podcasts_new)
-                    if (refreshing) {
-                        item(key = "new_loading", contentType = "loading_line") {
-                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 4.dp))
-                        }
-                    }
-                    episodes(
-                        episodes = newEpisodes,
-                        progress = progress,
-                        nowPlayingId = nowPlaying?.id,
-                        isPlaying = isPlaying,
-                        loading = refreshing,
-                        french = french,
-                        tv = tv,
-                        onPlay = play,
-                    )
-                }
-                return@LazyColumn
-            }
-
-            item(key = "areas", contentType = "areas") { AreaChips(area, french, tv) { areaName = it.name } }
-
-            val top = (featured as? ShowsState.Loaded)?.shows.orEmpty()
-            if (top.isNotEmpty()) {
-                title("featured", R.string.podcasts_featured)
-                item(key = "featured_covers", contentType = "covers") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        itemsIndexed(top.take(FEATURED_COUNT), key = { _, show -> show.id }) { _, show ->
-                            CoverCard(show, 152.dp, tv, returnTo, "featured_${show.id}") { openShow("featured", show) }
-                        }
-                    }
-                }
-            }
-            title("themes", R.string.podcasts_themes)
-            item(key = "theme_tiles", contentType = "themes") {
-                ThemeTiles(selected = theme, french = french, tv = tv) { picked ->
-                    themeName = picked.name.takeIf { it != themeName }
-                    if (!tv && themeName != null) {
-                        // The list changes below the tiles: bring it into view.
-                        val index = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "themes" || it.key == "theme_tiles" }?.index
-                        if (index != null) scope.launch { listState.animateScrollToItem(index) }
-                    }
-                }
-            }
-            item(key = "list_title", contentType = "title") {
-                SectionTitle(
-                    theme?.label(french)
-                        ?: stringResource(if (area == PodcastArea.QUEBEC) R.string.podcasts_quebec else R.string.podcasts_top),
+                    contentPadding =
+                        PaddingValues(
+                            start = horizontalPadding + PagePadding,
+                            end = horizontalPadding + PagePadding,
+                            top = topPadding + 8.dp,
+                            bottom = bottomPadding,
+                        ),
+                    onBack = closeCollection,
+                    onRetry = { if (theme != null) viewModel.showTheme(area, theme) else viewModel.showArea(area) },
+                    actions = actions,
                 )
             }
-            shows(
-                key = "list",
-                state = if (theme == null) featured else themed,
-                // Québec has no chart: a rank there would be invented.
-                ranked = area != PodcastArea.QUEBEC,
-                french = french,
-                tv = tv,
-                followedIds = followedIds,
-                returnTo = returnTo,
-                onRetry = {
-                    if (theme == null) viewModel.showArea(area) else viewModel.showTheme(area, theme)
-                },
-                onOpen = { openShow("list", it) },
-                onToggleFollow = toggleFollow,
-            )
+        } else {
+            pages.SaveableStateProvider("tab") {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding =
+                        PaddingValues(start = horizontalPadding, end = horizontalPadding, top = topPadding + 8.dp, bottom = bottomPadding),
+                ) {
+                    if (!tv) {
+                        item(key = "header", contentType = "header") {
+                            PageHeader(area.takeIf { !forYou || results != null }, french) { areaName = it.name }
+                        }
+                    }
+                    item(key = "search", contentType = "search") { SearchField(query, tv, viewModel::onQueryChange) }
+
+                    val feedAddress = PodcastCatalog.typedFeed(query)
+                    if (feedAddress != null) {
+                        item(key = "address", contentType = "address") {
+                            AddressRow(feedAddress, tv) { navController.navigate(podcastRoute(PODCAST_FEED_PREFIX + feedAddress)) }
+                        }
+                        return@LazyColumn
+                    }
+
+                    val found = results
+                    if (found != null) {
+                        item(key = "results", contentType = "title") { SectionTitle(stringResource(R.string.podcasts_results)) }
+                        shows(
+                            state = found,
+                            french = french,
+                            tv = tv,
+                            followedIds = followedIds,
+                            returnTo = returnTo,
+                            onRetry = { viewModel.onQueryChange(query) },
+                            onOpen = { openShow("results", it) },
+                            onToggleFollow = toggleFollow,
+                        )
+                        return@LazyColumn
+                    }
+
+                    item(key = "pages", contentType = "pages") {
+                        if (tv) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                PageSwitch(forYou, true, Modifier.width(336.dp)) { chosenPage = it }
+                                if (!forYou) AreaPills(area, french) { areaName = it.name }
+                            }
+                        } else {
+                            PageSwitch(forYou, false, Modifier.widthIn(max = 480.dp).fillMaxWidth()) { chosenPage = it }
+                        }
+                    }
+
+                    if (forYou) {
+                        forYouPage(
+                            started = started,
+                            followed = followed,
+                            newEpisodes = newEpisodes,
+                            suggestions = featuredShows,
+                            progress = progress,
+                            nowPlayingId = nowPlaying?.id,
+                            isPlaying = isPlaying,
+                            refreshing = refreshing,
+                            maxMinutes = maxMinutes,
+                            french = french,
+                            tv = tv,
+                            returnTo = returnTo,
+                            onMaxMinutes = { maxMinutes = it },
+                            onLight = { resumed = it },
+                            onDiscover = { chosenPage = false },
+                            onOpen = { openShow("followed", it) },
+                            onPlay = play,
+                        )
+                    } else {
+                        discover(
+                            state = featured,
+                            area = area,
+                            french = french,
+                            tv = tv,
+                            followedIds = followedIds,
+                            fetching = fetching,
+                            spotlit = spotlit,
+                            returnTo = returnTo,
+                            actions = actions,
+                            onRetry = { viewModel.showArea(area) },
+                        )
+                    }
+                }
+            }
         }
         if (!tv) {
-            // Opaque backing behind the status bar: the page scrolls under it.
+            // The page scrolls under the status bar: its icons stay readable.
             Box(
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .graphicsLayer { alpha = covered.value }
                     .background(MaterialTheme.colorScheme.surface),
             )
         }
     }
 }
 
-private fun newBadge(count: Int): String? =
+private fun allTitle(area: PodcastArea): Int = if (area == PodcastArea.QUEBEC) R.string.podcasts_quebec else R.string.podcasts_top
+
+internal fun newBadge(count: Int): String? =
     when {
         count <= 0 -> null
         count > NEW_BADGE_MAX -> "$NEW_BADGE_MAX+"
         else -> count.toString()
     }
 
-private fun LazyListScope.title(
-    key: String,
-    textRes: Int,
+/** [area] is null where the country changes nothing. */
+@Composable
+private fun PageHeader(
+    area: PodcastArea?,
+    french: Boolean,
+    onArea: (PodcastArea) -> Unit,
 ) {
-    item(key = key, contentType = "title") { SectionTitle(stringResource(textRes)) }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = PagePadding, end = PagePadding, top = 24.dp, bottom = 8.dp),
-    )
-}
-
-/** Clickable with the remote's focus ring on TV, before the clip that would cut it. */
-@Composable
-internal fun Modifier.podcastClickable(
-    tv: Boolean,
-    corner: Dp,
-    onClick: () -> Unit,
-): Modifier {
-    val focus = rememberTvFocusState()
-    val ringed = if (tv) tvFocusRing(focus, corner, 2.dp).onFocusChanged { focus.focused = it.isFocused } else this
-    return ringed.clip(RoundedCornerShape(corner)).clickable(onClick = onClick)
-}
-
-/** Takes the focus once, when the page comes back from the show opened here. */
-@Composable
-private fun Modifier.returnFocus(
-    tv: Boolean,
-    returnTo: MutableState<String?>,
-    key: String,
-): Modifier {
-    if (!tv || returnTo.value != key) return this
-    val requester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        delay(RETURN_FOCUS_DELAY_MS)
-        runCatching { requester.requestFocus() }
-        returnTo.value = null
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = PagePadding),
+    ) {
+        Text(
+            text = stringResource(R.string.podcasts_tab),
+            fontSize = 32.sp,
+            lineHeight = 40.sp,
+            letterSpacing = (-0.5).sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (area == null) return@Row
+        var expanded by remember { mutableStateOf(false) }
+        Box {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .heightIn(min = 40.dp)
+                        .clip(CircleShape)
+                        .background(glass(0.1f))
+                        .clickable(onClickLabel = stringResource(R.string.podcasts_area)) { expanded = true }
+                        .padding(start = 16.dp, end = 8.dp),
+            ) {
+                Text(area.label(french), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Icon(painterResource(R.drawable.expand_more), contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                PodcastArea.entries.forEach { entry ->
+                    DropdownMenuItem(
+                        text = { Text(entry.label(french), fontWeight = if (entry == area) FontWeight.Bold else null) },
+                        onClick = {
+                            expanded = false
+                            onArea(entry)
+                        },
+                        trailingIcon =
+                            if (entry == area) {
+                                { Icon(painterResource(R.drawable.done), contentDescription = null) }
+                            } else {
+                                null
+                            },
+                    )
+                }
+            }
+        }
     }
-    return focusRequester(requester)
 }
 
 @Composable
@@ -444,7 +478,7 @@ private fun SearchField(
     tv: Boolean,
     onChange: (String) -> Unit,
 ) {
-    val modifier = Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 4.dp)
+    val modifier = Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 8.dp)
     if (tv) {
         TvTextEntryPill(
             text = query,
@@ -452,23 +486,150 @@ private fun SearchField(
             onTextChange = onChange,
             modifier = modifier,
         )
-        return
+    } else {
+        GlassTextField(query, stringResource(R.string.podcasts_search_hint), modifier, onChange)
     }
-    OutlinedTextField(
-        value = query,
+}
+
+/** Search field of the podcast pages: it lets the page's light through. */
+@Composable
+internal fun GlassTextField(
+    text: String,
+    hint: String,
+    modifier: Modifier = Modifier,
+    onChange: (String) -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    BasicTextField(
+        value = text,
         onValueChange = onChange,
         singleLine = true,
-        placeholder = { Text(stringResource(R.string.podcasts_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(painterResource(R.drawable.search), contentDescription = null) },
-        trailingIcon =
-            if (query.isNotEmpty()) {
-                { IconButton(onClick = { onChange("") }) { Icon(painterResource(R.drawable.close), contentDescription = null) } }
-            } else {
-                null
-            },
-        shape = RoundedCornerShape(28.dp),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
         modifier = modifier,
+        decorationBox = { field ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(CircleShape).background(glass(0.1f)).padding(start = 16.dp),
+            ) {
+                Icon(painterResource(R.drawable.search), contentDescription = null, tint = muted, modifier = Modifier.size(22.dp))
+                Box(Modifier.weight(1f)) {
+                    if (text.isEmpty()) {
+                        Text(hint, style = MaterialTheme.typography.bodyLarge, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    field()
+                }
+                if (text.isNotEmpty()) {
+                    IconButton(onClick = { onChange("") }) {
+                        Icon(painterResource(R.drawable.close), contentDescription = null, tint = muted, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        },
     )
+}
+
+@Composable
+private fun PageSwitch(
+    forYou: Boolean,
+    tv: Boolean,
+    modifier: Modifier,
+    onSelect: (Boolean) -> Unit,
+) {
+    val requesters = remember { listOf(true, false).associateWith { FocusRequester() } }
+    val position = animateFloatAsState(if (forYou) 0f else 1f, tween(260), label = "podcastPage")
+    BoxWithConstraints(
+        modifier
+            .padding(horizontal = PagePadding, vertical = 8.dp)
+            .then(if (tv) Modifier.focusProperties { enter = { requesters.getValue(forYou) } }.focusGroup() else Modifier)
+            .clip(CircleShape)
+            .background(glass(0.1f))
+            .padding(4.dp),
+    ) {
+        val half = maxWidth / 2
+        Box(
+            Modifier
+                .width(half)
+                .height(40.dp)
+                .graphicsLayer { translationX = position.value * size.width }
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Row {
+            listOf(true to R.string.podcasts_for_you, false to R.string.podcasts_discover).forEach { (page, label) ->
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                            .focusRequester(requesters.getValue(page))
+                            .podcastClickable(tv, 20.dp) { onSelect(page) },
+                ) {
+                    Text(
+                        text = stringResource(label),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (page == forYou) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A choice among a few, on one line. */
+@Composable
+internal fun Pill(
+    selected: Boolean,
+    text: String,
+    tv: Boolean,
+    modifier: Modifier = Modifier,
+    icon: Int? = null,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val content = if (selected) colors.onPrimary else colors.onSurface
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+            modifier
+                .podcastClickable(tv, 20.dp, onClick = onClick)
+                .background(if (selected) colors.primary else glass(0.08f))
+                .heightIn(min = 40.dp)
+                .padding(horizontal = 16.dp),
+    ) {
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+    }
+}
+
+@Composable
+private fun AreaPills(
+    area: PodcastArea,
+    french: Boolean,
+    onSelect: (PodcastArea) -> Unit,
+) {
+    val requesters = remember { PodcastArea.entries.associateWith { FocusRequester() } }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+            Modifier
+                .focusProperties { enter = { requesters.getValue(area) } }
+                .focusGroup()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+    ) {
+        PodcastArea.entries.forEach { entry ->
+            Pill(entry == area, entry.label(french), true, Modifier.focusRequester(requesters.getValue(entry))) { onSelect(entry) }
+        }
+    }
 }
 
 @Composable
@@ -480,7 +641,7 @@ private fun AddressRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth().padding(8.dp).podcastClickable(tv, 16.dp, onClick).padding(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(8.dp).podcastClickable(tv, 16.dp, onClick = onClick).padding(8.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -501,362 +662,8 @@ private fun AddressRow(
     }
 }
 
-@Composable
-private fun PageSwitch(
-    forYou: Boolean,
-    tv: Boolean,
-    onSelect: (Boolean) -> Unit,
-) {
-    val requesters = remember { listOf(true, false).associateWith { FocusRequester() } }
-    Row(
-        modifier =
-            Modifier
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
-                .padding(horizontal = PagePadding, vertical = 8.dp)
-                .then(
-                    if (tv) {
-                        Modifier.focusProperties { enter = { requesters.getValue(forYou) } }.focusGroup()
-                    } else {
-                        Modifier
-                    },
-                ).clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(4.dp),
-    ) {
-        listOf(true to R.string.podcasts_for_you, false to R.string.podcasts_discover).forEach { (page, label) ->
-            val selected = page == forYou
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(40.dp)
-                        .focusRequester(requesters.getValue(page))
-                        .podcastClickable(tv, 20.dp) { onSelect(page) }
-                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
-            ) {
-                Text(
-                    text = stringResource(label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyForYou(
-    tv: Boolean,
-    onDiscover: () -> Unit,
-) {
-    val focus = rememberTvFocusState()
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.podcasts),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(56.dp),
-        )
-        Text(
-            text = stringResource(R.string.podcasts_empty_title),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp),
-        )
-        Text(
-            text = stringResource(R.string.podcasts_empty_text),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
-        )
-        Button(
-            onClick = onDiscover,
-            modifier =
-                if (tv) {
-                    Modifier.tvFocusRing(focus, 24.dp, 2.dp).onFocusChanged { focus.focused = it.isFocused }
-                } else {
-                    Modifier
-                },
-        ) { Text(stringResource(R.string.podcasts_discover)) }
-    }
-}
-
-@Composable
-private fun AreaChips(
-    area: PodcastArea,
-    french: Boolean,
-    tv: Boolean,
-    onSelect: (PodcastArea) -> Unit,
-) {
-    val requesters = remember { PodcastArea.entries.associateWith { FocusRequester() } }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .then(
-                    if (tv) {
-                        Modifier.focusProperties { enter = { requesters.getValue(area) } }.focusGroup()
-                    } else {
-                        Modifier
-                    },
-                ).horizontalScroll(rememberScrollState())
-                .padding(horizontal = PagePadding),
-    ) {
-        PodcastArea.entries.forEach { entry ->
-            val focus = rememberTvFocusState()
-            FilterChip(
-                selected = entry == area,
-                onClick = { onSelect(entry) },
-                label = { Text(entry.label(french)) },
-                modifier =
-                    if (tv) {
-                        Modifier
-                            .tvFocusRing(focus, 8.dp, 2.dp)
-                            .focusRequester(requesters.getValue(entry))
-                            .onFocusChanged { focus.focused = it.isFocused }
-                    } else {
-                        Modifier
-                    },
-            )
-        }
-    }
-}
-
-@Composable
-internal fun PodcastArtwork(
-    url: String,
-    size: Dp,
-    corner: Dp,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            modifier
-                .size(size)
-                .clip(RoundedCornerShape(corner))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-    ) {
-        // Under the cover: seen while it loads, or when there is none.
-        Icon(
-            painter = painterResource(R.drawable.podcasts),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(size / 3),
-        )
-        if (url.isNotBlank()) {
-            AsyncImage(
-                model = remember(url, size) { podcastCover(url, if (size > 100.dp) 400 else 200) },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-    }
-}
-
-/** An episode to pick up again: what is left matters more than its date. */
-@Composable
-private fun ContinueCard(
-    episode: PodcastEpisodeRef,
-    progress: EpisodeProgress?,
-    playing: Boolean,
-    tv: Boolean,
-    onClick: () -> Unit,
-) {
-    val base = MaterialTheme.colorScheme.surfaceContainerHigh
-    val tint = MaterialTheme.colorScheme.primaryContainer
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier =
-            Modifier
-                .width(320.dp)
-                .podcastClickable(tv, 24.dp, onClick)
-                .background(remember(base, tint) { Brush.linearGradient(listOf(lerp(base, tint, 0.6f), base)) })
-                .padding(12.dp),
-    ) {
-        PodcastArtwork(episode.artwork, 96.dp, 16.dp)
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = episode.showTitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = episode.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    if (progress != null && progress.durationMs > 0L) {
-                        LinearProgressIndicator(
-                            progress = { progress.fraction },
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-                        )
-                        Text(
-                            text = minutesLeft(progress),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                PlayCircle(playing, 40.dp, strong = true)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun minutesLeft(progress: EpisodeProgress): String {
-    val minutes = ((progress.durationMs - progress.positionMs) / 60_000L).toInt().coerceAtLeast(1)
-    return pluralStringResource(R.plurals.podcast_minutes_left, minutes, minutes)
-}
-
-@Composable
-internal fun PlayCircle(
-    playing: Boolean,
-    size: Dp,
-    strong: Boolean,
-) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.size(size).clip(CircleShape).background(if (strong) colors.primary else colors.surfaceContainerHighest),
-    ) {
-        Icon(
-            painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
-            contentDescription = null,
-            tint = if (strong) colors.onPrimary else colors.primary,
-            modifier = Modifier.size(size / 2),
-        )
-    }
-}
-
-@Composable
-private fun CoverCard(
-    show: PodcastShow,
-    size: Dp,
-    tv: Boolean,
-    returnTo: MutableState<String?>,
-    returnKey: String,
-    badge: String? = null,
-    onClick: () -> Unit,
-) {
-    Column(Modifier.width(size).returnFocus(tv, returnTo, returnKey).podcastClickable(tv, 16.dp, onClick)) {
-        Box {
-            PodcastArtwork(show.artwork, size, 16.dp)
-            if (badge != null) {
-                Text(
-                    text = badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
-        }
-        Text(
-            text = show.title,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
-        )
-        Text(
-            text = show.author,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
-        )
-    }
-}
-
-@Composable
-private fun ThemeTiles(
-    selected: PodcastTheme?,
-    french: Boolean,
-    tv: Boolean,
-    onSelect: (PodcastTheme) -> Unit,
-) {
-    // Two rows: twice the themes in view for the same height.
-    val columns = remember { PodcastTheme.entries.chunked(2) }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(columns, key = { it.first().name }) { pair ->
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { theme ->
-                    val color = Color(0xFF000000L or theme.color.toLong())
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .width(144.dp)
-                                .height(56.dp)
-                                .podcastClickable(tv, 16.dp) { onSelect(theme) }
-                                .background(Brush.linearGradient(listOf(color, lerp(color, Color.Black, 0.35f))))
-                                .then(
-                                    if (theme == selected) {
-                                        Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(16.dp))
-                                    } else {
-                                        Modifier
-                                    },
-                                ).padding(horizontal = 12.dp),
-                    ) {
-                        Text(
-                            text = theme.label(french),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = OnTile,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (theme == selected) {
-                            Icon(
-                                painter = painterResource(R.drawable.done),
-                                contentDescription = null,
-                                tint = OnTile,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 private fun LazyListScope.shows(
-    key: String,
     state: ShowsState,
-    ranked: Boolean,
     french: Boolean,
     tv: Boolean,
     followedIds: Set<String>,
@@ -866,40 +673,21 @@ private fun LazyListScope.shows(
     onToggleFollow: (PodcastShow) -> Unit,
 ) {
     when (state) {
-        ShowsState.Loading ->
-            item(key = "${key}_loading", contentType = "loading") {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(32.dp))
-                }
-            }
+        ShowsState.Loading -> item(key = "results_loading", contentType = "loading") { RowSkeletons(6) }
 
-        ShowsState.Failed ->
-            item(key = "${key}_failed", contentType = "failed") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.podcasts_failed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.podcasts_retry)) }
-                }
-            }
+        ShowsState.Failed -> item(key = "results_failed", contentType = "failed") { LoadFailed(onRetry) }
 
         is ShowsState.Loaded -> {
             if (state.shows.isEmpty()) {
-                item(key = "${key}_none", contentType = "message") { Message(R.string.podcasts_nothing_found) }
+                item(key = "results_none", contentType = "message") { Message(R.string.podcasts_nothing_found) }
             }
-            itemsIndexed(state.shows, key = { _, show -> "${key}_${show.id}" }, contentType = { _, _ -> "show" }) { index, show ->
+            itemsIndexed(state.shows, key = { _, show -> "results_${show.id}" }, contentType = { _, _ -> "show" }) { _, show ->
                 ShowRow(
                     show = show,
-                    rank = if (ranked) index + 1 else null,
+                    rank = null,
                     followed = show.id in followedIds,
                     returnTo = returnTo,
-                    returnKey = "${key}_${show.id}",
+                    returnKey = "results_${show.id}",
                     french = french,
                     tv = tv,
                     onToggleFollow = { onToggleFollow(show) },
@@ -911,7 +699,7 @@ private fun LazyListScope.shows(
 }
 
 @Composable
-private fun Message(textRes: Int) {
+internal fun Message(textRes: Int) {
     Text(
         text = stringResource(textRes),
         style = MaterialTheme.typography.bodyMedium,
@@ -921,7 +709,7 @@ private fun Message(textRes: Int) {
 }
 
 @Composable
-private fun ShowRow(
+internal fun ShowRow(
     show: PodcastShow,
     rank: Int?,
     followed: Boolean,
@@ -929,6 +717,7 @@ private fun ShowRow(
     returnKey: String,
     french: Boolean,
     tv: Boolean,
+    onFocus: (() -> Unit)? = null,
     onToggleFollow: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -937,25 +726,24 @@ private fun ShowRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp)
                 .returnFocus(tv, returnTo, returnKey)
-                .podcastClickable(tv, 16.dp, onClick)
+                .podcastClickable(tv, 16.dp, onFocus, onClick)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
+        PodcastArtwork(show.artwork, 64.dp, 14.dp)
         if (rank != null) {
             Text(
                 text = rank.toString(),
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
-                color = if (rank <= 3) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = if (rank < 10) 28.sp else 22.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-1).sp,
+                color = if (rank <= 3) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                modifier = Modifier.width(32.dp),
+                modifier = Modifier.padding(start = 8.dp).widthIn(min = 36.dp),
             )
-            Spacer(Modifier.width(8.dp))
         }
-        PodcastArtwork(show.artwork, 64.dp, 12.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = if (rank != null) 8.dp else 12.dp)) {
             Text(show.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 text = listOf(show.author, show.theme?.label(french).orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
@@ -982,99 +770,34 @@ private fun ShowRow(
     }
 }
 
-private fun LazyListScope.episodes(
-    episodes: List<PodcastEpisodeRef>,
-    progress: Map<String, EpisodeProgress>,
-    nowPlayingId: String?,
-    isPlaying: Boolean,
-    loading: Boolean,
-    french: Boolean,
-    tv: Boolean,
-    onPlay: (PodcastEpisodeRef, List<PodcastEpisodeRef>) -> Unit,
-) {
-    val waiting = episodes.filterNot { progress[it.id]?.finished == true }
-    if (waiting.isEmpty()) {
-        if (!loading) item(key = "new_none", contentType = "message") { Message(R.string.podcasts_no_new) }
-        return
-    }
-    val now = System.currentTimeMillis() / 1000L
-    val offset = utcOffsetSec(now)
-    waiting.groupBy { PodcastTexts.age(it.publishedAt, now, offset) }.forEach { (age, group) ->
-        item(key = "age_$age", contentType = "age") {
-            Text(
-                text =
-                    stringResource(
-                        when (age) {
-                            EpisodeAge.TODAY -> R.string.podcasts_today
-                            EpisodeAge.WEEK -> R.string.podcasts_this_week
-                            EpisodeAge.OLDER -> R.string.podcasts_older
-                        },
-                    ),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = PagePadding, vertical = 8.dp),
-            )
-        }
-        items(group, key = { "new_${it.id}" }, contentType = { "episode" }) { episode ->
-            EpisodeRow(
-                episode = episode,
-                details =
-                    listOf(
-                        if (age == EpisodeAge.TODAY) "" else PodcastTexts.date(episode.publishedAt, now, offset, french),
-                        progress[episode.id]?.takeIf { it.durationMs > 0L }?.let { minutesLeft(it) }
-                            ?: PodcastTexts.duration(episode.durationSec),
-                    ).filter { it.isNotBlank() }.joinToString(" · "),
-                progress = progress[episode.id],
-                playing = isPlaying && nowPlayingId == episode.id,
-                tv = tv,
-                onClick = { onPlay(episode, waiting.dropWhile { it.id != episode.id }.take(30)) },
-            )
-        }
-    }
-}
-
 @Composable
-private fun EpisodeRow(
-    episode: PodcastEpisodeRef,
-    details: String,
-    progress: EpisodeProgress?,
-    playing: Boolean,
+internal fun CoverCard(
+    show: PodcastShow,
+    size: Dp,
     tv: Boolean,
+    returnTo: MutableState<String?>,
+    returnKey: String,
+    onFocus: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-                .podcastClickable(tv, 16.dp, onClick)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-    ) {
-        PodcastArtwork(episode.artwork, 64.dp, 12.dp)
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = episode.showTitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(episode.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (details.isNotBlank()) {
-                Text(
-                    text = details,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (progress != null && progress.durationMs > 0L) {
-                LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-            }
-        }
-        PlayCircle(playing, 40.dp, strong = playing)
+    // The remote's ring hugs the card: the text keeps clear of it.
+    val inset = if (tv) 8.dp else 4.dp
+    Column(Modifier.width(size).returnFocus(tv, returnTo, returnKey).podcastClickable(tv, 18.dp, onFocus, onClick)) {
+        PodcastArtwork(show.artwork, size, 18.dp)
+        Text(
+            text = show.title,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = inset, end = inset, top = 8.dp),
+        )
+        Text(
+            text = show.author,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = inset, end = inset, bottom = if (tv) 8.dp else 4.dp),
+        )
     }
 }

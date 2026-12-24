@@ -8132,3 +8132,15 @@ Work Log:
 - My top no longer fetches a canvas video for its first song.
 - iPhone: same parts in `LibraryParts.kt`, new Songs page, history entries now keep the time they were played.
 Stage Summary: version 24.6, notes in release-notes/24.6.md.
+
+---
+Task ID: PODCASTS-LOOK-25.1
+Agent: Claude (Samy's fork)
+Task: Samy: improve the UI of the podcasts section, "impress me".
+Work Log:
+- The page is lit by the cover in front (cover read at 10 px under its own cache key and stretched: a real blur made every frame slow), has its own title and no top app bar.
+- Discover: cover carousel with "latest episode" and follow, theme tiles with a real cover, chart in columns of three, publishers, shelves by theme, and a wall of covers for each. For you: resume cards, rings on shows with new episodes, "play all", episodes that fit in 15, 30 or 60 minutes.
+- Show page: one main button that resumes, speed and follow beside it, newest episode highlighted, search among episodes.
+- TV: the focused cover lights the page and is told about above its row; Back returns to what was opened. The show page keeps the focus while it loads, else the rail took it. iPhone: same pages, collections are a real screen.
+- `PodcastShelves.kt` holds the pure logic, tested on both sides.
+Stage Summary: version 25.1, notes in release-notes/25.1.md.
