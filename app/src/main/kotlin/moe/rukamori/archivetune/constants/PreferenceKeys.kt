@@ -31,6 +31,9 @@ val RadioExpandedSectionsKey = stringPreferencesKey("radioExpandedSections")
 val PodcastSubscriptionsKey = stringPreferencesKey("podcastSubscriptions")
 val PodcastAreaKey = stringPreferencesKey("podcastArea")
 
+/** Where the podcast search looks: it stays as it was chosen. */
+val PodcastSearchPlaceKey = stringPreferencesKey("podcastSearchPlace")
+
 /** Last searches of the Podcasts tab that led somewhere (JSON array). */
 val PodcastSearchesKey = stringPreferencesKey("podcastSearches")
 val CustomThemeColorKey = stringPreferencesKey("customThemeColor")

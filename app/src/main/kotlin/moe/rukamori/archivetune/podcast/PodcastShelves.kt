@@ -65,6 +65,21 @@ object PodcastShelves {
             .filter { it.count > 0 }
             .sortedByDescending { it.count }
 
+    /** The line under a title: who makes it, then what it is. */
+    fun caption(
+        show: PodcastShow,
+        french: Boolean,
+    ): String =
+        if (show.isBook) {
+            listOf(show.author, show.genre, PodcastTexts.duration(show.durationSec))
+        } else {
+            listOf(show.hosts.ifBlank { show.author }, show.theme?.label(french).orEmpty())
+        }.filter { it.isNotBlank() }.joinToString(" · ")
+
+    /** Kinds of books, the fullest first. */
+    fun genres(books: List<PodcastShow>): List<Pair<String, Int>> =
+        books.groupingBy { it.genre }.eachCount().toList().sortedByDescending { it.second }
+
     fun arranged(
         shows: List<PodcastShow>,
         sort: PodcastSort,

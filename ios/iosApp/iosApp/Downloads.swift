@@ -51,8 +51,8 @@ enum Downloads {
     static func fileURL(for videoId: String) -> URL {
         var type = "m4a"
         if let source = podcastURL(for: videoId) {
-            // AVPlayer trusts the extension of a local file.
-            type = ["m4a", "mp4", "aac"].contains(source.pathExtension.lowercased()) ? source.pathExtension.lowercased() : "mp3"
+            // AVPlayer trusts the extension of a local file. An OHdio address is the episode's page, not its file.
+            type = source.host == OhdioAudio.host ? "mp4" : ["m4a", "mp4", "aac"].contains(source.pathExtension.lowercased()) ? source.pathExtension.lowercased() : "mp3"
         }
         return directory.appendingPathComponent(fileName(for: videoId)).appendingPathExtension(type)
     }

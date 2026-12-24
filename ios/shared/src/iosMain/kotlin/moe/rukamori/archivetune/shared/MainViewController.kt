@@ -70,7 +70,6 @@ import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.podcast.PodcastNetwork
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
-import moe.rukamori.archivetune.shared.podcast.podcastAudioUrl
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.radio.RadioLogos
@@ -138,7 +137,7 @@ fun MainViewController(
             radioWhenQueueEnds = { settings.current.radioWhenQueueEnds },
             outsideStreamUrl = { id ->
                 when {
-                    id.isPodcastMediaId() -> podcastAudioUrl(id)
+                    id.isPodcastMediaId() -> PodcastLibrary.directory.audioAddress(id)
                     id.isSoundCloudId() -> SoundCloud.shared.streamUrl(id)
                     else -> plex.streamUrl(id)
                 }

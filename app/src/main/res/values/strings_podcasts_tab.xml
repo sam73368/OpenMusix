@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="podcasts_tab">Podcasts</string>
-    <string name="podcasts_search_hint">Podcast, episode, topic or RSS address</string>
+    <string name="podcasts_search_hint">Podcast, book or episode</string>
     <string name="podcasts_for_you">For you</string>
     <string name="podcasts_discover">Discover</string>
     <string name="podcasts_continue">Continue listening</string>
@@ -66,6 +66,21 @@
     <string name="podcasts_season">Season %1$d</string>
     <string name="podcasts_season_none">No season</string>
     <string name="podcasts_season_play">Play the season from the start</string>
+    <string name="podcasts_books">Audiobooks</string>
+    <string name="podcasts_books_free">Free on OHdio</string>
+    <string name="podcasts_listen">Listen</string>
+    <string name="podcasts_start">Start</string>
+    <string name="podcasts_next">Next episode</string>
+    <string name="podcasts_place">Where to search</string>
+    <string name="podcasts_search_everywhere">Search everywhere</string>
+    <plurals name="podcasts_book_count">
+        <item quantity="one">%d audiobook</item>
+        <item quantity="other">%d audiobooks</item>
+    </plurals>
+    <plurals name="podcasts_part_count">
+        <item quantity="one">%d part</item>
+        <item quantity="other">%d parts</item>
+    </plurals>
     <plurals name="podcasts_count">
         <item quantity="one">%d podcast</item>
         <item quantity="other">%d podcasts</item>

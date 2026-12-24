@@ -41,6 +41,7 @@ object PodcastSearch {
         setOf(
             "le", "la", "les", "l", "un", "une", "des", "de", "du", "d", "et", "en", "au", "aux", "the", "a", "an", "of", "and",
             "podcast", "podcasts", "balado", "balados", "baladodiffusion", "emission", "show",
+            "livre", "livres", "audio", "audiobook",
         )
 
     /** What people type for a theme, over its two names. */
@@ -185,7 +186,7 @@ object PodcastSearch {
         if (typed.none { it.length >= MIN_TYPO }) return null
         val vocabulary = HashMap<String, Int>()
         known.forEach { show ->
-            (words(show.title) + words(show.author)).forEach { word ->
+            (words(show.title) + words(show.author) + words(show.hosts)).forEach { word ->
                 if (word.length >= MIN_TYPO) vocabulary[word] = (vocabulary[word] ?: 0) + 1
             }
         }
@@ -218,7 +219,7 @@ object PodcastSearch {
         whole: String,
     ): Match {
         val title = words(show.title)
-        val author = words(show.author)
+        val author = words(show.author) + words(show.hosts)
         val glued = title.joinToString("")
         var sum = 0.0
         var found = 0
@@ -287,14 +288,14 @@ class PodcastSearcher(
 ) {
     fun search(
         query: String,
-        area: PodcastArea,
+        place: SearchPlace,
         followed: List<PodcastShow>,
         publishers: List<PublisherShelf>,
         episodes: List<PodcastEpisodeRef>,
     ): Flow<PodcastResults> =
         flow {
             directory.recallLists()
-            val known = (followed + directory.known.value).distinctBy { it.id }
+            val known = (followed + directory.known.value[place].orEmpty()).distinctBy { it.id }
             val followedIds = followed.mapTo(HashSet()) { it.id }
 
             fun shows(found: List<PodcastShow>) = PodcastSearch.rank(query, known, found, followedIds, nowSec())
@@ -313,17 +314,17 @@ class PodcastSearcher(
             }
             // The catalog only takes about twenty requests a minute.
             delay(PAUSE_MS)
-            val asked = directory.search(query.trim(), area)
+            val asked = directory.search(query.trim(), place)
             val corrected = PodcastSearch.corrected(query, known)
             var found = asked.orEmpty()
             var now = local.copy(shows = shows(found), failed = asked == null)
             emit(now)
             if (corrected != null) {
-                found = (found + directory.search(corrected, area).orEmpty()).distinctBy { it.id }
+                found = (found + directory.search(corrected, place).orEmpty()).distinctBy { it.id }
                 now = now.copy(shows = shows(found))
                 emit(now)
             }
-            val heard = directory.searchEpisodes(corrected?.takeIf { asked.isNullOrEmpty() } ?: query.trim(), area).orEmpty()
+            val heard = directory.searchEpisodes(corrected?.takeIf { asked.isNullOrEmpty() } ?: query.trim(), place).orEmpty()
             emit(now.copy(episodes = PodcastSearch.rankEpisodes(query, episodes, heard), searching = false))
         }.flowOn(Dispatchers.Default)
 

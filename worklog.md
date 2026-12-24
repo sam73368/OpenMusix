@@ -8155,3 +8155,14 @@ Work Log:
 - Search: instant answers from known shows, then the catalog, typos, themes, publishers and episodes, recent searches, a start page with the categories.
 - Show page: a card per season with its cover, a header between seasons with "play from the first", episodes of the same day ordered by number.
 Stage Summary: version 25.7, notes in release-notes/25.7.md.
+
+---
+Task ID: PODCASTS-OHDIO-26.2
+Agent: Claude (Samy's fork)
+Task: Samy: add everything free on OHdio (podcasts such as Convictions, audiobooks such as Le libraire), and a pin beside the search field to choose where to search, remembered.
+Work Log:
+- `Ohdio.kt` reads the site's pages: about 480 shows and 360 audiobooks, merged with the feeds. Seasons and pages of a show are read together, up to 12 extra pages.
+- Audio addresses are asked at play time. Music shows, some series and some radio shows only exist as streams: played, not downloaded.
+- New "Livres audio" row and page with kinds of books; books and hosts are found by the search; stories and books start at their first episode.
+- `SearchPlace` pill (Tout, Québec, Canada, France, États-Unis), saved. One press goes to the next place on TV.
+Stage Summary: version 26.2, notes in release-notes/26.2.md.

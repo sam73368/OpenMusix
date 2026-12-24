@@ -49,6 +49,7 @@ import moe.rukamori.archivetune.shared.podcast.PodcastArea
 import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.podcast.PodcastsModel
+import moe.rukamori.archivetune.shared.podcast.SearchPlace
 import moe.rukamori.archivetune.shared.podcast.ShowsState
 import moe.rukamori.archivetune.shared.podcast.toSongItem
 import moe.rukamori.archivetune.shared.theme.AppFont
@@ -231,7 +232,25 @@ class ScreenPicturesTest {
             }
             picture("balado-saisons-suite", steps = 40) { onAllNodes(hasScrollToNodeAction()).onFirst().performTouchInput { swipeUp() } }
             tapBack()
+            picture("balados-lieu", steps = 160) {
+                runOnUiThread {
+                    PodcastLibrary.shared.choosePlace(SearchPlace.QUEBEC)
+                    PodcastsModel.shared.onQueryChange("libraire")
+                }
+            }
+            picture("livre-audio", steps = 100) { onAllNodesWithText("Le libraire", substring = true).onFirst().performClick() }
+            tapBack()
+            runOnUiThread { PodcastsModel.shared.onQueryChange("convictions") }
+            settle(160)
+            picture("balado-histoire", steps = 100) { onAllNodesWithText("Convictions", substring = true).onFirst().performClick() }
+            tapBack()
             runOnUiThread { PodcastsModel.shared.onQueryChange("") }
+            picture("livres-audio", steps = 60) {
+                runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(PODCAST_SHELVES) }
+                settle(20)
+                onAllNodesWithText("Tout voir").onLast().performClick()
+            }
+            tapBack()
             picture("balados-suite", steps = 40) { runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(PODCAST_SHELVES) } }
             val shows = (PodcastsModel.shared.featured.value as? ShowsState.Loaded)?.shows.orEmpty()
             println("screen podcasts: ${shows.size} shows, ${shows.take(5).map { it.title }}")

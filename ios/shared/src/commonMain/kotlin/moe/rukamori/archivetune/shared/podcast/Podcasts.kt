@@ -12,6 +12,9 @@ import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.shared.player.PlayerController
 
+/** What sharing an episode sends: its audio file, or its page on OHdio. */
+fun episodeLink(mediaId: String): String = podcastAudioUrl(mediaId).let { if (Ohdio.isPage(it)) Ohdio.publicPage(it) else it }
+
 fun EpisodeItem.toSongItem(): SongItem =
     SongItem(
         id = id,

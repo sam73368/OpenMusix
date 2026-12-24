@@ -57,6 +57,7 @@ object Backup {
             PodcastLibrary.FOLLOWS_KEY,
             PodcastLibrary.RECENTS_KEY,
             PodcastLibrary.AREA_KEY,
+            PodcastLibrary.PLACE_KEY,
             ListenTogether.KEY,
             MusicRecognitionStore.KEY,
         )

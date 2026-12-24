@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="podcasts_tab">Balados</string>
-    <string name="podcasts_search_hint">Balado, épisode, sujet ou adresse RSS</string>
+    <string name="podcasts_search_hint">Balado, livre ou épisode</string>
     <string name="podcasts_for_you">Pour toi</string>
     <string name="podcasts_discover">Découvrir</string>
     <string name="podcasts_continue">Reprendre l’écoute</string>
@@ -66,6 +66,23 @@
     <string name="podcasts_season">Saison %1$d</string>
     <string name="podcasts_season_none">Hors saison</string>
     <string name="podcasts_season_play">Écouter la saison depuis le début</string>
+    <string name="podcasts_books">Livres audio</string>
+    <string name="podcasts_books_free">Gratuits sur OHdio</string>
+    <string name="podcasts_listen">Écouter</string>
+    <string name="podcasts_start">Commencer</string>
+    <string name="podcasts_next">Épisode suivant</string>
+    <string name="podcasts_place">Où chercher</string>
+    <string name="podcasts_search_everywhere">Chercher partout</string>
+    <plurals name="podcasts_book_count">
+        <item quantity="one">%d livre audio</item>
+        <item quantity="many">%d livres audio</item>
+        <item quantity="other">%d livres audio</item>
+    </plurals>
+    <plurals name="podcasts_part_count">
+        <item quantity="one">%d partie</item>
+        <item quantity="many">%d parties</item>
+        <item quantity="other">%d parties</item>
+    </plurals>
     <plurals name="podcasts_count">
         <item quantity="one">%d balado</item>
         <item quantity="many">%d balados</item>

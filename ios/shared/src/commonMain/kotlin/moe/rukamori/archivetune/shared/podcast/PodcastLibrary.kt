@@ -27,6 +27,11 @@ class PodcastLibrary(
     private val _area = MutableStateFlow(PodcastArea.entries.firstOrNull { it.name == storage.get(AREA_KEY) } ?: PodcastArea.QUEBEC)
     val area: StateFlow<PodcastArea> = _area.asStateFlow()
 
+    private val _place = MutableStateFlow(SearchPlace.named(storage.get(PLACE_KEY)))
+
+    /** Where the search looks: it stays as it was chosen. */
+    val place: StateFlow<SearchPlace> = _place.asStateFlow()
+
     private val _searches = MutableStateFlow(PodcastLists.decodeSearches(storage.get(SEARCHES_KEY).orEmpty()))
 
     /** Last searches that led somewhere. */
@@ -61,10 +66,16 @@ class PodcastLibrary(
         storage.set(AREA_KEY, area.name)
     }
 
+    fun choosePlace(place: SearchPlace) {
+        _place.value = place
+        storage.set(PLACE_KEY, place.name)
+    }
+
     companion object {
         const val FOLLOWS_KEY = "openmusix.podcast.follows.v1"
         const val RECENTS_KEY = "openmusix.podcast.recents.v1"
         const val AREA_KEY = "openmusix.podcast.area.v1"
+        const val PLACE_KEY = "openmusix.podcast.place.v1"
         const val SEARCHES_KEY = "openmusix.podcast.searches.v1"
 
         var shared: PodcastLibrary = PodcastLibrary(InMemoryStorage())

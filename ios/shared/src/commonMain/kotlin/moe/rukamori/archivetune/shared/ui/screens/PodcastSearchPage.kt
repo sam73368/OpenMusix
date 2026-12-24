@@ -53,6 +53,8 @@ internal data class SearchChoice(
     /** Null until they choose: the shows, unless only episodes were found. */
     val episodes: Boolean? = null,
     val theme: PodcastTheme? = null,
+    /** Only the audiobooks. */
+    val books: Boolean = false,
 )
 
 /** Shown while the empty field is being typed in. */
@@ -115,6 +117,8 @@ internal fun LazyListScope.searchResults(
     followedIds: Set<String>,
     onChoice: (SearchChoice) -> Unit,
     onRetry: () -> Unit,
+    /** Null when the search already looks everywhere. */
+    onEverywhere: (() -> Unit)?,
     onPlay: (PodcastEpisodeRef) -> Unit,
     actions: DiscoverActions,
 ) {
@@ -123,7 +127,7 @@ internal fun LazyListScope.searchResults(
             when {
                 results.searching -> RowSkeletons(6)
                 results.failed -> LoadFailed(onRetry)
-                else -> NothingFound(query)
+                else -> NothingFound(query, onEverywhere)
             }
         }
         return
@@ -149,18 +153,27 @@ internal fun LazyListScope.searchResults(
     val themes = if (episodesShown) emptyList() else PodcastShelves.themes(results.shows).take(MAX_THEME_FILTERS)
     // A theme the new letters no longer find would hide every show.
     val theme = choice.theme?.takeIf { wanted -> themes.any { it.theme == wanted } }
+    val bookCount = results.shows.count { it.isBook }
+    val books = choice.books && bookCount > 0
     item(key = "results_choices", contentType = "choices") {
         LazyRow(
             contentPadding = PaddingValues(horizontal = PagePadding, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "shows") {
-                Pill(!episodesShown && theme == null, "Balados ${results.shows.size}") {
+                Pill(!episodesShown && theme == null && !books, "${if (bookCount > 0) "Tous" else "Balados"} ${results.shows.size}") {
                     onChoice(SearchChoice(episodes = false))
                 }
             }
             item(key = "episodes") {
                 Pill(episodesShown, "Épisodes ${results.episodes.size}") { onChoice(SearchChoice(episodes = true)) }
+            }
+            if (bookCount > 0) {
+                item(key = "books") {
+                    Pill(!episodesShown && books, "Livres audio $bookCount") {
+                        onChoice(SearchChoice(episodes = false, books = episodesShown || !books))
+                    }
+                }
             }
             if (themes.size > 1) {
                 items(themes, key = { it.theme.name }) { entry ->
@@ -206,7 +219,12 @@ internal fun LazyListScope.searchResults(
     if (results.shows.isEmpty() && !results.searching) {
         item(key = "results_no_show", contentType = "message") { Message("Aucun balado trouvé.") }
     }
-    val shown = if (theme == null) results.shows else results.shows.filter { theme.name in it.themes }
+    val shown =
+        when {
+            books -> results.shows.filter { it.isBook }
+            theme != null -> results.shows.filter { theme.name in it.themes }
+            else -> results.shows
+        }
     items(shown, key = { "results_${it.id}" }, contentType = { "show" }) { show ->
         Box(Modifier.padding(horizontal = PagePadding - 8.dp)) {
             ShowRow(
@@ -221,7 +239,10 @@ internal fun LazyListScope.searchResults(
 }
 
 @Composable
-private fun NothingFound(query: String) {
+private fun NothingFound(
+    query: String,
+    onEverywhere: (() -> Unit)?,
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -245,6 +266,7 @@ private fun NothingFound(query: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (onEverywhere != null) Pill(true, "Chercher partout", icon = AppIcons.Search, onClick = onEverywhere)
     }
 }
 

@@ -47,8 +47,9 @@ import moe.rukamori.archivetune.shared.covers.albumCover
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.podcast.Ohdio
+import moe.rukamori.archivetune.shared.podcast.episodeLink
 import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
-import moe.rukamori.archivetune.shared.podcast.podcastAudioUrl
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 
@@ -108,8 +109,11 @@ fun SongMenuSheet(
             }
             val episode = song.id.isPodcastMediaId()
             if (!outside || episode) {
-                MenuRow(if (saved) AppIcons.Offline else AppIcons.Download, if (saved) "Supprimer le téléchargement" else "Télécharger") {
-                    run { if (saved) downloads.delete(song.id) else downloads.download(song) }
+                // Some episodes only exist as a stream: there is no file to keep.
+                if (!Ohdio.isStream(song.id)) {
+                    MenuRow(if (saved) AppIcons.Offline else AppIcons.Download, if (saved) "Supprimer le téléchargement" else "Télécharger") {
+                        run { if (saved) downloads.delete(song.id) else downloads.download(song) }
+                    }
                 }
                 song.artists.filter { it.id != null }.forEach { artist ->
                     if (song.isPodcast) {
@@ -119,7 +123,7 @@ fun SongMenuSheet(
                     }
                 }
                 song.album?.let { album -> MenuRow(AppIcons.Album, "Voir l'album") { run { onOpen(Screen.Album(album.id)) } } }
-                TextSharing.share?.let { share -> MenuRow(AppIcons.Share, "Partager") { run { share(if (episode) podcastAudioUrl(song.id) else song.shareLink) } } }
+                TextSharing.share?.let { share -> MenuRow(AppIcons.Share, "Partager") { run { share(if (episode) episodeLink(song.id) else song.shareLink) } } }
             }
         }
     }

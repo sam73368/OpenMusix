@@ -93,6 +93,7 @@ private const val FEATURED_COUNT = 6
 private const val TV_CHART_COUNT = 15
 private const val CHART_ROWS = 3
 private const val RECENT_COUNT = 12
+private const val BOOK_COUNT = 15
 private const val THEME_ROWS = 4
 private const val TV_THEME_ROWS = 2
 private const val TV_THEME_COLUMNS = 5
@@ -115,6 +116,7 @@ internal object Collections {
 
     /** Every show too, the last updated first. */
     const val RECENT = "recent"
+    const val BOOKS = "books"
     private const val THEME = "theme:"
     private const val PUBLISHER = "publisher:"
 
@@ -130,6 +132,7 @@ internal object Collections {
 
 internal fun LazyListScope.discover(
     state: ShowsState,
+    books: List<PodcastShow>,
     area: PodcastArea,
     french: Boolean,
     tv: Boolean,
@@ -198,6 +201,33 @@ internal fun LazyListScope.discover(
                     onToggleFollow = { actions.toggleFollow(show) },
                     onClick = { actions.open("chart", show) },
                 )
+            }
+        }
+    }
+
+    if (books.isNotEmpty()) {
+        item(key = "books_title", contentType = "title") {
+            SectionTitle(
+                text = stringResource(R.string.podcasts_books),
+                details = stringResource(R.string.podcasts_books_free),
+                onSeeAll = { actions.openCollection("books_all", Collections.BOOKS) }.takeIf { !tv },
+            )
+        }
+        item(key = "books", contentType = "covers") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(books.take(BOOK_COUNT), key = { it.id }) { show ->
+                    CoverCard(show, 132.dp, tv, returnTo, "book_${show.id}", onFocus = { actions.spotlight(show) }) {
+                        actions.open("book", show)
+                    }
+                }
+                if (tv) {
+                    item(key = "all") {
+                        SeeAllCard(132.dp, returnTo, "books_all") { actions.openCollection("books_all", Collections.BOOKS) }
+                    }
+                }
             }
         }
     }
@@ -393,14 +423,14 @@ private fun FeaturedCard(
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
-                    text = show.author,
+                    text = show.hosts.ifBlank { show.author },
                     style = MaterialTheme.typography.bodySmall,
                     color = OnTile.copy(alpha = 0.76f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    CardButton(stringResource(R.string.podcasts_play_latest), OnTile, onPlay) {
+                    CardButton(stringResource(R.string.podcasts_listen), OnTile, onPlay) {
                         if (loading) {
                             CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
                         } else {
@@ -497,7 +527,7 @@ private fun TvSpotlight(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = current.author,
+                text = current.hosts.ifBlank { current.author },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -739,11 +769,14 @@ internal fun CollectionPage(
 ) {
     val gridState = rememberLazyGridState()
     val shows = (state as? ShowsState.Loaded)?.shows.orEmpty()
-    // A theme is cut by publisher, everything else by theme.
+    // A theme is cut by publisher, books by kind, everything else by theme.
     val byPublisher = Collections.theme(collection) != null
+    val books = collection == Collections.BOOKS
     val filters =
         remember(shows, byPublisher, french) {
-            if (byPublisher) {
+            if (books) {
+                PodcastShelves.genres(shows).map { (genre, count) -> ShowFilter(genre, genre, count) }
+            } else if (byPublisher) {
                 PodcastShelves.publishers(shows, area).map { ShowFilter(it.name, it.name, it.shows.size) }
             } else {
                 PodcastShelves.themes(shows).map { ShowFilter(it.theme.name, it.theme.label(french), it.count) }
@@ -756,7 +789,14 @@ internal fun CollectionPage(
             val kept =
                 when (val wanted = filter) {
                     null -> shows
-                    else -> shows.filter { if (byPublisher) PodcastShelves.publisherName(it.author, area) == wanted else wanted in it.themes }
+                    else ->
+                        shows.filter {
+                            when {
+                                books -> it.genre == wanted
+                                byPublisher -> PodcastShelves.publisherName(it.author, area) == wanted
+                                else -> wanted in it.themes
+                            }
+                        }
                 }
             PodcastShelves.arranged(kept, sort)
         }
@@ -775,7 +815,7 @@ internal fun CollectionPage(
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
-            CollectionHeader(title, shows, tv, onBack)
+            CollectionHeader(title, shows, if (books) R.plurals.podcasts_book_count else R.plurals.podcasts_count, tv, onBack)
         }
         if (shows.size > 1) {
             item(key = "filters", span = { GridItemSpan(maxLineSpan) }, contentType = "filters") {
@@ -868,6 +908,7 @@ private fun SortPill(
 private fun CollectionHeader(
     title: String,
     shows: List<PodcastShow>,
+    countRes: Int,
     tv: Boolean,
     onBack: () -> Unit,
 ) {
@@ -895,7 +936,7 @@ private fun CollectionHeader(
                 )
                 if (shows.isNotEmpty()) {
                     Text(
-                        text = pluralStringResource(R.plurals.podcasts_count, shows.size, shows.size),
+                        text = pluralStringResource(countRes, shows.size, shows.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
