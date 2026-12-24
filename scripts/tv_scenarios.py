@@ -155,7 +155,7 @@ PODCAST_KEYS = ["RIGHT", "DOWN", "DOWN", "RIGHT", "DOWN", "RIGHT", "CENTER", "DO
 PODCAST_FOLLOW_KEYS = ["RIGHT", "DOWN", "DOWN", "CENTER", "RIGHT", "CENTER", "BACK", "UP", "LEFT", "CENTER", "DOWN", "DOWN", "RIGHT", "DOWN", "DOWN", "CENTER", "UP", "UP", "UP", "CENTER", "BACK"]
 
 # A show with seasons: down to the season cards, keep one season, then its episodes.
-PODCAST_SEASON_KEYS = ["DOWN", "DOWN", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "CENTER", "BACK"]
+PODCAST_SEASON_KEYS = ["DOWN", "DOWN", "DOWN", "DOWN", "RIGHT", "CENTER", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "CENTER", "BACK"]
 PODCAST_SEASON_SHOW = "podcast/omfeed%253Ahttps%253A%252F%252Ffeeds.acast.com%252Fpublic%252Fshows%252F63a0a446157e1800116bef05"
 
 # An audiobook from OHdio (parts from the first one), then the pill that says where the search looks.
