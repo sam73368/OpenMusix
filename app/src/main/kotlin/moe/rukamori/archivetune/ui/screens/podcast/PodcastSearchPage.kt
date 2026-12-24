@@ -140,6 +140,7 @@ internal fun LazyListScope.searchResults(
     /** Null when the search already looks everywhere. */
     onEverywhere: (() -> Unit)?,
     onPlay: (PodcastEpisodeRef) -> Unit,
+    onChoose: (EpisodeChoice) -> Unit,
     actions: DiscoverActions,
 ) {
     if (results.isEmpty) {
@@ -237,6 +238,7 @@ internal fun LazyListScope.searchResults(
                 playing = isPlaying && nowPlayingId == episode.id,
                 current = nowPlayingId == episode.id,
                 tv = tv,
+                onMore = { onChoose(EpisodeChoice(episode)) },
                 onClick = { onPlay(episode) },
             )
         }

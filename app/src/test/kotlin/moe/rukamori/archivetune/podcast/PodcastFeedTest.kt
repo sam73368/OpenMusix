@@ -500,4 +500,31 @@ class PodcastFeedTest {
         assertEquals(SearchPlace.ALL, SearchPlace.entries.last().next)
         assertFalse(SearchPlace.FRANCE.hasOhdio)
     }
+
+    @Test
+    fun resumesWhatWasNotTakenOff() {
+        fun heard(
+            finished: Boolean,
+            at: Long,
+        ) = EpisodeProgress(60_000L, 600_000L, finished, at)
+        val recents = listOf("new", "done", "hidden", "back").map { PodcastEpisodeRef(it, it, "", "") }
+        val progress = mapOf("new" to heard(false, 5L), "done" to heard(true, 5L), "hidden" to heard(false, 5L), "back" to heard(false, 9L))
+        val hidden = PodcastLists.decodeTimes(PodcastLists.encodeTimes(mapOf("hidden" to 7L, "back" to 7L)))
+        assertEquals(listOf("new", "back"), PodcastShelves.toResume(recents, progress, hidden, 9).map { it.id })
+        assertTrue(PodcastLists.decodeTimes("").isEmpty())
+    }
+
+    @Test
+    fun suggestsShowsLikeTheFollowedOnes() {
+        fun show(
+            id: String,
+            theme: PodcastTheme,
+        ) = PodcastShow(id, id, artwork = "https://a.example/$id.jpg", themes = listOf(theme.name))
+        val shows =
+            listOf(show("n1", PodcastTheme.NEWS), show("c1", PodcastTheme.COMEDY), show("c2", PodcastTheme.COMEDY), show("n2", PodcastTheme.NEWS))
+        assertEquals(listOf("c2", "n1"), PodcastShelves.suggestions(shows, listOf(shows[1]), emptyList(), 2).map { it.id })
+        val heard = listOf(PodcastEpisodeRef("e", "e", "n1", ""))
+        assertEquals(listOf("n2", "c1", "c2"), PodcastShelves.suggestions(shows, emptyList(), heard, 9).map { it.id })
+        assertEquals(4, PodcastShelves.suggestions(shows, emptyList(), emptyList(), 9).size)
+    }
 }

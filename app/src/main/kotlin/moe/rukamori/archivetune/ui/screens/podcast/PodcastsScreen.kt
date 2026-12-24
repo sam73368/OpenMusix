@@ -105,6 +105,7 @@ import moe.rukamori.archivetune.podcast.PodcastArea
 import moe.rukamori.archivetune.podcast.PodcastCatalog
 import moe.rukamori.archivetune.podcast.PodcastEpisodeRef
 import moe.rukamori.archivetune.podcast.PodcastLists
+import moe.rukamori.archivetune.podcast.PodcastPicks
 import moe.rukamori.archivetune.podcast.PodcastProgress
 import moe.rukamori.archivetune.podcast.PodcastRecents
 import moe.rukamori.archivetune.podcast.PodcastShelves
@@ -122,6 +123,7 @@ import moe.rukamori.archivetune.utils.rememberPreference
 
 private const val NEW_BADGE_MAX = 9
 private const val MAX_STARTED = 12
+private const val SUGGESTIONS = 12
 private const val FRESH_SECONDS = 7 * 86_400L
 
 /** The remote runs over the covers: the page's light only follows once it stops. */
@@ -149,12 +151,17 @@ fun PodcastsScreen(
     LaunchedEffect(context) {
         PodcastProgress.load(context)
         PodcastRecents.load(context)
+        PodcastPicks.load(context)
     }
     val progress by PodcastProgress.entries.collectAsStateWithLifecycle()
     val recents by PodcastRecents.episodes.collectAsStateWithLifecycle()
+    val hidden by PodcastPicks.hidden.collectAsStateWithLifecycle()
+    val keptForLater by PodcastPicks.later.collectAsStateWithLifecycle()
     LaunchedEffect(recents) { viewModel.rememberHeard(recents) }
     val started =
-        remember(recents, progress) { recents.filter { episode -> progress[episode.id]?.let { !it.finished } == true }.take(MAX_STARTED) }
+        remember(recents, progress, hidden) { PodcastShelves.toResume(recents, progress, hidden, MAX_STARTED) }
+    val later = remember(keptForLater, progress) { keptForLater.filterNot { progress[it.id]?.finished == true } }
+    var chosenEpisode by remember { mutableStateOf<EpisodeChoice?>(null) }
 
     var followedJson by rememberPreference(PodcastSubscriptionsKey, "")
     val followed = remember(followedJson) { PodcastLists.decodeShows(followedJson) }
@@ -190,7 +197,9 @@ fun PodcastsScreen(
 
     // A first visit has nothing of its own to show yet.
     var chosenPage by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val forYou = chosenPage ?: (followed.isNotEmpty() || started.isNotEmpty())
+    val forYou = chosenPage ?: (followed.isNotEmpty() || started.isNotEmpty() || later.isNotEmpty())
+    var allNew by rememberSaveable { mutableStateOf(false) }
+    var allHistory by rememberSaveable { mutableStateOf(false) }
     var maxMinutes by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val french = LocalConfiguration.current.locales[0].language == "fr"
@@ -286,6 +295,7 @@ fun PodcastsScreen(
     }
 
     val featuredShows = (featured as? ShowsState.Loaded)?.shows.orEmpty()
+    val suggestions = remember(featuredShows, followedIds, recents) { PodcastShelves.suggestions(featuredShows, followed, recents, SUGGESTIONS) }
     val publisher = Collections.publisher(collection)
     val collected =
         when {
@@ -409,6 +419,7 @@ fun PodcastsScreen(
                                 keepSearch()
                                 play(it, emptyList())
                             },
+                            onChoose = { chosenEpisode = it },
                             actions = actions,
                         )
                         return@LazyColumn
@@ -439,23 +450,36 @@ fun PodcastsScreen(
 
                     if (forYou) {
                         forYouPage(
-                            started = started,
-                            followed = followed,
-                            newEpisodes = newEpisodes,
-                            suggestions = featuredShows,
+                            lists = ForYouLists(started, later, followed, newEpisodes, suggestions, recents),
                             progress = progress,
                             nowPlayingId = nowPlaying?.id,
                             isPlaying = isPlaying,
                             refreshing = refreshing,
                             maxMinutes = maxMinutes,
+                            allNew = allNew,
+                            allHistory = allHistory,
                             french = french,
                             tv = tv,
                             returnTo = returnTo,
-                            onMaxMinutes = { maxMinutes = it },
-                            onLight = { resumed = it },
-                            onDiscover = { chosenPage = false },
-                            onOpen = { openShow("followed", it) },
-                            onPlay = play,
+                            actions =
+                                ForYouActions(
+                                    onMaxMinutes = { maxMinutes = it },
+                                    onLight = { resumed = it },
+                                    onDiscover = { chosenPage = false },
+                                    onOpen = openShow,
+                                    onPlay = play,
+                                    onChoose = {
+                                        // Its last episode gone, the page stays all the same.
+                                        chosenPage = true
+                                        chosenEpisode = it
+                                    },
+                                    onShowAllNew = { allNew = true },
+                                    onShowAllHistory = { allHistory = true },
+                                    onClearHistory = {
+                                        chosenPage = true
+                                        PodcastRecents.clear(context)
+                                    },
+                                ),
                         )
                     } else {
                         discover(
@@ -474,6 +498,17 @@ fun PodcastsScreen(
                     }
                 }
             }
+        }
+        chosenEpisode?.let { choice ->
+            EpisodeMenu(
+                choice = choice,
+                tv = tv,
+                onOpenShow = {
+                    keepSearch()
+                    navController.navigate(podcastRoute(choice.episode.showId))
+                }.takeIf { choice.episode.showId.isNotBlank() },
+                onDismiss = { chosenEpisode = null },
+            )
         }
         if (!tv) {
             // The page scrolls under the status bar: its icons stay readable.
@@ -850,7 +885,7 @@ internal fun ShowRow(
             Modifier
                 .fillMaxWidth()
                 .returnFocus(tv, returnTo, returnKey)
-                .podcastClickable(tv, 16.dp, onFocus, onClick)
+                .podcastClickable(tv, 16.dp, onFocus, onClick = onClick)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         PodcastArtwork(show.artwork, 64.dp, 14.dp)

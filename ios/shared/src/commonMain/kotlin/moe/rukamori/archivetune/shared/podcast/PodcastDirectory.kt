@@ -49,6 +49,7 @@ object PodcastLists {
     private val shows = ListSerializer(PodcastShow.serializer())
     private val episodes = ListSerializer(PodcastEpisodeRef.serializer())
     private val texts = ListSerializer(String.serializer())
+    private val times = MapSerializer(String.serializer(), Long.serializer())
 
     fun decodeShows(raw: String): List<PodcastShow> =
         if (raw.isBlank()) emptyList() else runCatching { json.decodeFromString(shows, raw) }.getOrDefault(emptyList())
@@ -74,6 +75,11 @@ object PodcastLists {
         current: List<PodcastEpisodeRef>,
         episode: PodcastEpisodeRef,
     ): List<PodcastEpisodeRef> = (listOf(episode) + current.filterNot { it.id == episode.id }).take(MAX_RECENTS)
+
+    fun decodeTimes(raw: String): Map<String, Long> =
+        if (raw.isBlank()) emptyMap() else runCatching { json.decodeFromString(times, raw) }.getOrDefault(emptyMap())
+
+    fun encodeTimes(value: Map<String, Long>): String = json.encodeToString(times, value)
 
     fun decodeSearches(raw: String): List<String> =
         if (raw.isBlank()) emptyList() else runCatching { json.decodeFromString(texts, raw) }.getOrDefault(emptyList())

@@ -10,9 +10,11 @@ package moe.rukamori.archivetune.ui.screens.podcast
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,11 +90,14 @@ internal val PodcastTheme.tileColor: Color
     get() = Color(0xFF000000L or color.toLong())
 
 /** Clickable with the remote's focus ring on TV, before the clip that would cut it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Modifier.podcastClickable(
     tv: Boolean,
     corner: Dp,
     onFocus: (() -> Unit)? = null,
+    /** Holding OK too on TV. */
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier {
     val focus = rememberTvFocusState()
@@ -105,7 +110,8 @@ internal fun Modifier.podcastClickable(
         } else {
             this
         }
-    return ringed.clip(RoundedCornerShape(corner)).clickable(onClick = onClick)
+    val rounded = ringed.clip(RoundedCornerShape(corner))
+    return if (onLongClick == null) rounded.clickable(onClick = onClick) else rounded.combinedClickable(onLongClick = onLongClick, onClick = onClick)
 }
 
 /** Takes the focus once, when the page comes back from what was opened here. */

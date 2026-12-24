@@ -99,6 +99,18 @@ class PodcastStore(
         storage.set(SPEEDS_KEY, json.encodeToString(speedSerializer, _speeds.value))
     }
 
+    /** What the person says, whatever was heard. Not finished anymore means not started. */
+    fun setFinished(
+        episode: PodcastEpisodeRef,
+        finished: Boolean,
+    ) {
+        val time = now()
+        val length = _progress.value[episode.id]?.durationMs?.takeIf { it > 0L } ?: (episode.durationSec * 1000L)
+        _progress.value =
+            if (finished) _progress.value + (episode.id to EpisodeProgress(length, length, finished = true, time)) else _progress.value - episode.id
+        write(time)
+    }
+
     /** [flush] writes at once; otherwise the positions are written at most every 30 seconds. */
     fun record(
         episodeId: String,

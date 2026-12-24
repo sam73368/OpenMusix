@@ -88,6 +88,10 @@ class PodcastsModel(
     val themeChosen = MutableStateFlow<PodcastTheme?>(null)
     val booksChosen = MutableStateFlow(false)
 
+    /** The whole list instead of its first episodes. */
+    val allNew = MutableStateFlow(false)
+    val allHistory = MutableStateFlow(false)
+
     val themesExpanded = MutableStateFlow(false)
 
     /** Set anew at each opening. */

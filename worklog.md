@@ -8157,7 +8157,7 @@ Work Log:
 Stage Summary: version 25.7, notes in release-notes/25.7.md.
 
 ---
-Task ID: PODCASTS-OHDIO-26.2
+Task ID: PODCASTS-OHDIO-26.7
 Agent: Claude (Samy's fork)
 Task: Samy: add everything free on OHdio (podcasts such as Convictions, audiobooks such as Le libraire), and a pin beside the search field to choose where to search, remembered.
 Work Log:
@@ -8165,4 +8165,5 @@ Work Log:
 - Audio addresses are asked at play time. Music shows, some series and some radio shows only exist as streams: played, not downloaded.
 - New "Livres audio" row and page with kinds of books; books and hosts are found by the search; stories and books start at their first episode.
 - `SearchPlace` pill (Tout, Québec, Canada, France, États-Unis), saved. One press goes to the next place on TV.
-Stage Summary: version 26.2, notes in release-notes/26.2.md.
+- "Pour toi" redone (Samy: an episode could not even be taken off "Reprendre l'écoute"): a menu on each episode (later, heard, take off the list), "À écouter plus tard", suggestions by theme, history; new episodes cut at eight with "Tout voir".
+Stage Summary: version 26.7, notes in release-notes/26.7.md.

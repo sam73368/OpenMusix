@@ -94,6 +94,25 @@ object PodcastProgress {
         return _entries.value[episodeId]?.resumeMs ?: 0L
     }
 
+    /** What the person says, whatever was heard. Not finished anymore means not started. */
+    @Synchronized
+    fun setFinished(
+        context: Context,
+        episode: PodcastEpisodeRef,
+        finished: Boolean,
+    ) {
+        val store = load(context)
+        if (finished) {
+            val length = _entries.value[episode.id]?.durationMs?.takeIf { it > 0L } ?: (episode.durationSec * 1000L)
+            val progress = EpisodeProgress(length, length, finished = true, System.currentTimeMillis())
+            _entries.update { it + (episode.id to progress) }
+            store.edit().putString(episode.id, progress.encode()).apply()
+        } else {
+            _entries.update { it - episode.id }
+            store.edit().remove(episode.id).apply()
+        }
+    }
+
     /** [flush] writes at once; otherwise the file is written at most every 30 seconds. */
     @Synchronized
     fun record(

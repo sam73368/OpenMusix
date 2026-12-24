@@ -114,6 +114,7 @@ import moe.rukamori.archivetune.podcast.PodcastEpisodeUiModel
 import moe.rukamori.archivetune.podcast.PodcastEvent
 import moe.rukamori.archivetune.podcast.PodcastLists
 import moe.rukamori.archivetune.podcast.PodcastNetwork
+import moe.rukamori.archivetune.podcast.PodcastPicks
 import moe.rukamori.archivetune.podcast.PodcastProgress
 import moe.rukamori.archivetune.podcast.PodcastScreenState
 import moe.rukamori.archivetune.podcast.PodcastSeason
@@ -123,6 +124,7 @@ import moe.rukamori.archivetune.podcast.PodcastSpeeds
 import moe.rukamori.archivetune.podcast.PodcastUiState
 import moe.rukamori.archivetune.podcast.SearchPlace
 import moe.rukamori.archivetune.podcast.podcastShowKey
+import moe.rukamori.archivetune.podcast.toEpisodeRef
 import moe.rukamori.archivetune.ui.component.MediaDetailStatePanel
 import moe.rukamori.archivetune.ui.tv.LocalTvLayout
 import moe.rukamori.archivetune.ui.tv.TvTextEntryPill
@@ -294,6 +296,7 @@ private fun PodcastSuccessContent(
     LaunchedEffect(context) {
         PodcastProgress.load(context)
         PodcastSpeeds.load(context)
+        PodcastPicks.load(context)
     }
     val progress by PodcastProgress.entries.collectAsStateWithLifecycle()
     val speeds by PodcastSpeeds.speeds.collectAsStateWithLifecycle()
@@ -352,6 +355,10 @@ private fun PodcastSuccessContent(
             .filter { shouldLoad -> shouldLoad && uiState.canLoadMore && !uiState.isLoadingMore }
             .collect { onLoadMore() }
     }
+
+    val later by PodcastPicks.later.collectAsStateWithLifecycle()
+    var chosenEpisode by remember { mutableStateOf<EpisodeChoice?>(null) }
+    chosenEpisode?.let { EpisodeMenu(it, tv, onOpenShow = null) { chosenEpisode = null } }
 
     // The newest episode stands out while the list starts with it.
     val newestShown = !uiState.serial && filter == EpisodeFilter.ALL && !oldestFirst && search.isBlank()
@@ -457,6 +464,9 @@ private fun PodcastSuccessContent(
                     playing = isPlaying && nowPlaying?.id == episode.id,
                     highlighted = newestShown && episode.id == uiState.episodes.first().id,
                     tv = tv,
+                    later = later.any { it.id == episode.id },
+                    onLater = { PodcastPicks.toggleLater(context, episode.playbackMetadata.toEpisodeRef()) },
+                    onMore = { chosenEpisode = EpisodeChoice(episode.playbackMetadata.toEpisodeRef()) },
                     onClick = { playEpisode(episode.id) },
                 )
             }
@@ -867,6 +877,10 @@ private fun PodcastEpisodeRow(
     playing: Boolean,
     highlighted: Boolean,
     tv: Boolean,
+    /** Kept for later. */
+    later: Boolean,
+    onLater: () -> Unit,
+    onMore: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -899,7 +913,7 @@ private fun PodcastEpisodeRow(
                     } else {
                         Modifier
                     },
-                ).podcastClickable(tv, 24.dp, onClick = onClick)
+                ).podcastClickable(tv, 24.dp, onLongClick = onMore, onClick = onClick)
                 .background(
                     when {
                         current -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -967,6 +981,16 @@ private fun PodcastEpisodeRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            // On TV it is in the menu that holding OK opens.
+            if (!tv) {
+                IconButton(onClick = onLater) {
+                    Icon(
+                        painter = painterResource(if (later) R.drawable.bookmark_filled else R.drawable.bookmark),
+                        contentDescription = stringResource(if (later) R.string.podcasts_later_remove else R.string.podcasts_later_add),
+                        tint = if (later) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             // Some only exist as a stream: there is no file to keep.
             if (!Ohdio.isStream(episode.id)) EpisodeDownloadButton(episode, tv, downloadRequester, onLeft = { runCatching { rowRequester.requestFocus() } })

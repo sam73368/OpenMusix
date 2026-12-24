@@ -83,6 +83,7 @@ import kotlin.time.Clock
 
 private const val NEW_BADGE_MAX = 9
 private const val MAX_STARTED = 12
+private const val SUGGESTIONS = 12
 private const val FRESH_SECONDS = 7 * 86_400L
 private val BackdropHeight = 520.dp
 
@@ -108,10 +109,16 @@ fun PodcastsScreen(
     val area by library.area.collectAsState()
     val progress by PodcastStore.shared.progress.collectAsState()
     val isPlaying by player.isPlaying.collectAsState()
+    val hidden by library.hidden.collectAsState()
+    val keptForLater by library.later.collectAsState()
     val currentId = player.currentSongIdState()
 
     val started =
-        remember(recents, progress) { recents.filter { episode -> progress[episode.id]?.let { !it.finished } == true }.take(MAX_STARTED) }
+        remember(recents, progress, hidden) { PodcastShelves.toResume(recents, progress, hidden, MAX_STARTED) }
+    val later = remember(keptForLater, progress) { keptForLater.filterNot { progress[it.id]?.finished == true } }
+    var chosenEpisode by remember { mutableStateOf<EpisodeChoice?>(null) }
+    val allNew by model.allNew.collectAsState()
+    val allHistory by model.allHistory.collectAsState()
     val followedIds = remember(followed) { followed.mapTo(HashSet()) { it.id } }
     LaunchedEffect(followedIds) { model.loadEpisodes(followed) }
     LaunchedEffect(recents) { model.rememberHeard(recents) }
@@ -125,7 +132,7 @@ fun PodcastsScreen(
     val place by library.place.collectAsState()
     LaunchedEffect(place) { model.searchIn(place) }
     // A first visit has nothing of its own to show yet.
-    val forYou = chosenPage ?: (followed.isNotEmpty() || started.isNotEmpty())
+    val forYou = chosenPage ?: (followed.isNotEmpty() || started.isNotEmpty() || later.isNotEmpty())
     var maxMinutes by remember { mutableStateOf<Int?>(null) }
     var resumed by remember { mutableStateOf<String?>(null) }
 
@@ -136,6 +143,7 @@ fun PodcastsScreen(
     }
 
     val featuredShows = (featured as? ShowsState.Loaded)?.shows.orEmpty()
+    val suggestions = remember(featuredShows, followedIds, recents) { PodcastShelves.suggestions(featuredShows, followed, recents, SUGGESTIONS) }
     val light =
         when {
             results != null -> results?.shows?.firstOrNull()?.artwork
@@ -178,6 +186,7 @@ fun PodcastsScreen(
                         library.keepSearch(query)
                         play(it, emptyList())
                     },
+                    onChoose = { chosenEpisode = it },
                     actions = actions,
                 )
                 return@LazyColumn
@@ -196,20 +205,33 @@ fun PodcastsScreen(
             item(key = "pages") { PageSwitch(forYou, Modifier.widthIn(max = 480.dp).fillMaxWidth()) { model.forYou.value = it } }
             if (forYou) {
                 forYouPage(
-                    started = started,
-                    followed = followed,
-                    newEpisodes = newEpisodes,
-                    suggestions = featuredShows,
+                    lists = ForYouLists(started, later, followed, newEpisodes, suggestions, recents),
                     progress = progress,
                     nowPlayingId = currentId,
                     isPlaying = isPlaying,
                     refreshing = refreshing,
                     maxMinutes = maxMinutes,
-                    onMaxMinutes = { maxMinutes = it },
-                    onLight = { resumed = it },
-                    onDiscover = { model.forYou.value = false },
-                    onOpen = actions.open,
-                    onPlay = play,
+                    allNew = allNew,
+                    allHistory = allHistory,
+                    actions =
+                        ForYouActions(
+                            onMaxMinutes = { maxMinutes = it },
+                            onLight = { resumed = it },
+                            onDiscover = { model.forYou.value = false },
+                            onOpen = actions.open,
+                            onPlay = play,
+                            onChoose = {
+                                // Its last episode gone, the page stays all the same.
+                                model.forYou.value = true
+                                chosenEpisode = it
+                            },
+                            onShowAllNew = { model.allNew.value = true },
+                            onShowAllHistory = { model.allHistory.value = true },
+                            onClearHistory = {
+                                model.forYou.value = true
+                                library.clearHistory()
+                            },
+                        ),
                 )
             } else {
                 discover(
@@ -224,6 +246,16 @@ fun PodcastsScreen(
             }
         }
         StatusBarShade(contentPadding, visible = scrolled)
+        chosenEpisode?.let { choice ->
+            EpisodeMenu(
+                choice = choice,
+                onOpenShow = {
+                    library.keepSearch(query)
+                    navigator.push(Screen.Podcast(choice.episode.showId))
+                }.takeIf { choice.episode.showId.isNotBlank() },
+                onDismiss = { chosenEpisode = null },
+            )
+        }
     }
 }
 
@@ -626,7 +658,7 @@ private fun AddressRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth().padding(8.dp).roundedClickable(16.dp, onClick).padding(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(8.dp).roundedClickable(16.dp, onClick = onClick).padding(8.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -672,7 +704,7 @@ internal fun ShowRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .roundedClickable(16.dp, onClick)
+                .roundedClickable(16.dp, onClick = onClick)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         PodcastArtwork(show.artwork, 64.dp, 14.dp)
@@ -727,7 +759,7 @@ internal fun CoverCard(
     size: Dp,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.width(size).roundedClickable(18.dp, onClick)) {
+    Column(Modifier.width(size).roundedClickable(18.dp, onClick = onClick)) {
         PodcastArtwork(show.artwork, size, 18.dp)
         Text(
             text = show.title,

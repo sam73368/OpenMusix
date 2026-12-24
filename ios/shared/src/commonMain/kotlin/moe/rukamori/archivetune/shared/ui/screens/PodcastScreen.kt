@@ -82,6 +82,7 @@ import moe.rukamori.archivetune.shared.podcast.SearchPlace
 import moe.rukamori.archivetune.shared.podcast.isPodcastFeedId
 import moe.rukamori.archivetune.shared.podcast.playShow
 import moe.rukamori.archivetune.shared.podcast.podcastShowKey
+import moe.rukamori.archivetune.shared.podcast.toEpisodeRef
 import moe.rukamori.archivetune.shared.podcast.toRef
 import moe.rukamori.archivetune.shared.podcast.toSongItem
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -262,6 +263,10 @@ fun PodcastScreen(
         wanted?.let { play(list, list.indexOf(it)) }
     }
 
+    val later by library.later.collectAsState()
+    var chosenEpisode by remember { mutableStateOf<EpisodeChoice?>(null) }
+    chosenEpisode?.let { EpisodeMenu(it, onOpenShow = null) { chosenEpisode = null } }
+
     val listState = rememberLazyListState()
     val titleAt = with(LocalDensity.current) { TitleOffset.roundToPx() }
     val scrolled by remember(titleAt) {
@@ -356,6 +361,9 @@ fun PodcastScreen(
                         playing = isPlaying && currentId == episode.song.id,
                         highlighted = newestShown && episode.song.id == newestId,
                         progress = progress[episode.song.id],
+                        later = later.any { it.id == episode.song.id },
+                        onLater = { library.toggleLater(episode.song.toEpisodeRef()) },
+                        onMore = { chosenEpisode = EpisodeChoice(episode.song.toEpisodeRef()) },
                         onClick = { play(shown, shown.indexOf(episode)) },
                     )
                 }
@@ -690,6 +698,10 @@ private fun EpisodeRow(
     playing: Boolean,
     highlighted: Boolean,
     progress: EpisodeProgress?,
+    /** Kept for later. */
+    later: Boolean,
+    onLater: () -> Unit,
+    onMore: () -> Unit,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -708,7 +720,7 @@ private fun EpisodeRow(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .roundedClickable(24.dp, onClick)
+            .roundedClickable(24.dp, onLongClick = onMore, onClick = onClick)
             .background(
                 when {
                     current -> colors.primary.copy(alpha = 0.12f)
@@ -764,6 +776,13 @@ private fun EpisodeRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = onLater) {
+                Icon(
+                    if (later) AppIcons.BookmarkFilled else AppIcons.Bookmark,
+                    contentDescription = if (later) "Retirer de « À écouter plus tard »" else "Écouter plus tard",
+                    tint = if (later) colors.primary else colors.onSurfaceVariant,
+                )
+            }
             // Some only exist as a stream: there is no file to keep.
             if (!Ohdio.isStream(episode.song.id)) EpisodeDownload(episode.song)
         }

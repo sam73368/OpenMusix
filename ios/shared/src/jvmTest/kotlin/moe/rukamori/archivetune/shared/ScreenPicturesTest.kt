@@ -14,12 +14,14 @@ import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -275,6 +277,14 @@ class ScreenPicturesTest {
                     }
                 }
             }
+            picture("balados-plus-tard", steps = 40) {
+                runOnUiThread { PodcastsModel.shared.newEpisodes.value.drop(2).take(2).forEach(PodcastLibrary.shared::toggleLater) }
+            }
+            picture("balados-menu", steps = 40) { onAllNodesWithContentDescription("Plus d'options").onFirst().performClick() }
+            picture("balados-retire", steps = 40) { tapText("Retirer de « Reprendre l'écoute »") }
+            picture("balados-historique", steps = 60) { onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Effacer l'historique")) }
+            runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(0) }
+            settle(20)
             picture("balado", steps = 100) { tapText(shows.first().title) }
             tapBack()
             picture("radio", steps = 60) { tapTab("Radio") }
