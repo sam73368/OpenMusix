@@ -132,15 +132,16 @@ fun ArtistItemsScreen(
     val itemsLayout by viewModel.itemsLayout.collectAsStateWithLifecycle()
     val albumOverrides by viewModel.albumOverrides.collectAsStateWithLifecycle()
     val albumReplacements by viewModel.albumReplacements.collectAsStateWithLifecycle()
-    val otherVersions by viewModel.otherVersions.collectAsStateWithLifecycle()
     val albumGroupsOrNull =
-        remember(itemsPage, itemsLayout, albumOverrides, albumReplacements, otherVersions) {
-            val items = itemsPage?.items.orEmpty()
+        remember(itemsPage, itemsLayout, albumOverrides, albumReplacements) {
+            val items =
+                itemsPage
+                    ?.items
+                    .orEmpty()
+                    .map { item -> (item as? AlbumItem)?.let { albumReplacements[it.id] } ?: item }
+                    .distinctBy { it.id }
             if (itemsLayout == ArtistItemsPageLayout.GRID && items.isNotEmpty() && items.all { it is AlbumItem }) {
-                ArtistAlbumGrouping.group(
-                    ArtistAlbumGrouping.withEditions(items.filterIsInstance<AlbumItem>(), albumReplacements, otherVersions),
-                    albumOverrides,
-                )
+                ArtistAlbumGrouping.group(items.filterIsInstance<AlbumItem>(), albumOverrides)
             } else {
                 null
             }
@@ -675,5 +676,4 @@ private fun ArtistAlbumGrouping.Kind.titleRes(): Int =
         ArtistAlbumGrouping.Kind.COMPILATIONS -> R.string.artist_group_compilations
         ArtistAlbumGrouping.Kind.EPS -> R.string.artist_group_eps
         ArtistAlbumGrouping.Kind.SINGLES -> R.string.artist_group_singles
-        ArtistAlbumGrouping.Kind.OTHER_VERSIONS -> R.string.artist_group_other_versions
     }
