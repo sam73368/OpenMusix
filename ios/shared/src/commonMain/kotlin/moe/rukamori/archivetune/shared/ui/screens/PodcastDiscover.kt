@@ -82,7 +82,6 @@ import moe.rukamori.archivetune.shared.podcast.PublisherShelf
 import moe.rukamori.archivetune.shared.podcast.ShowsState
 import moe.rukamori.archivetune.shared.podcast.ShowsView
 import moe.rukamori.archivetune.shared.ui.AppIcons
-import moe.rukamori.archivetune.ui.screens.SkeletonBox
 import kotlin.time.Clock
 
 private const val FEATURED_COUNT = 6
@@ -164,13 +163,16 @@ internal fun LazyListScope.discover(
         )
     }
     itemsIndexed(shows.take(PodcastShelves.TOP_COUNT), key = { _, show -> "chart_${show.id}" }, contentType = { _, _ -> "show" }) { index, show ->
-        ShowRow(
-            show = show,
-            rank = if (show.charted) index + 1 else null,
-            followed = show.id in followedIds,
-            onToggleFollow = { actions.toggleFollow(show) },
-            onClick = { actions.open(show) },
-        )
+        // The row has its own 8 dp around it.
+        Box(Modifier.padding(horizontal = PagePadding - 8.dp)) {
+            ShowRow(
+                show = show,
+                rank = if (show.charted) index + 1 else null,
+                followed = show.id in followedIds,
+                onToggleFollow = { actions.toggleFollow(show) },
+                onClick = { actions.open(show) },
+            )
+        }
     }
 
     val publishers = PodcastShelves.publishers(shows, area)

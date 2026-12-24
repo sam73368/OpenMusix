@@ -185,17 +185,20 @@ internal fun LazyListScope.discover(
         }
     } else {
         itemsIndexed(shows.take(PodcastShelves.TOP_COUNT), key = { _, show -> "chart_${show.id}" }, contentType = { _, _ -> "show" }) { index, show ->
-            ShowRow(
-                show = show,
-                rank = if (show.charted) index + 1 else null,
-                followed = show.id in followedIds,
-                returnTo = returnTo,
-                returnKey = "chart_${show.id}",
-                french = french,
-                tv = false,
-                onToggleFollow = { actions.toggleFollow(show) },
-                onClick = { actions.open("chart", show) },
-            )
+            // The row has its own 8 dp around it.
+            Box(Modifier.padding(horizontal = PagePadding - 8.dp)) {
+                ShowRow(
+                    show = show,
+                    rank = if (show.charted) index + 1 else null,
+                    followed = show.id in followedIds,
+                    returnTo = returnTo,
+                    returnKey = "chart_${show.id}",
+                    french = french,
+                    tv = false,
+                    onToggleFollow = { actions.toggleFollow(show) },
+                    onClick = { actions.open("chart", show) },
+                )
+            }
         }
     }
 
