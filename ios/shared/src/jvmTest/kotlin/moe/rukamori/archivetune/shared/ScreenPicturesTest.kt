@@ -137,9 +137,10 @@ class ScreenPicturesTest {
     private val pictures = mutableListOf<BufferedImage>()
 
     private fun SkikoComposeUiTest.settle(steps: Int) =
-        repeat(steps) {
-            mainClock.advanceTimeBy(STEP_MS)
-            Thread.sleep(STEP_MS)
+        // Drawing in software is the slow part: two steps make one frame.
+        repeat((steps + 1) / 2) {
+            mainClock.advanceTimeBy(2 * STEP_MS)
+            Thread.sleep(2 * STEP_MS)
         }
 
     private fun SkikoComposeUiTest.picture(
