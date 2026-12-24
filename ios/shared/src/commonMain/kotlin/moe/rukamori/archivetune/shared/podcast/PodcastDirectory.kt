@@ -106,6 +106,7 @@ interface PodcastPlatform {
     suspend fun fetch(
         url: String,
         maxBytes: Int,
+        headers: Map<String, String> = emptyMap(),
     ): Response?
 
     suspend fun readCache(name: String): String?
@@ -152,6 +153,8 @@ class PodcastDirectory(
     private var recalled = false
     private val audioLock = Mutex()
     private val audios = LinkedHashMap<String, Audio>()
+    private val transcriptLock = Mutex()
+    private val transcripts = LinkedHashMap<String, PodcastTranscript>()
     private val feedLock = Mutex()
     private val feeds = LinkedHashMap<String, ReadFeed>()
     private val latestLock = Mutex()
@@ -334,6 +337,60 @@ class PodcastDirectory(
         return found
     }
 
+    /**
+     * What is said in [mediaId], null when nobody wrote it down or it cannot be read. A feed is
+     * the only place that says where its transcripts are, so [showId] is needed for its episodes.
+     */
+    suspend fun transcript(
+        mediaId: String,
+        showId: String,
+    ): PodcastTranscript? {
+        transcriptLock.withLock { transcripts[mediaId] }?.let { return it }
+        val address = podcastAudioUrl(mediaId)
+        val found = (if (Ohdio.isPage(address)) ohdioTranscript(address) else feedTranscript(address, showId)) ?: return null
+        transcriptLock.withLock {
+            transcripts[mediaId] = found
+            while (transcripts.size > MAX_TRANSCRIPTS) transcripts.remove(transcripts.keys.first())
+        }
+        return found
+    }
+
+    private suspend fun ohdioTranscript(address: String): PodcastTranscript? {
+        if (Ohdio.isBook(PODCAST_FEED_PREFIX + address)) return null
+        val number = Ohdio.episodeNumber(address) ?: text(Ohdio.publicPage(address))?.let(Ohdio::episodeNumberOnPage) ?: return null
+        val answer = platform.fetch(Ohdio.transcriptRequest(number), CATALOG_BYTES, Ohdio.serviceHeaders) ?: return null
+        return withContext(Dispatchers.Default) {
+            Ohdio.parseTranscript(answer.bytes.decodeToString(), Ohdio.mediaNumber(address))?.let { TranscriptParser.of(it, "OHdio") }
+        }
+    }
+
+    private suspend fun feedTranscript(
+        audioUrl: String,
+        showId: String,
+    ): PodcastTranscript? {
+        if (!showId.isPodcastFeedId() || Ohdio.isPage(podcastFeedUrl(showId))) return null
+        val feed = feedWith(audioUrl, showId) ?: return null
+        val address = feed.episodeAt(audioUrl)?.transcript?.takeIf { it.isNotBlank() } ?: return null
+        val page = platform.fetch(address, CATALOG_BYTES) ?: return null
+        return withContext(Dispatchers.Default) { TranscriptParser.parse(decodePage(page.bytes, page.contentType), feed.title) }
+    }
+
+    /** The feed that has the episode: read already, or its start when that is enough. */
+    private suspend fun feedWith(
+        audioUrl: String,
+        showId: String,
+    ): PodcastFeed? {
+        feedLock.withLock { feeds[showId] }?.feed?.takeIf { it.episodeAt(audioUrl) != null }?.let { return it }
+        val start = platform.fetch(podcastFeedUrl(showId), RECENT_FEED_BYTES) ?: return null
+        parsed(start)?.takeIf { it.episodeAt(audioUrl) != null }?.let { return it }
+        return if (start.bytes.size < RECENT_FEED_BYTES) null else feed(showId)
+    }
+
+    /** The search gives some addresses with other parameters than the feed. */
+    private fun PodcastFeed.episodeAt(audioUrl: String): FeedEpisode? =
+        episodes.firstOrNull { it.audioUrl == audioUrl }
+            ?: episodes.filter { it.audioUrl.substringBefore('?') == audioUrl.substringBefore('?') }.singleOrNull()
+
     /** The last answers are kept: a letter taken back asks nothing again. */
     private suspend fun <T> answer(
         answers: LinkedHashMap<String, List<T>>,
@@ -511,6 +568,7 @@ class PodcastDirectory(
         const val MIN_OHDIO_SEARCH = 3
         const val MAX_OHDIO_PAGES = 12
         const val MAX_AUDIOS = 40
+        const val MAX_TRANSCRIPTS = 6
         const val AUDIO_LIFE_MS = 30 * 60_000L
         const val STREAM_LIFE_MS = 45_000L
         const val MAX_ANSWERS = 40

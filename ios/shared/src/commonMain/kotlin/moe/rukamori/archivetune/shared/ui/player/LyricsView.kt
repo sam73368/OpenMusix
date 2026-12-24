@@ -167,7 +167,7 @@ fun LyricsView(
                 LyricsUiState.Loading -> CircularProgressIndicator()
                 is LyricsUiState.Loaded ->
                     when (val loaded = current.lyrics) {
-                        null -> CenteredNote("Aucune parole trouvée pour cette chanson.")
+                        null -> CenteredNote(if (song?.isPodcast == true) "Pas de transcription pour cet épisode." else "Aucune parole trouvée pour cette chanson.")
                         Lyrics.Instrumental -> CenteredNote("Instrumental")
                         is Lyrics.Plain -> PlainLyrics(lines, romanized, translated)
                         is Lyrics.Synced -> SyncedLyrics(loaded, romanized, translated, positionMs, isPlaying, onSeek)
@@ -197,7 +197,8 @@ private fun PlainLyrics(
     romanized: List<String?>,
     translated: List<String>,
 ) {
-    if (romanized.isEmpty() && translated.isEmpty()) {
+    // The text of a whole episode is too long for one piece.
+    if (romanized.isEmpty() && translated.isEmpty() && lines.size <= MAX_LINES_AT_ONCE) {
         Text(
             lines.joinToString("\n").trim(),
             style = MaterialTheme.typography.titleMedium,
@@ -295,6 +296,7 @@ private fun SyncedLyrics(
 }
 
 private const val MAX_AHEAD_MS = 700L
+private const val MAX_LINES_AT_ONCE = 200
 
 @Composable
 private fun WordLine(

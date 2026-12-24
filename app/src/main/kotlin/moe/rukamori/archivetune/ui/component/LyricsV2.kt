@@ -606,7 +606,7 @@ fun LyricsV2(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = stringResource(R.string.lyrics_not_found),
+                    text = stringResource(if (mediaMetadata?.isPodcast == true) R.string.podcasts_no_transcript else R.string.lyrics_not_found),
                     style = MaterialTheme.typography.bodyLarge,
                     color = textColor.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center,
@@ -630,7 +630,7 @@ fun LyricsV2(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = stringResource(R.string.lyrics_not_found),
+                    text = stringResource(if (mediaMetadata?.isPodcast == true) R.string.podcasts_no_transcript else R.string.lyrics_not_found),
                     style = MaterialTheme.typography.bodyLarge,
                     color = textColor.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center,

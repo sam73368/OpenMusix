@@ -72,6 +72,8 @@ data class FeedEpisode(
     val season: Int = 0,
     /** 0 when it has none. */
     val number: Int = 0,
+    /** Address of what is said in it, when the feed gives one. */
+    val transcript: String = "",
 ) {
     val mediaId: String
         get() = PODCAST_MEDIA_ID_PREFIX + audioUrl
@@ -159,6 +161,8 @@ object PodcastFeedParser {
         var artwork = ""
         var season = 0
         var number = 0
+        var transcript = ""
+        var transcriptRank = 0
     }
 
     /** Null when [xml] is not a feed. A feed cut in the middle gives the episodes before the cut. */
@@ -220,6 +224,7 @@ object PodcastFeedParser {
                                     artwork = current.artwork,
                                     season = if (season > 0) season else current.season,
                                     number = if (number > 0) number else current.number,
+                                    transcript = current.transcript,
                                 )
                             if (episodes.size >= MAX_EPISODES) break
                         }
@@ -264,6 +269,15 @@ object PodcastFeedParser {
                                     current.audioUrl = url
                                 }
                             }
+                        "podcast:transcript" ->
+                            if (current != null) {
+                                val url = attribute(tag, "url").trim()
+                                val rank = transcriptRank(attribute(tag, "type").lowercase(), url)
+                                if (rank > current.transcriptRank && url.startsWith("http", ignoreCase = true)) {
+                                    current.transcript = url
+                                    current.transcriptRank = rank
+                                }
+                            }
                         "itunes:image" -> {
                             val url = attribute(tag, "href").trim()
                             if (current != null) current.artwork = url else if (artwork.isBlank()) artwork = url
@@ -284,6 +298,22 @@ object PodcastFeedParser {
             // Shows that come back season after season also call themselves serial: people want their last episodes.
             serial = serial && episodes.none { it.season > 1 },
         )
+    }
+
+    /** Formats with times first: only those follow the voice. */
+    private fun transcriptRank(
+        type: String,
+        url: String,
+    ): Int {
+        val path = url.substringBefore('?').lowercase()
+        return when {
+            "vtt" in type || path.endsWith(".vtt") -> 5
+            "srt" in type || "subrip" in type || path.endsWith(".srt") -> 4
+            "json" in type || path.endsWith(".json") -> 3
+            "html" in type -> 2
+            "text" in type || type.isEmpty() -> 1
+            else -> 0
+        }
     }
 
     /** End of the tag that starts at [from]; a '>' inside a quoted attribute does not count. */

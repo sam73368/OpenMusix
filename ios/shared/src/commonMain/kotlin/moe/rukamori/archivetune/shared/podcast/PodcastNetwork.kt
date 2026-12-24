@@ -8,6 +8,7 @@ package moe.rukamori.archivetune.shared.podcast
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.UserAgent
+import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
@@ -38,9 +39,10 @@ class PodcastNetwork(
     override suspend fun fetch(
         url: String,
         maxBytes: Int,
+        headers: Map<String, String>,
     ): PodcastPlatform.Response? =
         try {
-            client.prepareGet(url).execute { response ->
+            client.prepareGet(url) { headers.forEach { (name, value) -> header(name, value) } }.execute { response ->
                 if (response.status.isSuccess()) {
                     PodcastPlatform.Response(
                         response.bodyAsChannel().readRemaining(maxBytes.toLong()).readByteArray(),

@@ -8,6 +8,7 @@
 package moe.rukamori.archivetune.lyrics
 
 import android.content.Context
+import moe.rukamori.archivetune.podcast.PodcastNetwork
 import moe.rukamori.archivetune.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.radio.isRadioMediaId
 import android.os.SystemClock
@@ -158,7 +159,7 @@ class LyricsHelper
             forceRefresh: Boolean,
         ): LyricsResult {
             // A live radio station has no lyrics: don't query every provider with the station name.
-            if (mediaMetadata.id.isRadioMediaId() || mediaMetadata.id.isPodcastMediaId()) return LyricsResult(providerName = "", lyrics = LYRICS_NOT_FOUND)
+            if (mediaMetadata.id.isRadioMediaId()) return LyricsResult(providerName = "", lyrics = LYRICS_NOT_FOUND)
             val cacheKey = mediaMetadata.lyricsCacheKey
 
             val prioritizeWordSynced =
@@ -220,6 +221,13 @@ class LyricsHelper
                 return LyricsResult(providerName = "", lyrics = LYRICS_NOT_FOUND)
             }
 
+            if (mediaMetadata.isPodcast || mediaMetadata.id.isPodcastMediaId()) {
+                val transcript = transcriptOf(mediaMetadata.id, mediaMetadata.album?.id)
+                if (transcript != null) singleLyricsCache.put(cacheKey, transcript)
+                markNotFound(cacheKey, transcript == null)
+                return transcript ?: LyricsResult(providerName = "", lyrics = LYRICS_NOT_FOUND)
+            }
+
             if (prioritizeWordSynced) {
                 GlobalLog.append(
                     Log.DEBUG,
@@ -258,6 +266,24 @@ class LyricsHelper
             }
 
             return result
+        }
+
+        /** What is said in an episode. The lyrics providers would answer with a song of the same name. */
+        private suspend fun transcriptOf(
+            mediaId: String,
+            showId: String?,
+        ): LyricsResult? {
+            if (mediaId.isPodcastMediaId()) {
+                return PodcastNetwork.directory
+                    .transcript(mediaId, showId.orEmpty())
+                    ?.let { LyricsResult(providerName = it.source, lyrics = it.lyrics) }
+            }
+            // An episode of YouTube Music has its captions.
+            val captions =
+                withContext(Dispatchers.IO) {
+                    withTimeoutOrNull(PROVIDER_TIMEOUT_MS) { YouTubeSubtitleLyricsProvider.getLyrics(mediaId, "", "", null, 0).getOrNull() }
+                }
+            return captions?.takeIf(::isMeaningfulLyrics)?.let { LyricsResult(YouTubeSubtitleLyricsProvider.name, it) }
         }
 
         private suspend fun tryFetchWordSyncedFromPriorityProviders(
@@ -349,6 +375,11 @@ class LyricsHelper
                 }
 
             if (!isNetworkAvailable) {
+                return
+            }
+
+            if (mediaId.isPodcastMediaId()) {
+                transcriptOf(mediaId, null)?.let(callback)
                 return
             }
 
@@ -505,6 +536,7 @@ class LyricsHelper
         }
 
         suspend fun findSyncedUpgrade(mediaMetadata: MediaMetadata): LyricsResult? {
+            if (mediaMetadata.isPodcast) return null
             val isNetworkAvailable =
                 try {
                     networkConnectivity.isCurrentlyConnected()

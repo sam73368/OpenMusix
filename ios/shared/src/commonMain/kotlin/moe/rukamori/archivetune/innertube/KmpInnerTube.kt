@@ -40,11 +40,13 @@ import moe.rukamori.archivetune.innertube.models.body.BrowseBody
 import moe.rukamori.archivetune.innertube.models.body.EditPlaylistBody
 import moe.rukamori.archivetune.innertube.models.body.GetQueueBody
 import moe.rukamori.archivetune.innertube.models.body.GetSearchSuggestionsBody
+import moe.rukamori.archivetune.innertube.models.body.GetTranscriptBody
 import moe.rukamori.archivetune.innertube.models.body.LikeBody
 import moe.rukamori.archivetune.innertube.models.body.NextBody
 import moe.rukamori.archivetune.innertube.models.body.SearchBody
 import moe.rukamori.archivetune.innertube.utils.sha1
 import moe.rukamori.archivetune.innertube.utils.youtubeLoginCookieValue
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -205,6 +207,22 @@ class KmpInnerTube(
                     GetSearchSuggestionsBody(
                         context = client.toContext(locale, visitorData, null),
                         input = input,
+                    ),
+                )
+            }
+        }
+
+    suspend fun getTranscript(
+        client: YouTubeClient,
+        videoId: String,
+    ): HttpResponse =
+        withRetry {
+            httpClient.post("get_transcript") {
+                ytClient(client)
+                setBody(
+                    GetTranscriptBody(
+                        context = client.toContext(locale, null, null),
+                        params = Base64.Default.encode("\n${11.toChar()}$videoId".encodeToByteArray()),
                     ),
                 )
             }

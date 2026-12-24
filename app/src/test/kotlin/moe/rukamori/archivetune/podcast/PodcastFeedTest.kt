@@ -162,6 +162,7 @@ class PodcastFeedTest {
         override suspend fun fetch(
             url: String,
             maxBytes: Int,
+            headers: Map<String, String>,
         ): PodcastPlatform.Response? {
             read += url
             return pages[url]?.let { PodcastPlatform.Response(it.encodeToByteArray(), "") }
@@ -537,5 +538,97 @@ class PodcastFeedTest {
             )!!
         assertTrue(feed(1).serial)
         assertFalse(feed(3).serial)
+    }
+
+    @Test
+    fun followsOhdioTranscripts() {
+        val answer =
+            """
+            {"data":{"transcriptions":[{"mediaId":7,"paragraphs":[
+              {"interlocutor":"Personne 5","items":[
+                {"seekTime":0,"timeStamp":"00:00:00.512","value":"Bonjour tout le monde."},
+                {"seekTime":40,"timeStamp":"00:00:40..49","value":"Deux jours plus tard,"},
+                {"seekTime":41,"timeStamp":"00:00:41.6.3","value":"il annonce sa démission."}]},
+              {"interlocutor":"Personne 7","items":[
+                {"seekTime":3725,"timeStamp":"01:02:05.100","value":"Merci."},
+                {"seekTime":3726,"timeStamp":"01:02:06.100","value":"..."}]}]},
+              {"mediaId":null,"paragraphs":[]}]}}
+            """.trimIndent()
+        val cues = Ohdio.parseTranscript(answer, "7")!!
+        assertEquals(listOf(512L, 40_049L, 41_603L), cues.take(3).map { it.startMs })
+        assertEquals(
+            "[00:00.51]Bonjour tout le monde.\n[00:40.04]Deux jours plus tard, il annonce sa démission.\n[62:05.10]– Merci.",
+            TranscriptParser.of(cues, "OHdio")?.lyrics,
+        )
+        assertTrue(Ohdio.parseTranscript(answer, "8")!!.isEmpty())
+        assertNull(TranscriptParser.of(emptyList(), "OHdio"))
+        assertNull(Ohdio.parseTranscript("oops", "7"))
+        assertEquals("531172", Ohdio.episodeNumber("${Ohdio.SITE}/balados/8367/convictions/531172/societe-medias?idMedia=8444334"))
+        assertEquals("1243161", Ohdio.episodeNumber("${Ohdio.SITE}/premiere/emissions/feu-vert/episodes/1243161/lecoanxiete?idMedia=1"))
+        assertNull(Ohdio.episodeNumber("${Ohdio.SITE}/premiere/emissions/panorama/segments/rattrapage/2546969/plan-climat?idMedia=1"))
+        assertNull(Ohdio.episodeNumber("${Ohdio.SITE}/livres-audio/105722/le-libraire?idMedia=1"))
+    }
+
+    @Test
+    fun readsTranscriptFormats() {
+        val captions =
+            """
+            WEBVTT
+
+            1
+            00:01.000 --> 00:02.500
+            <v Anne>Une phrase coupée
+
+            00:02.500 --> 00:04.000
+            <v Anne>en deux &amp; finie.
+
+            01:00:00.000 --> 01:00:01.000 align:start
+            <v Luc>Oui.
+            """.trimIndent()
+        assertEquals("[00:01.00]Anne : Une phrase coupée en deux & finie.\n[60:00.00]Luc : Oui.", TranscriptParser.parse(captions, "s")?.lyrics)
+        val srt = "1\r\n00:00:01,250 --> 00:00:02,000\r\nUn.\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nDeux.\r\n"
+        assertEquals("[00:01.25]Un.\n[00:03.00]Deux.", TranscriptParser.parse(srt, "s")?.lyrics)
+        val words =
+            """{"version":"1.0.0","segments":[{"speaker":"A","startTime":0.5,"endTime":0.9,"body":"Bonjour"},{"speaker":"A","startTime":0.9,"endTime":1.2,"body":"!"},{"speaker":"A","startTime":2,"endTime":3,"body":"Ça va?"}]}"""
+        assertEquals("[00:00.50]Bonjour!\n[00:02.00]Ça va?", TranscriptParser.parse(words, "s")?.lyrics)
+        val page = "<html><head><title>x</title></head><body><p>Un &eacute;t&eacute;.</p>\n<p>Deux.</p></body></html>"
+        assertEquals("Un été.\nDeux.", TranscriptParser.parse(page, "s")?.lyrics)
+        assertNull(TranscriptParser.parse("{\"error\":1}", "s"))
+        assertNull(TranscriptParser.parse("  ", "s"))
+    }
+
+    @Test
+    fun cutsLongSentencesInTime() {
+        val text = "mot ".repeat(40).trim() + "."
+        val lines = TranscriptParser.lines(listOf(TranscriptCue(0L, 15_900L, text)))
+        assertEquals(text, lines.joinToString(" ") { it.text })
+        assertEquals(2, lines.size)
+        assertTrue(lines[1].startMs in 7_000L..9_000L)
+    }
+
+    @Test
+    fun findsTheTranscriptOfAnEpisode() {
+        val xml =
+            """
+            <rss><channel><title>Un</title><item><title>a</title><enclosure url="https://a.example/a.mp3?s=feed" type="audio/mpeg"/>
+            <podcast:transcript url="https://a.example/a.html" type="text/html"/>
+            <podcast:transcript url="https://a.example/a.vtt" type="text/vtt"/>
+            <podcast:transcript url="https://a.example/a.json" type="application/json"/></item></channel></rss>
+            """.trimIndent()
+        val platform =
+            FakePlatform(
+                mapOf("https://a.example/feed" to xml, "https://a.example/a.vtt" to "WEBVTT\n\n00:01.000 --> 00:02.000\nBonjour."),
+                time = 1_000_000_000_000L,
+            )
+        val directory = PodcastDirectory(platform)
+        runBlocking {
+            val found = directory.transcript("ompod:https://a.example/a.mp3?s=search", "omfeed:https://a.example/feed")
+            assertEquals("[00:01.00]Bonjour.", found?.lyrics)
+            assertEquals("Un", found?.source)
+            assertNull(directory.transcript("ompod:https://a.example/b.mp3", "omfeed:https://a.example/feed"))
+            // An answer already read is not asked again.
+            platform.pages = emptyMap()
+            assertEquals(found, directory.transcript("ompod:https://a.example/a.mp3?s=search", ""))
+        }
     }
 }

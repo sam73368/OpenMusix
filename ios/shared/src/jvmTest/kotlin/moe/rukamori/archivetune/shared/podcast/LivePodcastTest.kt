@@ -7,6 +7,7 @@ package moe.rukamori.archivetune.shared.podcast
 
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -55,6 +56,9 @@ class LivePodcastTest {
                 val address = directory.audioAddress(first.mediaId)
                 notice("'${feed.title}': ${feed.episodes.size} episodes, serial ${feed.serial}, first '${first.title}' at $address, ${address?.let(::firstBytes)}")
                 assertTrue(feed.serial, "${feed.title} does not start with its first episode")
+                val transcript = directory.transcript(first.mediaId, found.shows.first().id)?.lyrics?.lines()
+                notice("'${feed.title}': transcript of ${transcript?.size} lines, ${transcript?.take(6)}")
+                assertTrue("Convictions" !in feed.title || (transcript?.size ?: 0) > 100, "no transcript for ${feed.title}")
             }
             ohdio.filter { "/musique/" in it.id }.take(1).forEach { show ->
                 val last = directory.feed(show.id)?.episodes?.firstOrNull()
@@ -64,6 +68,17 @@ class LivePodcastTest {
                 val found = searcher.search("histoire", place, emptyList(), emptyList(), emptyList()).toList().last()
                 notice("'histoire' in $place: ${found.shows.size} shows ${found.shows.take(5).map { it.title }}, ${found.episodes.size} episodes")
             }
+            listOf(PodcastArea.QUEBEC, PodcastArea.FRANCE, PodcastArea.USA).forEach { area ->
+                val feeds = directory.chart(area, null).orEmpty().filterNot { Ohdio.isPage(podcastFeedUrl(it.id)) }.take(12).mapNotNull { show -> directory.feed(show.id)?.let { show to it } }
+                val written = feeds.filter { (_, feed) -> feed.episodes.firstOrNull()?.transcript?.isNotBlank() == true }
+                notice("transcripts in $area: ${written.size} of ${feeds.size} feeds, ${written.map { it.second.title }}")
+                written.take(3).forEach { (show, feed) ->
+                    val episode = feed.episodes.first()
+                    val lines = directory.transcript(episode.mediaId, show.id)?.lyrics?.lines()
+                    notice("transcript of '${feed.title}' at ${episode.transcript.substringBefore('?')}: ${lines?.size} lines, ${lines?.drop(3)?.take(4)}")
+                }
+            }
+            notice("captions of a YouTube video: ${YouTube.transcript("jNQXAC9IVRw").map { it.take(200) }}")
             val france = directory.chart(PodcastArea.FRANCE, PodcastTheme.NEWS).orEmpty()
             notice("France, news: ${france.take(5).map { it.title }}")
             assertTrue(france.isNotEmpty(), "no chart for France")

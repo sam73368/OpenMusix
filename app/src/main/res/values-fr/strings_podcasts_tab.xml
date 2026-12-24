@@ -101,4 +101,5 @@
         <item quantity="many">%d balados</item>
         <item quantity="other">%d balados</item>
     </plurals>
+    <string name="podcasts_no_transcript">Pas de transcription pour cet épisode</string>
 </resources>

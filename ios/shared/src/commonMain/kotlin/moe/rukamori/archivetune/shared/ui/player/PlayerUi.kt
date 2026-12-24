@@ -124,7 +124,7 @@ fun FullPlayer(
     val isRadio = song?.id.isRadioMediaId()
     val isPlex = song?.id.isOutsideYouTube()
     val isPodcast = song?.isPodcast == true
-    val hasLyrics = !isRadio && !isPodcast
+    val hasLyrics = !isRadio
     val showLyricsButton = appSettings.showLyricsButton && hasLyrics
     val downloadedSongs by downloads.songs.collectAsState()
     val downloadStates by downloads.states.collectAsState()

@@ -166,6 +166,10 @@ PODCAST_PLACE_KEYS = ["RIGHT", "RIGHT", "CENTER", "CENTER", "LEFT", "DOWN", "RIG
 # Keep episodes of a show for later by holding OK: the menu opens, its first line keeps it.
 PODCAST_LATER_KEYS = ["DOWN", "DOWN", "DOWN", "DOWN", "HOLD_CENTER", "DOWN", "UP", "CENTER", "HOLD_CENTER", "BACK"]
 
+# Play the first episode of a show that has transcripts, then its text on the player: move through it, go back to the controls.
+PODCAST_TRANSCRIPT_KEYS = ["CENTER", "EXPAND", "DISMISS", "RIGHT", "DOWN", "DOWN", "CENTER", "LEFT", "UP", "BACK"]
+PODCAST_TRANSCRIPT_SHOW = "podcast/omfeed%253Ahttps%253A%252F%252Fici.radio-canada.ca%252Fohdio%252Fbalados%252F8367%252Fconvictions"
+
 SCENARIOS = [
     ("settings_drill", "settings", SETTINGS_DRILL_KEYS, "all"),
     ("top_songs_page", f"artist/{ARTIST}", TOP_SONGS_KEYS, "all"),
@@ -183,6 +187,7 @@ SCENARIOS = [
     ("podcast_book", PODCAST_BOOK, PODCAST_BOOK_KEYS, "all"),
     ("podcast_later", PODCAST_BOOK, PODCAST_LATER_KEYS, "all"),
     ("podcast_place", "podcasts", PODCAST_PLACE_KEYS, "all"),
+    ("podcast_transcript", PODCAST_TRANSCRIPT_SHOW, PODCAST_TRANSCRIPT_KEYS, "all"),
     ("radio_regions", "radio", RADIO_REGION_KEYS, "all"),
     # Settings search on TV: rail -> list, up to the search pill, open the TV keyboard, close it.
     # The pill sits above the first category: UP from Account, OK opens the TV keyboard, type "CACHE".

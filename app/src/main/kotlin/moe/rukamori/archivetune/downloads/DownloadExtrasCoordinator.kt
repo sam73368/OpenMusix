@@ -43,7 +43,7 @@ object DownloadExtrasCoordinator {
         withContext(Dispatchers.IO) {
             val song = runCatching { database.getSongByIdBlocking(mediaId) }.getOrNull()
             val metadata = song?.toMediaMetadata()
-            if (metadata == null || metadata.isPodcast) {
+            if (metadata == null) {
                 Timber.tag(TAG).d("Skipping download extras for %s (no metadata)", mediaId)
                 return@withContext
             }
@@ -52,7 +52,7 @@ object DownloadExtrasCoordinator {
 
             if (!lowData) {
                 fetchLyrics(database, lyricsHelper, mediaId, metadata)
-                fetchCanvas(context, mediaId, metadata)
+                if (!metadata.isPodcast) fetchCanvas(context, mediaId, metadata)
                 prefetchArtwork(context, database, mediaId, metadata)
             }
         }

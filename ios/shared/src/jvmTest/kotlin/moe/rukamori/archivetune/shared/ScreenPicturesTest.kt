@@ -46,6 +46,7 @@ import moe.rukamori.archivetune.shared.player.AudioEngineListener
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.player.PlayerTrack
 import moe.rukamori.archivetune.shared.podcast.PodcastArea
+import moe.rukamori.archivetune.shared.podcast.PodcastEpisodeRef
 import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.podcast.PodcastsModel
@@ -132,6 +133,15 @@ class ScreenPicturesTest {
     }
 
     private val folder = File("build/screens").apply { mkdirs() }
+
+    private val convictions =
+        PodcastEpisodeRef(
+            id = "ompod:https://ici.radio-canada.ca/ohdio/balados/8367/convictions/531172/societe-medias-science-pandemie-opposition?idMedia=8444334",
+            title = "S1 EP1 - Comprendre les militants",
+            showId = "omfeed:https://ici.radio-canada.ca/ohdio/balados/8367/convictions",
+            showTitle = "Convictions",
+            durationSec = 1343,
+        )
 
     /** At the size of the sheet: a few dozen whole screens do not fit in memory. */
     private val pictures = mutableListOf<BufferedImage>()
@@ -300,6 +310,9 @@ class ScreenPicturesTest {
             picture("album-en-lecture", steps = 60) { runOnUiThread { player.playQueue(songs, 1, "La vie de rêve") } }
             picture("lecteur", steps = 100) { onAllNodesWithText(songs[1].title).onLast().performClick() }
             picture("paroles", steps = 160) { tapButton("Paroles") }
+            picture("balado-transcription", steps = 160) { runOnUiThread { player.playQueue(listOf(convictions.toSongItem()), 0, "Convictions") } }
+            runOnUiThread { player.playQueue(songs, 1, "La vie de rêve") }
+            settle(20)
             picture("file", steps = 60) {
                 tapButton("Fermer les paroles")
                 settle(20)

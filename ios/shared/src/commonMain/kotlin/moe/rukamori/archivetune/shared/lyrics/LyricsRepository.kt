@@ -25,6 +25,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
+import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
+import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
 import kotlinx.coroutines.CancellationException
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -91,6 +93,7 @@ class LyricsRepository(
             cache[song.id] = it
             return it
         }
+        if (song.isPodcast) return transcriptOf(song)
         val title = cleanTitle(song.title)
         val artist = song.artists.firstOrNull()?.name.orEmpty()
         val duration = song.duration
@@ -109,6 +112,22 @@ class LyricsRepository(
         cache[song.id] = result
         if (result is Lyrics.Synced) storage?.set(storageKey(song), storedJson.encodeToString(storedLines, result.lines))
         return result
+    }
+
+    /** What is said in an episode. The lyrics sources would answer with a song of the same name. */
+    private suspend fun transcriptOf(song: SongItem): Lyrics? {
+        val text =
+            if (song.id.isPodcastMediaId()) {
+                PodcastLibrary.directory.transcript(song.id, song.artists.firstOrNull()?.id.orEmpty())?.lyrics
+            } else {
+                // An episode of YouTube Music has its captions.
+                YouTube.transcript(song.id).getOrNull()
+            }
+        val lyrics = text?.takeIf { it.isNotBlank() }?.let { raw -> LrcParser.parse(raw).takeIf { it.isNotEmpty() }?.let(Lyrics::Synced) ?: Lyrics.Plain(raw) }
+        // Nothing found can be a bad connection: the next opening asks again.
+        if (lyrics != null) cache[song.id] = lyrics
+        if (lyrics is Lyrics.Synced) storage?.set(storageKey(song), storedJson.encodeToString(storedLines, lyrics.lines))
+        return lyrics
     }
 
     private fun timedSources(

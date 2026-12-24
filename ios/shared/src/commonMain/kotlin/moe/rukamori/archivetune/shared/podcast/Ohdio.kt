@@ -29,6 +29,11 @@ object Ohdio {
     private const val STREAM = "&hls=1"
     private const val VALIDATION = "https://services.radio-canada.ca/media/validation/v2/?appCode=medianet&connectionType=hd&deviceType=ipad&output=json"
     private const val STATE = "window._rcState_"
+    private const val SERVICES = "https://services.radio-canada.ca/bff/audio/graphql"
+    private const val EPISODE_TYPE = 18
+    private const val TRANSCRIPT_QUERY =
+        "query Transcriptions(\$params: TranscriptionsInput!) " +
+            "{ transcriptions(params: \$params) { mediaId paragraphs { interlocutor items { seekTime timeStamp value } } } }"
 
     /** Pages whose cards make the list of shows. */
     val showPages =
@@ -107,6 +112,57 @@ object Ohdio {
     /** Number of the audio on an episode's own page. */
     fun mediaNumberOnPage(html: String): String? =
         content(html)?.child("header")?.child("playlistItemId")?.text("mediaId")?.takeIf { it.isNotBlank() }
+
+    /** What the site's services want from a program that is not a browser's form. */
+    val serviceHeaders = mapOf("apollo-require-preflight" to "true")
+
+    /** Number of the episode in its address. Null for a book, and for a piece cut out of a radio show. */
+    fun episodeNumber(address: String): String? {
+        val path = publicPage(address).removePrefix("$SITE/").split('/')
+        if (path.first() == "livres-audio" || "segments" in path) return null
+        // The number of the show comes before.
+        return path.lastOrNull { part -> part.isNotEmpty() && part.all { it.isDigit() } }.takeIf { path.size > 3 }
+    }
+
+    /** Number of the whole episode, on the page of one of its pieces. */
+    fun episodeNumberOnPage(html: String): String? =
+        content(html)?.child("clip")?.child("playbackInformation")?.child("globalId")?.text("id")?.takeIf { it.isNotBlank() }
+
+    /** Asks what is said in an episode, with [serviceHeaders]. */
+    fun transcriptRequest(episodeNumber: String): String =
+        "$SERVICES?query=${PodcastCatalog.encode(TRANSCRIPT_QUERY)}&variables=" +
+            PodcastCatalog.encode("""{"params":{"globalId":{"contentType":{"id":$EPISODE_TYPE},"id":"$episodeNumber"}}}""")
+
+    /** Null when the answer cannot be read, empty when nothing was written down. */
+    fun parseTranscript(
+        answer: String,
+        mediaNumber: String?,
+    ): List<TranscriptCue>? {
+        val root = runCatching { json.parseToJsonElement(answer) as? JsonObject }.getOrNull()
+        val data = root?.child("data") ?: return null
+        // A radio show in several pieces has one text for each.
+        val texts = data.list("transcriptions")
+        val text = if (mediaNumber == null) texts.firstOrNull() else texts.firstOrNull { it.text("mediaId") == mediaNumber }
+        return text?.list("paragraphs").orEmpty().flatMap { paragraph ->
+            paragraph.list("items").map { item ->
+                TranscriptCue(
+                    startMs = startMs(item.text("timeStamp"), item.number("seekTime") ?: 0),
+                    endMs = 0L,
+                    text = plain(item.text("value")),
+                    speaker = paragraph.text("interlocutor"),
+                )
+            }
+        }
+    }
+
+    /** "00:01:08.360", where the zeros after the seconds can be dots: "00:01:08..36". */
+    private fun startMs(
+        timeStamp: String,
+        seconds: Int,
+    ): Long {
+        val fraction = timeStamp.substringAfterLast(':', "").drop(3).replace('.', '0')
+        return seconds * 1000L + (fraction.padEnd(3, '0').take(3).toLongOrNull() ?: 0L)
+    }
 
     /** Shows and books of a list page, in its order. Null when the page cannot be read. */
     fun parseShows(html: String): List<PodcastShow>? {
