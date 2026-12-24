@@ -1,5 +1,6 @@
 name: Nav shots (temporary)
 on:
+  workflow_dispatch:
   push:
     branches: [claude/project-thread-8qvm5o]
 permissions:

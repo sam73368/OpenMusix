@@ -208,13 +208,15 @@ internal fun LazyListScope.searchResults(
     }
     val shown = if (theme == null) results.shows else results.shows.filter { theme.name in it.themes }
     items(shown, key = { "results_${it.id}" }, contentType = { "show" }) { show ->
-        ShowRow(
-            show = show,
-            rank = null,
-            followed = show.id in followedIds,
-            onToggleFollow = { actions.toggleFollow(show) },
-            onClick = { actions.open(show) },
-        )
+        Box(Modifier.padding(horizontal = PagePadding - 8.dp)) {
+            ShowRow(
+                show = show,
+                rank = null,
+                followed = show.id in followedIds,
+                onToggleFollow = { actions.toggleFollow(show) },
+                onClick = { actions.open(show) },
+            )
+        }
     }
 }
 
