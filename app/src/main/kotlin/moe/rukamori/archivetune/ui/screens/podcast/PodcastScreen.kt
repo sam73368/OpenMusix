@@ -1039,7 +1039,8 @@ private fun EpisodeDownloadButton(
                 Modifier
                     .tvFocusRing(focus, 20.dp, 2.dp)
                     .onPreviewKeyEvent { event ->
-                        if (event.key != Key.DirectionLeft) return@onPreviewKeyEvent false
+                        // Held, it is not a long press of the row around it.
+                        if (event.key != Key.DirectionLeft) return@onPreviewKeyEvent event.isHeldOk
                         if (event.type == KeyEventType.KeyDown) onLeft()
                         true
                     }.focusRequester(requester)

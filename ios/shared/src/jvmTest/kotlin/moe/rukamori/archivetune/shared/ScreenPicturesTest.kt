@@ -14,14 +14,12 @@ import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -285,7 +283,7 @@ class ScreenPicturesTest {
             }
             picture("balados-menu", steps = 40) { onAllNodesWithContentDescription("Plus d'options").onFirst().performClick() }
             picture("balados-retire", steps = 40) { tapText("Retirer de « Reprendre l'écoute »") }
-            picture("balados-historique", steps = 60) { onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Effacer l'historique")) }
+            picture("balados-historique", steps = 60) { runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(LAST) } }
             runOnUiThread { PodcastsModel.shared.listState.requestScrollToItem(0) }
             settle(20)
             picture("balado", steps = 100) { tapText(shows.first().title) }
@@ -349,6 +347,9 @@ class ScreenPicturesTest {
         const val COLUMNS = 6
         const val GAP = 8
         const val SAMPLE = 48
+
+        /** Past the end of any list. */
+        const val LAST = 500
         const val DRAG_STEPS = 12
         const val DRAG_STEP = 30f
         const val STEP_MS = 50L

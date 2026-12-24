@@ -112,8 +112,7 @@ def hold(x, y):
     adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "900"); time.sleep(3)
 
 
-sys.path.insert(0, "scripts")
-import tv_scenarios
+PODCAST_BOOK = "podcast/omfeed%253Ahttps%253A%252F%252Fici.radio-canada.ca%252Fohdio%252Flivres-audio%252F105722%252Fle-libraire"
 start("podcasts"); time.sleep(40)
 at(780, 482, 12)
 shot("01-discover")
@@ -124,7 +123,7 @@ for _ in range(3): swipe(500, 1900)
 at(400, 325, 4)
 adb("shell", "input", "text", "le%slibraire"); time.sleep(25); adb("shell", "input", "keyevent", "66"); time.sleep(5); shot("04-search-book")
 back(); back()
-start(tv_scenarios.PODCAST_BOOK); time.sleep(15); shot("05-book")
+start(PODCAST_BOOK); time.sleep(15); shot("05-book")
 swipe(1700, 700); shot("06-book-list")
 at(500, 1300, 15); shot("07-book-playing")
 start("podcasts"); time.sleep(8); at(300, 482, 6); shot("08-for-you")

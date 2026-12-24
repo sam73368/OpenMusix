@@ -75,7 +75,7 @@ internal fun EpisodeMenu(
                     .clip(RoundedCornerShape(28.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     // OK is still held when the menu opens: it must not press its first line.
-                    .onPreviewKeyEvent { it.nativeKeyEvent.repeatCount > 0 }
+                    .onPreviewKeyEvent { it.isHeldOk }
                     .padding(vertical = 16.dp),
             ) { MenuLines(choice, true, onOpenShow, onDismiss) }
         }
