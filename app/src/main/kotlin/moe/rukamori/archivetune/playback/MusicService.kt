@@ -1839,7 +1839,7 @@ class MusicService :
         ) { mediaMetadata, _, _ ->
             mediaMetadata
         }.collectLatest(ioScope) { mediaMetadata ->
-            if (mediaMetadata == null || mediaMetadata.isPodcast) return@collectLatest
+            if (mediaMetadata == null) return@collectLatest
 
             try {
                 val stored = database.lyrics(mediaMetadata.id).first()

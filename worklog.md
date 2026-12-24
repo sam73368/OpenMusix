@@ -8167,3 +8167,13 @@ Work Log:
 - `SearchPlace` pill (Tout, Québec, Canada, France, États-Unis), saved. One press goes to the next place on TV.
 - "Pour toi" redone (Samy: an episode could not even be taken off "Reprendre l'écoute"): a menu on each episode (later, heard, take off the list), "À écouter plus tard", suggestions by theme, history; new episodes cut at eight with "Tout voir".
 Stage Summary: version 26.7, notes in release-notes/26.7.md.
+
+---
+Task ID: PODCASTS-TRANSCRIPTS-27.2
+Agent: Claude (Samy's fork)
+Task: Samy: show the transcripts of podcasts, radio shows and audiobooks in the lyrics section when there are some, with the times (Convictions has them).
+Work Log:
+- `PodcastTranscript.kt` turns OHdio's text, WebVTT, SRT, JSON and HTML transcripts into synced lyrics; `PodcastDirectory.transcript` finds them.
+- Android and TV: lyrics fetching no longer skips podcasts, downloads keep the text, "no transcript for this episode" when there is none. iPhone: the lyrics button is there for episodes.
+- Checked on OHdio (80 shows): most podcasts and Première shows have a text for the same media number; audiobooks, ICI Musique and old series have none.
+Stage Summary: version 27.2, notes in release-notes/27.2.md.

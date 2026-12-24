@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.App
+import okhttp3.Headers.Companion.toHeaders
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okio.Buffer
@@ -50,10 +51,11 @@ object PodcastNetwork : PodcastPlatform {
     override suspend fun fetch(
         url: String,
         maxBytes: Int,
+        headers: Map<String, String>,
     ): PodcastPlatform.Response? =
         try {
             runInterruptible(Dispatchers.IO) {
-                client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                client.newCall(Request.Builder().url(url).headers(headers.toHeaders()).build()).execute().use { response ->
                     if (!response.isSuccessful) return@use null
                     val source = response.body.source()
                     val buffer = Buffer()

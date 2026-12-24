@@ -413,7 +413,7 @@ fun LyricsEnhanced(
             ?.trim()
             .orEmpty()
     LaunchedEffect(mediaMetadata?.id, writersLookupTitle, writersLookupArtist) {
-        if (writersLookupTitle.isBlank()) return@LaunchedEffect
+        if (writersLookupTitle.isBlank() || mediaMetadata?.isPodcast == true) return@LaunchedEffect
 
         val writers = CatalogueCoverProvider.resolveSongwriters(writersLookupTitle, writersLookupArtist)
         resolvedWriters = writers?.takeIf { it.isNotEmpty() }?.joinToString()
@@ -1171,7 +1171,7 @@ fun LyricsEnhanced(
             lyrics == LYRICS_NOT_FOUND -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = stringResource(R.string.lyrics_not_found),
+                        text = stringResource(if (mediaMetadata?.isPodcast == true) R.string.podcasts_no_transcript else R.string.lyrics_not_found),
                         style = MaterialTheme.typography.bodyLarge,
                         color = textColor.copy(alpha = 0.6f),
                         textAlign = TextAlign.Center,
@@ -1194,7 +1194,7 @@ fun LyricsEnhanced(
             isSynced && syncedLyrics.lines.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = stringResource(R.string.lyrics_not_found),
+                        text = stringResource(if (mediaMetadata?.isPodcast == true) R.string.podcasts_no_transcript else R.string.lyrics_not_found),
                         style = MaterialTheme.typography.bodyLarge,
                         color = textColor.copy(alpha = 0.6f),
                         textAlign = TextAlign.Center,
@@ -1205,7 +1205,7 @@ fun LyricsEnhanced(
             !isSynced && plainLyrics.items.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = stringResource(R.string.lyrics_not_found),
+                        text = stringResource(if (mediaMetadata?.isPodcast == true) R.string.podcasts_no_transcript else R.string.lyrics_not_found),
                         style = MaterialTheme.typography.bodyLarge,
                         color = textColor.copy(alpha = 0.6f),
                         textAlign = TextAlign.Center,

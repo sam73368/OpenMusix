@@ -46,6 +46,7 @@ import moe.rukamori.archivetune.shared.player.AudioEngineListener
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.player.PlayerTrack
 import moe.rukamori.archivetune.shared.podcast.PodcastArea
+import moe.rukamori.archivetune.shared.podcast.PodcastEpisodeRef
 import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.podcast.PodcastStore
 import moe.rukamori.archivetune.shared.podcast.PodcastsModel
@@ -133,6 +134,15 @@ class ScreenPicturesTest {
 
     private val folder = File("build/screens").apply { mkdirs() }
 
+    private val convictions =
+        PodcastEpisodeRef(
+            id = "ompod:https://ici.radio-canada.ca/ohdio/balados/8367/convictions/531172/societe-medias-science-pandemie-opposition?idMedia=8444334",
+            title = "S1 EP1 - Comprendre les militants",
+            showId = "omfeed:https://ici.radio-canada.ca/ohdio/balados/8367/convictions",
+            showTitle = "Convictions",
+            durationSec = 1343,
+        )
+
     /** At the size of the sheet: a few dozen whole screens do not fit in memory. */
     private val pictures = mutableListOf<BufferedImage>()
 
@@ -187,7 +197,7 @@ class ScreenPicturesTest {
         songs.take(8).forEach(library::recordPlay)
         fillLibrary(library, songs)
         val player = PlayerController(SilentEngine(), MainScope())
-        SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 15.minutes, Density(2f)).runTest {
+        SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 20.minutes, Density(2f)).runTest {
             mainClock.autoAdvance = false
             setContent { App(player = player, platform = Platform, library = library) }
             picture("accueil", steps = 160)
@@ -300,6 +310,8 @@ class ScreenPicturesTest {
             picture("album-en-lecture", steps = 60) { runOnUiThread { player.playQueue(songs, 1, "La vie de rêve") } }
             picture("lecteur", steps = 100) { onAllNodesWithText(songs[1].title).onLast().performClick() }
             picture("paroles", steps = 160) { tapButton("Paroles") }
+            picture("balado-transcription", steps = 60) { runOnUiThread { player.playQueue(listOf(convictions.toSongItem()), 0, "Convictions") } }
+            runOnUiThread { player.playQueue(songs, 1, "La vie de rêve") }
             picture("file", steps = 60) {
                 tapButton("Fermer les paroles")
                 settle(20)

@@ -98,4 +98,5 @@
         <item quantity="one">%d podcast</item>
         <item quantity="other">%d podcasts</item>
     </plurals>
+    <string name="podcasts_no_transcript">No transcript for this episode</string>
 </resources>
