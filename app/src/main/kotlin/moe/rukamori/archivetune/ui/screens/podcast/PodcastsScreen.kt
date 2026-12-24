@@ -3,9 +3,9 @@
  * GPL-3.0 License | Contributors: see git history
  *
  * Podcasts tab. "For you": what is started, the followed shows and their new
- * episodes. "Discover": the spotlight, themes, chart, publishers and shelves
- * of a country. The search covers the whole Apple Podcasts catalog, and opens
- * any RSS address pasted in it.
+ * episodes. "Discover": the ways into the shows of a country. The search
+ * answers from what the device knows, then from the whole Apple Podcasts
+ * catalog, and opens any RSS address pasted in it.
  */
 
 package moe.rukamori.archivetune.ui.screens.podcast
@@ -39,8 +39,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -70,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
@@ -95,6 +94,7 @@ import moe.rukamori.archivetune.constants.MiniPlayerBottomSpacing
 import moe.rukamori.archivetune.constants.MiniPlayerHeight
 import moe.rukamori.archivetune.constants.NavigationBarHeight
 import moe.rukamori.archivetune.constants.PodcastAreaKey
+import moe.rukamori.archivetune.constants.PodcastSearchesKey
 import moe.rukamori.archivetune.constants.PodcastSubscriptionsKey
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.extensions.togglePlayPause
@@ -108,8 +108,11 @@ import moe.rukamori.archivetune.podcast.PodcastProgress
 import moe.rukamori.archivetune.podcast.PodcastRecents
 import moe.rukamori.archivetune.podcast.PodcastShelves
 import moe.rukamori.archivetune.podcast.PodcastShow
+import moe.rukamori.archivetune.podcast.PodcastTexts
+import moe.rukamori.archivetune.podcast.PodcastTheme
 import moe.rukamori.archivetune.podcast.podcastRoute
 import moe.rukamori.archivetune.podcast.toMediaMetadata
+import moe.rukamori.archivetune.podcast.utcOffsetSec
 import moe.rukamori.archivetune.ui.tv.LocalTvLayout
 import moe.rukamori.archivetune.ui.tv.TvTextEntryPill
 import moe.rukamori.archivetune.ui.tv.TvTokens
@@ -117,6 +120,7 @@ import moe.rukamori.archivetune.utils.rememberPreference
 
 private const val NEW_BADGE_MAX = 9
 private const val MAX_STARTED = 12
+private const val FRESH_SECONDS = 7 * 86_400L
 
 /** The remote runs over the covers: the page's light only follows once it stops. */
 private const val TV_LIGHT_DELAY_MS = 350L
@@ -145,6 +149,7 @@ fun PodcastsScreen(
     }
     val progress by PodcastProgress.entries.collectAsStateWithLifecycle()
     val recents by PodcastRecents.episodes.collectAsStateWithLifecycle()
+    LaunchedEffect(recents) { viewModel.rememberHeard(recents) }
     val started =
         remember(recents, progress) { recents.filter { episode -> progress[episode.id]?.let { !it.finished } == true }.take(MAX_STARTED) }
 
@@ -156,6 +161,17 @@ fun PodcastsScreen(
     var areaName by rememberPreference(PodcastAreaKey, PodcastArea.QUEBEC.name)
     val area = remember(areaName) { PodcastArea.entries.firstOrNull { it.name == areaName } ?: PodcastArea.QUEBEC }
     LaunchedEffect(area) { viewModel.showArea(area) }
+
+    var searchesJson by rememberPreference(PodcastSearchesKey, "")
+    val searches = remember(searchesJson) { PodcastLists.decodeSearches(searchesJson) }
+    var typing by remember { mutableStateOf(false) }
+    var episodesChosen by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var themeChosen by rememberSaveable { mutableStateOf<PodcastTheme?>(null) }
+    LaunchedEffect(query.isBlank()) {
+        if (query.isNotBlank()) return@LaunchedEffect
+        episodesChosen = null
+        themeChosen = null
+    }
 
     // A theme, a publisher or the whole list, opened over the tab.
     var collection by rememberSaveable { mutableStateOf<String?>(null) }
@@ -205,7 +221,10 @@ fun PodcastsScreen(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     val returnTo = remember { mutableStateOf(opened) }
     LaunchedEffect(Unit) { opened = null }
+    // Only a search that led somewhere is worth offering again.
+    val keepSearch = { if (query.isNotBlank()) searchesJson = PodcastLists.addSearch(searchesJson, query) }
     val openShow: (String, PodcastShow) -> Unit = { from, show ->
+        keepSearch()
         opened = "${from}_${show.id}"
         chosenPage = forYou
         navController.navigate(podcastRoute(show.id))
@@ -230,7 +249,9 @@ fun PodcastsScreen(
         DiscoverActions(
             open = openShow,
             openCollection = { from, name ->
+                keepSearch()
                 chosenPage = false
+                typing = false
                 collectionOpener = from
                 collection = name
             },
@@ -248,6 +269,12 @@ fun PodcastsScreen(
         collection = null
     }
     BackHandler(enabled = collection != null) { closeCollection() }
+    val focusManager = LocalFocusManager.current
+    BackHandler(enabled = collection == null && (typing || query.isNotEmpty())) {
+        viewModel.onQueryChange("")
+        typing = false
+        if (!tv) focusManager.clearFocus()
+    }
 
     val featuredShows = (featured as? ShowsState.Loaded)?.shows.orEmpty()
     val publisher = Collections.publisher(collection)
@@ -267,7 +294,7 @@ fun PodcastsScreen(
     val wantedLight =
         when {
             collection != null -> if (theme != null) null else (collected as? ShowsState.Loaded)?.shows?.firstOrNull()?.artwork
-            results != null -> (results as? ShowsState.Loaded)?.shows?.firstOrNull()?.artwork
+            results != null -> results?.shows?.firstOrNull()?.artwork
             forYou -> resumed ?: started.firstOrNull()?.artwork ?: newEpisodes.firstOrNull()?.artwork ?: followed.firstOrNull()?.artwork
             else -> (spotlit ?: featuredShows.firstOrNull())?.artwork
         }
@@ -286,16 +313,18 @@ fun PodcastsScreen(
         if (open != null && collected != null) {
             pages.SaveableStateProvider(open) {
                 CollectionPage(
-                    title = theme?.label(french) ?: publisher ?: stringResource(allTitle(area)),
+                    collection = open,
+                    title = theme?.label(french) ?: publisher ?: stringResource(allTitle(open, area)),
                     state = collected,
-                    ranked = publisher == null && area != PodcastArea.QUEBEC,
+                    area = area,
+                    french = french,
                     tv = tv,
                     followedIds = followedIds,
                     returnTo = returnTo,
                     contentPadding =
                         PaddingValues(
-                            start = horizontalPadding + PagePadding,
-                            end = horizontalPadding + PagePadding,
+                            start = horizontalPadding + 8.dp,
+                            end = horizontalPadding + 8.dp,
                             top = topPadding + 8.dp,
                             bottom = bottomPadding,
                         ),
@@ -317,7 +346,10 @@ fun PodcastsScreen(
                             PageHeader(area.takeIf { !forYou || results != null }, french) { areaName = it.name }
                         }
                     }
-                    item(key = "search", contentType = "search") { SearchField(query, tv, viewModel::onQueryChange) }
+                    item(key = "search", contentType = "search") { SearchField(query, tv, onFocus = { typing = it }, onChange = viewModel::onQueryChange) }
+                    if (tv && searches.isNotEmpty()) {
+                        item(key = "searches", contentType = "searches") { SearchPills(searches, viewModel::onQueryChange) }
+                    }
 
                     val feedAddress = PodcastCatalog.typedFeed(query)
                     if (feedAddress != null) {
@@ -329,16 +361,39 @@ fun PodcastsScreen(
 
                     val found = results
                     if (found != null) {
-                        item(key = "results", contentType = "title") { SectionTitle(stringResource(R.string.podcasts_results)) }
-                        shows(
-                            state = found,
+                        searchResults(
+                            query = query,
+                            results = found,
+                            choice = SearchChoice(episodesChosen, themeChosen),
+                            progress = progress,
+                            nowPlayingId = nowPlaying?.id,
+                            isPlaying = isPlaying,
+                            followedIds = followedIds,
                             french = french,
                             tv = tv,
-                            followedIds = followedIds,
                             returnTo = returnTo,
+                            onChoice = {
+                                episodesChosen = it.episodes
+                                themeChosen = it.theme
+                            },
                             onRetry = { viewModel.onQueryChange(query) },
-                            onOpen = { openShow("results", it) },
-                            onToggleFollow = toggleFollow,
+                            onPlay = {
+                                keepSearch()
+                                play(it, emptyList())
+                            },
+                            actions = actions,
+                        )
+                        return@LazyColumn
+                    }
+                    if (typing && !tv) {
+                        searchStart(
+                            searches = searches,
+                            shows = featuredShows,
+                            french = french,
+                            returnTo = returnTo,
+                            onSearch = viewModel::onQueryChange,
+                            onClear = { searchesJson = "" },
+                            onTheme = { actions.openCollection("tile_${it.name}", Collections.of(it)) },
                         )
                         return@LazyColumn
                     }
@@ -404,7 +459,15 @@ fun PodcastsScreen(
     }
 }
 
-private fun allTitle(area: PodcastArea): Int = if (area == PodcastArea.QUEBEC) R.string.podcasts_quebec else R.string.podcasts_top
+private fun allTitle(
+    collection: String,
+    area: PodcastArea,
+): Int =
+    when {
+        collection == Collections.RECENT -> R.string.podcasts_fresh
+        area == PodcastArea.QUEBEC -> R.string.podcasts_quebec
+        else -> R.string.podcasts_top
+    }
 
 internal fun newBadge(count: Int): String? =
     when {
@@ -476,6 +539,7 @@ private fun PageHeader(
 private fun SearchField(
     query: String,
     tv: Boolean,
+    onFocus: (Boolean) -> Unit,
     onChange: (String) -> Unit,
 ) {
     val modifier = Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 8.dp)
@@ -487,7 +551,7 @@ private fun SearchField(
             modifier = modifier,
         )
     } else {
-        GlassTextField(query, stringResource(R.string.podcasts_search_hint), modifier, onChange)
+        GlassTextField(query, stringResource(R.string.podcasts_search_hint), modifier.onFocusChanged { onFocus(it.isFocused) }, onChange)
     }
 }
 
@@ -662,42 +726,6 @@ private fun AddressRow(
     }
 }
 
-private fun LazyListScope.shows(
-    state: ShowsState,
-    french: Boolean,
-    tv: Boolean,
-    followedIds: Set<String>,
-    returnTo: MutableState<String?>,
-    onRetry: () -> Unit,
-    onOpen: (PodcastShow) -> Unit,
-    onToggleFollow: (PodcastShow) -> Unit,
-) {
-    when (state) {
-        ShowsState.Loading -> item(key = "results_loading", contentType = "loading") { RowSkeletons(6) }
-
-        ShowsState.Failed -> item(key = "results_failed", contentType = "failed") { LoadFailed(onRetry) }
-
-        is ShowsState.Loaded -> {
-            if (state.shows.isEmpty()) {
-                item(key = "results_none", contentType = "message") { Message(R.string.podcasts_nothing_found) }
-            }
-            itemsIndexed(state.shows, key = { _, show -> "results_${show.id}" }, contentType = { _, _ -> "show" }) { _, show ->
-                ShowRow(
-                    show = show,
-                    rank = null,
-                    followed = show.id in followedIds,
-                    returnTo = returnTo,
-                    returnKey = "results_${show.id}",
-                    french = french,
-                    tv = tv,
-                    onToggleFollow = { onToggleFollow(show) },
-                    onClick = { onOpen(show) },
-                )
-            }
-        }
-    }
-}
-
 @Composable
 internal fun Message(textRes: Int) {
     Text(
@@ -717,6 +745,8 @@ internal fun ShowRow(
     returnKey: String,
     french: Boolean,
     tv: Boolean,
+    /** Says when the last episode came out, however old it is. */
+    dated: Boolean = false,
     onFocus: (() -> Unit)? = null,
     onToggleFollow: () -> Unit,
     onClick: () -> Unit,
@@ -752,6 +782,22 @@ internal fun ShowRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            val now = remember(show) { System.currentTimeMillis() / 1000L }
+            val fresh = show.updatedAt >= now - FRESH_SECONDS
+            if (show.updatedAt > 0L && (fresh || dated)) {
+                Text(
+                    text =
+                        stringResource(
+                            if (fresh) R.string.podcasts_new_episode else R.string.podcasts_last_episode,
+                            PodcastTexts.date(show.updatedAt, now, utcOffsetSec(now), french),
+                        ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (fresh) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
         if (tv) {
             // The remote follows from the show's page: it cannot reach a button inside a row.

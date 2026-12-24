@@ -2,8 +2,9 @@
  * OpenMusix (2026) — based on ArchiveTune
  * GPL-3.0 License | Contributors: see git history
  *
- * How the Podcasts tab arranges a long list of shows: shelves by theme and by
- * publisher, covers of the theme tiles, episodes that fit in the time at hand.
+ * How the Podcasts tab arranges a long list of shows: what stands out, themes
+ * and publishers to choose from, orders of a list, episodes that fit in the
+ * time at hand.
  * Pure Kotlin: the Android and iOS copies only differ by their package name.
  */
 
@@ -14,26 +15,65 @@ data class PublisherShelf(
     val shows: List<PodcastShow>,
 )
 
-data class ThemeShelf(
+data class ThemeCount(
     val theme: PodcastTheme,
-    val shows: List<PodcastShow>,
+    val count: Int,
 )
 
+enum class PodcastSort { POPULAR, RECENT, NAME }
+
 object PodcastShelves {
-    private const val MIN_SHELF = 4
-    private const val MAX_THEME_SHELVES = 7
+    /** The first shows have their own section: what stands out is looked for after them. */
+    const val TOP_COUNT = 5
+    private const val FEATURED_POOL = 60
+    private const val RECENT_SECONDS = 7 * 86_400L
+    private const val RECENT_PER_PUBLISHER = 2
     private const val MIN_PUBLISHER = 3
     private const val MAX_PUBLISHERS = 14
-    private const val ACCENTED = "àâäáãéèêëíîïóôöõúùûüçñ"
-    private const val PLAIN = "aaaaaeeeeiiioooouuuucn"
 
-    /** Themes with enough shows for a shelf, the fullest first. A show stands on its main theme only. */
-    fun themes(shows: List<PodcastShow>): List<ThemeShelf> =
-        shows
-            .groupBy { it.theme }
-            .mapNotNull { (theme, group) -> theme?.takeIf { group.size >= MIN_SHELF }?.let { ThemeShelf(it, group) } }
-            .sortedByDescending { it.shows.size }
-            .take(MAX_THEME_SHELVES)
+    /** Shows worth a look under the most popular ones, each from another theme. */
+    fun featured(
+        shows: List<PodcastShow>,
+        count: Int,
+    ): List<PodcastShow> {
+        val pool = shows.drop(TOP_COUNT).take(FEATURED_POOL).filter { it.artwork.isNotBlank() }
+        val varied = pool.distinctBy { it.theme }
+        return (varied + (pool - varied.toSet())).take(count)
+    }
+
+    /** Shows with an episode of the last days, the last one first, without letting a publisher fill the row. */
+    fun recent(
+        shows: List<PodcastShow>,
+        nowSec: Long,
+        count: Int,
+    ): List<PodcastShow> {
+        val seen = HashMap<String, Int>()
+        return shows
+            .filter { it.updatedAt >= nowSec - RECENT_SECONDS }
+            .sortedByDescending { it.updatedAt }
+            .filter { show ->
+                val place = seen[show.author] ?: 0
+                seen[show.author] = place + 1
+                place < RECENT_PER_PUBLISHER
+            }.take(count)
+    }
+
+    /** Every theme found in the list, the fullest first. A show counts in each of its themes. */
+    fun themes(shows: List<PodcastShow>): List<ThemeCount> =
+        PodcastTheme.entries
+            .map { theme -> ThemeCount(theme, shows.count { theme.name in it.themes }) }
+            .filter { it.count > 0 }
+            .sortedByDescending { it.count }
+
+    fun arranged(
+        shows: List<PodcastShow>,
+        sort: PodcastSort,
+    ): List<PodcastShow> =
+        when (sort) {
+            PodcastSort.POPULAR -> shows
+            PodcastSort.RECENT -> shows.sortedByDescending { it.updatedAt }
+            PodcastSort.NAME -> shows.sortedBy { PodcastSearch.fold(it.title) }
+        }
 
     /** Publishers with several shows in the list. The names of Québec's are gathered: "QUB radio" and "QUB" are one. */
     fun publishers(
@@ -77,11 +117,12 @@ object PodcastShelves {
         query: String,
         text: String,
     ): Boolean {
-        val where = fold(text)
-        return fold(query).split(' ').all { it in where }
+        val where = PodcastSearch.fold(text)
+        return PodcastSearch.fold(query).split(' ').all { it in where }
     }
 
-    private fun publisherName(
+    /** The name under which [publishers] gathers a show. */
+    fun publisherName(
         author: String,
         area: PodcastArea,
     ): String {
@@ -90,12 +131,4 @@ object PodcastShelves {
         }
         return author.trim()
     }
-
-    private fun fold(text: String): String =
-        buildString(text.length) {
-            text.trim().lowercase().forEach { char ->
-                val at = ACCENTED.indexOf(char)
-                append(if (at >= 0) PLAIN[at] else char)
-            }
-        }
 }

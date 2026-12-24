@@ -408,7 +408,7 @@ private fun AddShow(onClick: () -> Unit) {
 }
 
 @Composable
-private fun EpisodeRow(
+internal fun EpisodeRow(
     episode: PodcastEpisodeRef,
     details: String,
     progress: EpisodeProgress?,

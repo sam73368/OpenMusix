@@ -9,7 +9,6 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +17,9 @@ import moe.rukamori.archivetune.podcast.PodcastArea
 import moe.rukamori.archivetune.podcast.PodcastCatalog
 import moe.rukamori.archivetune.podcast.PodcastEpisodeRef
 import moe.rukamori.archivetune.podcast.PodcastNetwork
+import moe.rukamori.archivetune.podcast.PodcastResults
+import moe.rukamori.archivetune.podcast.PodcastSearcher
+import moe.rukamori.archivetune.podcast.PodcastShelves
 import moe.rukamori.archivetune.podcast.PodcastShow
 import moe.rukamori.archivetune.podcast.PodcastTheme
 import moe.rukamori.archivetune.podcast.toRef
@@ -35,14 +37,15 @@ sealed interface ShowsState {
 
 class PodcastsViewModel : ViewModel() {
     private val directory = PodcastNetwork.directory
+    private val searcher = PodcastSearcher(directory) { System.currentTimeMillis() / 1000L }
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
-    private val _results = MutableStateFlow<ShowsState?>(null)
+    private val _results = MutableStateFlow<PodcastResults?>(null)
 
     /** Null while nothing is searched. */
-    val results: StateFlow<ShowsState?> = _results.asStateFlow()
+    val results: StateFlow<PodcastResults?> = _results.asStateFlow()
 
     private val _featured = MutableStateFlow<ShowsState>(ShowsState.Loading)
 
@@ -69,6 +72,8 @@ class PodcastsViewModel : ViewModel() {
     private var episodesJob: Job? = null
     private var latestJob: Job? = null
     private var area: PodcastArea? = null
+    private var followed: List<PodcastShow> = emptyList()
+    private var heard: List<PodcastEpisodeRef> = emptyList()
     private var loadedTheme: Pair<PodcastArea, PodcastTheme>? = null
 
     fun showArea(selected: PodcastArea) {
@@ -101,19 +106,27 @@ class PodcastsViewModel : ViewModel() {
             _results.value = null
             return
         }
-        _results.value = ShowsState.Loading
+        // The answers of the letters before stay until the first new ones, a moment later.
+        if (_results.value == null) _results.value = PodcastResults(searching = true)
+        val country = area ?: PodcastArea.QUEBEC
+        val publishers = PodcastShelves.publishers((_featured.value as? ShowsState.Loaded)?.shows.orEmpty(), country)
+        val episodes = _newEpisodes.value + heard
         searchJob =
             viewModelScope.launch {
-                // The catalog only takes about twenty requests a minute.
-                delay(SEARCH_PAUSE_MS)
-                _results.value = state(directory.search(value, area ?: PodcastArea.QUEBEC))
+                searcher.search(value, country, followed, publishers, episodes).collect { _results.value = it }
             }
+    }
+
+    /** Episodes played lately: the search finds them too. */
+    fun rememberHeard(episodes: List<PodcastEpisodeRef>) {
+        heard = episodes
     }
 
     fun loadEpisodes(
         followed: List<PodcastShow>,
         force: Boolean = false,
     ) {
+        this.followed = followed
         episodesJob?.cancel()
         episodesJob =
             viewModelScope.launch {
@@ -142,7 +155,6 @@ class PodcastsViewModel : ViewModel() {
     private fun state(shows: List<PodcastShow>?): ShowsState = shows?.let(ShowsState::Loaded) ?: ShowsState.Failed
 
     private companion object {
-        const val SEARCH_PAUSE_MS = 500L
         const val QUEUED_EPISODES = 30
     }
 }

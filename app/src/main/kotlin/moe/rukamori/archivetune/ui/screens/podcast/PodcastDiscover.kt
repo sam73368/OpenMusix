@@ -2,27 +2,22 @@
  * OpenMusix (2026) — based on ArchiveTune
  * GPL-3.0 License | Contributors: see git history
  *
- * "Discover" page of the Podcasts tab: the spotlight, themes, chart,
- * publishers and shelves, and the page that opens one of them in full.
+ * "Discover" page of the Podcasts tab, one section for each way to look: what
+ * stands out, categories, popular shows, publishers, new episodes. Each opens
+ * the full list of its shows, which can be filtered and sorted.
  */
 
 package moe.rukamori.archivetune.ui.screens.podcast
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,13 +35,14 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,9 +53,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,36 +68,35 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.podcast.PodcastArea
 import moe.rukamori.archivetune.podcast.PodcastShelves
 import moe.rukamori.archivetune.podcast.PodcastShow
+import moe.rukamori.archivetune.podcast.PodcastSort
 import moe.rukamori.archivetune.podcast.PodcastTheme
 import moe.rukamori.archivetune.podcast.PublisherShelf
 import moe.rukamori.archivetune.ui.screens.HomeShimmerBox
-import kotlin.math.absoluteValue
 
-private const val SPOTLIGHT_COUNT = 10
-private const val CHART_COUNT = 24
+private const val FEATURED_COUNT = 6
+private const val TV_CHART_COUNT = 15
 private const val CHART_ROWS = 3
-private const val SHELF_COUNT = 12
-
-/** Swiping goes round: the pager starts in the middle of this many tours. */
-private const val SPOTLIGHT_TOURS = 200
+private const val RECENT_COUNT = 12
+private const val THEME_ROWS = 4
+private const val TV_THEME_ROWS = 2
+private const val TV_THEME_COLUMNS = 5
+private val ThemeTileWidth = 164.dp
 
 /** What the shelves need from the page. */
 @Immutable
@@ -115,6 +112,9 @@ internal class DiscoverActions(
 /** A page opened from "Discover", as the name kept while the app is away. */
 internal object Collections {
     const val ALL = "all"
+
+    /** Every show too, the last updated first. */
+    const val RECENT = "recent"
     private const val THEME = "theme:"
     private const val PUBLISHER = "publisher:"
 
@@ -154,37 +154,48 @@ internal fun LazyListScope.discover(
 
             is ShowsState.Loaded -> state.shows
         }
-    // Québec has no chart: a rank there would be invented.
-    val ranked = area != PodcastArea.QUEBEC
-    val top = shows.take(SPOTLIGHT_COUNT)
-    if (top.isNotEmpty()) {
+    val now = System.currentTimeMillis() / 1000L
+
+    val featured = PodcastShelves.featured(shows, FEATURED_COUNT)
+    if (featured.isNotEmpty()) {
         item(key = "spotlight_${area.name}", contentType = "spotlight") {
             if (tv) {
-                TvSpotlight(top, spotlit?.takeIf { it in top } ?: top.first(), area, ranked, french, returnTo, actions)
+                TvSpotlight(featured, spotlit?.takeIf { it in featured } ?: featured.first(), french, returnTo, actions)
             } else {
-                Spotlight(top, area, ranked, french, followedIds, fetching, actions)
+                FeaturedCards(featured, french, followedIds, fetching, actions)
             }
         }
     }
 
     item(key = "themes_title", contentType = "title") { SectionTitle(stringResource(R.string.podcasts_themes)) }
-    item(key = "theme_tiles", contentType = "themes") {
-        ThemeTiles(remember(shows) { PodcastShelves.themeCovers(shows) }, french, tv, returnTo) { theme ->
-            actions.openCollection("tile_${theme.name}", Collections.of(theme))
-        }
+    item(key = "themes", contentType = "themes") {
+        ThemeGrid(shows, french, tv, returnTo) { actions.openCollection("tile_${it.name}", Collections.of(it)) }
     }
 
-    // What the spotlight already shows is not repeated, except in a chart, which starts at its first.
-    val chart = if (ranked) shows.take(CHART_COUNT) else shows.drop(SPOTLIGHT_COUNT).take(CHART_COUNT)
-    if (chart.isNotEmpty()) {
-        item(key = "chart_title", contentType = "title") {
-            SectionTitle(
-                stringResource(if (ranked) R.string.podcasts_top else R.string.podcasts_quebec),
-                onSeeAll = { actions.openCollection("chart_all", Collections.ALL) }.takeIf { !tv },
-            )
-        }
+    item(key = "chart_title", contentType = "title") {
+        val quebec = area == PodcastArea.QUEBEC
+        SectionTitle(
+            text = stringResource(if (quebec) R.string.podcasts_top_quebec else R.string.podcasts_top),
+            onSeeAll = { actions.openCollection("chart_all", Collections.ALL) }.takeIf { !tv },
+        )
+    }
+    if (tv) {
         item(key = "chart_${area.name}", contentType = "chart") {
-            ChartColumns(chart, ranked, french, tv, followedIds, returnTo, actions)
+            ChartColumns(shows.take(TV_CHART_COUNT), french, followedIds, returnTo, actions)
+        }
+    } else {
+        itemsIndexed(shows.take(PodcastShelves.TOP_COUNT), key = { _, show -> "chart_${show.id}" }, contentType = { _, _ -> "show" }) { index, show ->
+            ShowRow(
+                show = show,
+                rank = if (show.charted) index + 1 else null,
+                followed = show.id in followedIds,
+                returnTo = returnTo,
+                returnKey = "chart_${show.id}",
+                french = french,
+                tv = false,
+                onToggleFollow = { actions.toggleFollow(show) },
+                onClick = { actions.open("chart", show) },
+            )
         }
     }
 
@@ -197,7 +208,7 @@ internal fun LazyListScope.discover(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(publishers, key = { it.name }) { publisher ->
-                    PublisherCard(publisher, tv, returnTo) {
+                    PublisherCard(publisher, tv, Modifier.returnFocus(tv, returnTo, "publisher_${publisher.name}")) {
                         actions.openCollection("publisher_${publisher.name}", Collections.of(publisher))
                     }
                 }
@@ -205,28 +216,28 @@ internal fun LazyListScope.discover(
         }
     }
 
-    PodcastShelves.themes(shows).forEach { shelf ->
-        val collection = Collections.of(shelf.theme)
-        val key = "shelf_${shelf.theme.name}"
-        item(key = "${key}_title", contentType = "title") {
+    val recent = PodcastShelves.recent(shows, now, RECENT_COUNT)
+    if (recent.isNotEmpty()) {
+        item(key = "recent_title", contentType = "title") {
             SectionTitle(
-                text = shelf.theme.label(french),
-                accent = shelf.theme.tileColor,
-                onSeeAll = { actions.openCollection("${key}_all", collection) }.takeIf { !tv },
+                text = stringResource(R.string.podcasts_fresh),
+                onSeeAll = { actions.openCollection("recent_all", Collections.RECENT) }.takeIf { !tv },
             )
         }
-        item(key = key, contentType = "covers") {
+        item(key = "recent", contentType = "covers") {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(shelf.shows.take(SHELF_COUNT), key = { it.id }) { show ->
-                    CoverCard(show, 132.dp, tv, returnTo, "${key}_${show.id}", onFocus = { actions.spotlight(show) }) {
-                        actions.open(key, show)
+                items(recent, key = { it.id }) { show ->
+                    CoverCard(show, 132.dp, tv, returnTo, "recent_${show.id}", onFocus = { actions.spotlight(show) }) {
+                        actions.open("recent", show)
                     }
                 }
                 if (tv) {
-                    item(key = "all") { SeeAllCard(132.dp, returnTo, "${key}_all") { actions.openCollection("${key}_all", collection) } }
+                    item(key = "all") {
+                        SeeAllCard(132.dp, returnTo, "recent_all") { actions.openCollection("recent_all", Collections.RECENT) }
+                    }
                 }
             }
         }
@@ -236,7 +247,6 @@ internal fun LazyListScope.discover(
 @Composable
 internal fun SectionTitle(
     text: String,
-    accent: Color? = null,
     details: String? = null,
     onSeeAll: (() -> Unit)? = null,
 ) {
@@ -244,9 +254,6 @@ internal fun SectionTitle(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = PagePadding, end = 4.dp, top = 16.dp, bottom = 4.dp),
     ) {
-        if (accent != null) {
-            Box(Modifier.padding(end = 12.dp).width(4.dp).height(24.dp).clip(CircleShape).background(accent))
-        }
         Column(Modifier.weight(1f)) {
             Text(
                 text = text,
@@ -294,167 +301,144 @@ internal fun LoadFailed(onRetry: () -> Unit) {
 private fun DiscoverSkeleton(tv: Boolean) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
         if (!tv) {
-            HomeShimmerBox(Modifier.size(232.dp), RoundedCornerShape(28.dp))
-            HomeShimmerBox(Modifier.padding(top = 24.dp, bottom = 40.dp).width(200.dp).height(24.dp))
+            HomeShimmerBox(
+                Modifier.padding(start = PagePadding, end = PagePadding, bottom = 24.dp).fillMaxWidth().height(148.dp),
+                RoundedCornerShape(28.dp),
+            )
         }
         RowSkeletons(5)
     }
 }
 
+/** What to try first, in cards of the height of a few rows: the categories stay in view under them. */
 @Composable
-private fun kicker(
-    show: PodcastShow,
-    rank: Int,
-    area: PodcastArea,
-    ranked: Boolean,
-    french: Boolean,
-): String =
-    if (ranked) {
-        stringResource(R.string.podcasts_rank_in, rank, area.label(french))
-    } else {
-        show.theme?.label(french) ?: stringResource(R.string.podcasts_featured)
-    }
-
-/** The first shows, one at a time: covers that turn under the finger, and what can be done with the one in front. */
-@Composable
-private fun Spotlight(
+private fun FeaturedCards(
     shows: List<PodcastShow>,
-    area: PodcastArea,
-    ranked: Boolean,
     french: Boolean,
     followedIds: Set<String>,
     fetching: String?,
     actions: DiscoverActions,
 ) {
-    val pagerState = rememberPagerState(initialPage = shows.size * (SPOTLIGHT_TOURS / 2)) { shows.size * SPOTLIGHT_TOURS }
-    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState { shows.size }
     val latest by rememberUpdatedState(actions)
     LaunchedEffect(pagerState, shows) {
-        snapshotFlow { pagerState.settledPage }.collect { latest.spotlight(shows[it % shows.size]) }
+        snapshotFlow { pagerState.settledPage }.collect { page -> shows.getOrNull(page)?.let { latest.spotlight(it) } }
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cover = (maxWidth * 0.6f).coerceIn(180.dp, 280.dp)
-            HorizontalPager(
-                state = pagerState,
-                pageSize = PageSize.Fixed(cover),
-                contentPadding = PaddingValues(horizontal = (maxWidth - cover) / 2),
-                beyondViewportPageCount = 1,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp),
-            ) { page ->
-                val show = shows[page % shows.size]
-                Box(
-                    Modifier
-                        .zIndex(if (page == pagerState.currentPage) 1f else 0f)
-                        .graphicsLayer {
-                            val away = (page - pagerState.currentPage) - pagerState.currentPageOffsetFraction
-                            val turn = away.coerceIn(-1f, 1f)
-                            val distance = away.absoluteValue.coerceAtMost(1f)
-                            cameraDistance = 14f * density
-                            rotationY = turn * -34f
-                            scaleX = 1f - 0.2f * distance
-                            scaleY = scaleX
-                            alpha = 1f - 0.35f * distance
-                            translationX = -turn * size.width * 0.09f
-                        },
-                ) {
-                    PodcastCover(
-                        url = show.artwork,
-                        corner = 28.dp,
-                        pixels = 600,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .shadow(20.dp, RoundedCornerShape(28.dp))
-                                .clip(RoundedCornerShape(28.dp))
-                                .clickable(onClickLabel = stringResource(R.string.podcasts_open_show)) {
-                                    if (page == pagerState.currentPage) {
-                                        actions.open("spotlight", show)
-                                    } else {
-                                        scope.launch { pagerState.animateScrollToPage(page) }
-                                    }
-                                },
-                    )
-                }
-            }
-        }
-        val index = pagerState.currentPage % shows.size
-        AnimatedContent(
-            targetState = index,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
-            label = "spotlight",
-        ) { shown ->
-            val show = shows[shown.coerceAtMost(shows.lastIndex)]
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-            ) {
+    HorizontalPager(
+        state = pagerState,
+        // The next card shows its edge.
+        contentPadding = PaddingValues(start = PagePadding, end = if (shows.size > 1) 40.dp else PagePadding, top = 8.dp, bottom = 4.dp),
+        pageSpacing = 12.dp,
+        key = { shows[it].id },
+        modifier = Modifier.fillMaxWidth(),
+    ) { page ->
+        val show = shows[page]
+        FeaturedCard(
+            show = show,
+            kicker = show.theme?.label(french) ?: stringResource(R.string.podcasts_featured),
+            followed = show.id in followedIds,
+            loading = fetching == show.id,
+            onPlay = { actions.playLatest(show) },
+            onToggleFollow = { actions.toggleFollow(show) },
+            onClick = { actions.open("spotlight", show) },
+        )
+    }
+}
+
+/** The card takes the colors of its cover, so its texts are always light on dark. */
+@Composable
+private fun FeaturedCard(
+    show: PodcastShow,
+    kicker: String,
+    followed: Boolean,
+    loading: Boolean,
+    onPlay: () -> Unit,
+    onToggleFollow: () -> Unit,
+    onClick: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().podcastClickable(false, 28.dp, onClick = onClick).background(Color(0xFF1B1D24))) {
+        MeltedCover(show.artwork, Modifier.matchParentSize())
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0.72f)))),
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        ) {
+            PodcastArtwork(show.artwork, 124.dp, 18.dp, Modifier.shadow(12.dp, RoundedCornerShape(18.dp)))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = kicker(show, shown + 1, area, ranked, french).uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
+                    text = kicker.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = OnTile.copy(alpha = 0.76f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = show.title,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    color = OnTile,
+                    minLines = 2,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
                     text = show.author,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnTile.copy(alpha = 0.76f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(top = 16.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        modifier =
-                            Modifier
-                                .heightIn(min = 52.dp)
-                                .widthIn(min = 208.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable { actions.playLatest(show) }
-                                .padding(horizontal = 24.dp),
-                    ) {
-                        if (fetching == show.id) {
-                            CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    CardButton(stringResource(R.string.podcasts_play_latest), OnTile, onPlay) {
+                        if (loading) {
+                            CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
                         } else {
-                            Icon(
-                                painter = painterResource(R.drawable.play),
-                                contentDescription = stringResource(R.string.play),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(20.dp),
-                            )
+                            Icon(painterResource(R.drawable.play), contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
                         }
-                        Text(
-                            text = stringResource(R.string.podcasts_latest_episode),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            maxLines = 1,
+                    }
+                    CardButton(
+                        label = stringResource(if (followed) R.string.podcasts_unfollow else R.string.podcasts_follow),
+                        color = OnTile.copy(alpha = 0.2f),
+                        onClick = onToggleFollow,
+                    ) {
+                        Icon(
+                            painter = painterResource(if (followed) R.drawable.done else R.drawable.add),
+                            contentDescription = null,
+                            tint = OnTile,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
-                    FollowButton(show.id in followedIds, 52.dp) { actions.toggleFollow(show) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CardButton(
+    label: String,
+    color: Color,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(width = 56.dp, height = 40.dp)
+                .clip(CircleShape)
+                .background(color)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = label },
+    ) { icon() }
 }
 
 @Composable
@@ -488,8 +472,6 @@ internal fun FollowButton(
 private fun TvSpotlight(
     shows: List<PodcastShow>,
     current: PodcastShow,
-    area: PodcastArea,
-    ranked: Boolean,
     french: Boolean,
     returnTo: MutableState<String?>,
     actions: DiscoverActions,
@@ -497,7 +479,7 @@ private fun TvSpotlight(
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.fillMaxWidth().height(108.dp).padding(horizontal = PagePadding), verticalArrangement = Arrangement.Bottom) {
             Text(
-                text = kicker(current, shows.indexOf(current) + 1, area, ranked, french).uppercase(),
+                text = (current.theme?.label(french) ?: stringResource(R.string.podcasts_featured)).uppercase(),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.2.sp,
@@ -534,107 +516,144 @@ private fun TvSpotlight(
     }
 }
 
-/** Theme names over their color, with the cover of one of their shows sliding out of the corner. */
+/** Every theme at a glance: its name over its color, with the cover of one of its shows in the corner. */
 @Composable
-private fun ThemeTiles(
-    covers: Map<PodcastTheme, String>,
+internal fun ThemeGrid(
+    shows: List<PodcastShow>,
     french: Boolean,
     tv: Boolean,
     returnTo: MutableState<String?>,
     onSelect: (PodcastTheme) -> Unit,
 ) {
-    // Two rows: twice the themes in view for the same height.
-    val columns = remember { PodcastTheme.entries.chunked(2) }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(columns, key = { it.first().name }) { pair ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { theme ->
-                    val color = theme.tileColor
-                    Box(
-                        Modifier
-                            .width(168.dp)
-                            .height(88.dp)
-                            .returnFocus(tv, returnTo, "tile_${theme.name}")
-                            .podcastClickable(tv, 20.dp) { onSelect(theme) }
-                            .background(Brush.linearGradient(listOf(lerp(color, Color.White, 0.08f), lerp(color, Color.Black, 0.45f)))),
-                    ) {
-                        covers[theme]?.let { cover ->
-                            PodcastArtwork(
-                                url = cover,
-                                size = 68.dp,
-                                corner = 10.dp,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .offset(x = 14.dp, y = 12.dp)
-                                        .rotate(18f)
-                                        .shadow(8.dp, RoundedCornerShape(10.dp)),
-                            )
+    val covers = remember(shows) { PodcastShelves.themeCovers(shows) }
+    val themes =
+        remember(shows) {
+            val counted = PodcastShelves.themes(shows).map { it.theme }
+            counted + (PodcastTheme.entries - counted.toSet())
+        }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 4.dp)) {
+        val columns = if (tv) TV_THEME_COLUMNS else (maxWidth / ThemeTileWidth).toInt().coerceIn(2, 6)
+        // The last tile opens the others.
+        val shown = if (expanded) themes else themes.take(columns * (if (tv) TV_THEME_ROWS else THEME_ROWS) - 1)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            (shown + null).chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { theme ->
+                        if (theme == null) {
+                            MoreTile(expanded, tv, Modifier.weight(1f)) { expanded = !expanded }
+                        } else {
+                            ThemeTile(
+                                name = theme.label(french),
+                                color = theme.tileColor,
+                                cover = covers[theme],
+                                tv = tv,
+                                modifier = Modifier.weight(1f).returnFocus(tv, returnTo, "tile_${theme.name}"),
+                            ) { onSelect(theme) }
                         }
-                        Text(
-                            text = theme.label(french),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = OnTile,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).widthIn(max = 116.dp),
-                        )
                     }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
     }
 }
 
-/** Three shows in each column: a long list that takes little height. */
+@Composable
+private fun ThemeTile(
+    name: String,
+    color: Color,
+    cover: String?,
+    tv: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .height(64.dp)
+            .podcastClickable(tv, 16.dp, onClick = onClick)
+            .background(Brush.linearGradient(listOf(lerp(color, Color.White, 0.08f), lerp(color, Color.Black, 0.45f)))),
+    ) {
+        if (cover != null) {
+            PodcastArtwork(
+                url = cover,
+                size = 56.dp,
+                corner = 10.dp,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .offset(x = 12.dp, y = 10.dp)
+                        .rotate(18f)
+                        .shadow(8.dp, RoundedCornerShape(10.dp)),
+            )
+        }
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = OnTile,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp, end = 52.dp),
+        )
+    }
+}
+
+@Composable
+private fun MoreTile(
+    expanded: Boolean,
+    tv: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.height(64.dp).podcastClickable(tv, 16.dp, onClick = onClick).background(glass()).padding(horizontal = 12.dp),
+    ) {
+        Text(
+            text = stringResource(if (expanded) R.string.podcasts_themes_less else R.string.podcasts_themes_all),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(painterResource(if (expanded) R.drawable.expand_less else R.drawable.expand_more), contentDescription = null)
+    }
+}
+
+/** On TV, three shows in each column: a long list that takes little height. */
 @Composable
 private fun ChartColumns(
     shows: List<PodcastShow>,
-    ranked: Boolean,
     french: Boolean,
-    tv: Boolean,
     followedIds: Set<String>,
     returnTo: MutableState<String?>,
     actions: DiscoverActions,
 ) {
     val columns = remember(shows) { shows.withIndex().chunked(CHART_ROWS) }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // The next column shows its edge: the row says that it goes on.
-        val width = (maxWidth - 56.dp).coerceAtMost(if (tv) 340.dp else 360.dp)
-        val rowState = rememberLazyListState()
-        LazyRow(
-            state = rowState,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            flingBehavior = rememberSnapFlingBehavior(rowState),
-        ) {
-            items(columns, key = { it.first().value.id }) { column ->
-                Column(Modifier.width(width)) {
-                    column.forEach { (index, show) ->
-                        ShowRow(
-                            show = show,
-                            rank = if (ranked) index + 1 else null,
-                            followed = show.id in followedIds,
-                            returnTo = returnTo,
-                            returnKey = "chart_${show.id}",
-                            french = french,
-                            tv = tv,
-                            onFocus = { actions.spotlight(show) },
-                            onToggleFollow = { actions.toggleFollow(show) },
-                            onClick = { actions.open("chart", show) },
-                        )
-                    }
+    LazyRow(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+        items(columns, key = { it.first().value.id }) { column ->
+            Column(Modifier.width(340.dp)) {
+                column.forEach { (index, show) ->
+                    ShowRow(
+                        show = show,
+                        rank = if (show.charted) index + 1 else null,
+                        followed = show.id in followedIds,
+                        returnTo = returnTo,
+                        returnKey = "chart_${show.id}",
+                        french = french,
+                        tv = true,
+                        onFocus = { actions.spotlight(show) },
+                        onToggleFollow = { actions.toggleFollow(show) },
+                        onClick = { actions.open("chart", show) },
+                    )
                 }
             }
-            if (tv) {
-                item(key = "all") {
-                    Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        SeeAllCard(132.dp, returnTo, "chart_all") { actions.openCollection("chart_all", Collections.ALL) }
-                    }
-                }
+        }
+        item(key = "all") {
+            Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                SeeAllCard(132.dp, returnTo, "chart_all") { actions.openCollection("chart_all", Collections.ALL) }
             }
         }
     }
@@ -659,47 +678,54 @@ private fun SeeAllCard(
 }
 
 @Composable
-private fun PublisherCard(
+internal fun PublisherCard(
     publisher: PublisherShelf,
     tv: Boolean,
-    returnTo: MutableState<String?>,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier =
-            Modifier
-                .width(172.dp)
-                .returnFocus(tv, returnTo, "publisher_${publisher.name}")
-                .podcastClickable(tv, 24.dp, onClick = onClick)
-                .background(glass(0.06f))
-                .padding(12.dp),
+            modifier
+                .podcastClickable(tv, 18.dp, onClick = onClick)
+                .background(glass())
+                .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
     ) {
-        FannedCovers(remember(publisher) { publisher.shows.map { it.artwork } }, 76.dp)
-        Text(
-            text = publisher.name,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Text(
-            text = pluralStringResource(R.plurals.podcasts_count, publisher.shows.size, publisher.shows.size),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        PodcastArtwork(publisher.shows.first().artwork, 52.dp, 12.dp)
+        Column(Modifier.widthIn(max = 200.dp)) {
+            Text(
+                text = publisher.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = pluralStringResource(R.plurals.podcasts_count, publisher.shows.size, publisher.shows.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
 
-/** Every show of a theme, of a publisher or of the country, as a wall of covers. */
+private class ShowFilter(
+    val key: String,
+    val label: String,
+    val count: Int,
+)
+
+/** Every show of a theme, of a publisher or of the country, in rows that say what each one is. */
 @Composable
 internal fun CollectionPage(
+    collection: String,
     title: String,
     state: ShowsState,
-    ranked: Boolean,
+    area: PodcastArea,
+    french: Boolean,
     tv: Boolean,
     followedIds: Set<String>,
     returnTo: MutableState<String?>,
@@ -710,7 +736,28 @@ internal fun CollectionPage(
 ) {
     val gridState = rememberLazyGridState()
     val shows = (state as? ShowsState.Loaded)?.shows.orEmpty()
-    // The remote starts on the first cover, unless it comes back from one of them.
+    // A theme is cut by publisher, everything else by theme.
+    val byPublisher = Collections.theme(collection) != null
+    val filters =
+        remember(shows, byPublisher, french) {
+            if (byPublisher) {
+                PodcastShelves.publishers(shows, area).map { ShowFilter(it.name, it.name, it.shows.size) }
+            } else {
+                PodcastShelves.themes(shows).map { ShowFilter(it.theme.name, it.theme.label(french), it.count) }
+            }
+        }
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var sort by rememberSaveable { mutableStateOf(if (collection == Collections.RECENT) PodcastSort.RECENT else PodcastSort.POPULAR) }
+    val shown =
+        remember(shows, filter, sort, byPublisher) {
+            val kept =
+                when (val wanted = filter) {
+                    null -> shows
+                    else -> shows.filter { if (byPublisher) PodcastShelves.publisherName(it.author, area) == wanted else wanted in it.themes }
+                }
+            PodcastShelves.arranged(kept, sort)
+        }
+    // The remote starts on the first show, unless it comes back from one of them.
     val first = remember { FocusRequester() }
     val enters = remember { tv && returnTo.value == null }
     LaunchedEffect(shows.isNotEmpty()) {
@@ -719,21 +766,32 @@ internal fun CollectionPage(
         runCatching { first.requestFocus() }
     }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(if (tv) 132.dp else 104.dp),
+        columns = GridCells.Adaptive(320.dp),
         state = gridState,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
             CollectionHeader(title, shows, tv, onBack)
         }
-        when (state) {
-            ShowsState.Loading ->
-                items(12, contentType = { "skeleton" }) {
-                    HomeShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(16.dp))
+        if (shows.size > 1) {
+            item(key = "filters", span = { GridItemSpan(maxLineSpan) }, contentType = "filters") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "sort") { SortPill(sort, tv) { sort = it } }
+                    if (filters.size > 1) {
+                        item(key = "all") { Pill(filter == null, stringResource(R.string.podcasts_filter_all), tv) { filter = null } }
+                        items(filters, key = { "filter_${it.key}" }) { entry ->
+                            Pill(filter == entry.key, "${entry.label} ${entry.count}", tv) { filter = entry.key.takeIf { it != filter } }
+                        }
+                    }
                 }
+            }
+        }
+        when (state) {
+            ShowsState.Loading -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { RowSkeletons(8) }
 
             ShowsState.Failed -> item(key = "failed", span = { GridItemSpan(maxLineSpan) }) { LoadFailed(onRetry) }
 
@@ -741,20 +799,63 @@ internal fun CollectionPage(
                 if (shows.isEmpty()) {
                     item(key = "none", span = { GridItemSpan(maxLineSpan) }) { Message(R.string.podcasts_nothing_found) }
                 }
-                itemsIndexed(shows, key = { _, show -> show.id }, contentType = { _, _ -> "cover" }) { index, show ->
-                    WallCover(
-                        show = show,
-                        rank = if (ranked) index + 1 else null,
-                        followed = show.id in followedIds,
-                        tv = tv,
-                        modifier =
-                            (if (index == 0) Modifier.focusRequester(first) else Modifier)
-                                .returnFocus(tv, returnTo, "collection_${show.id}"),
-                        onFocus = { actions.spotlight(show) },
-                        onToggleFollow = { actions.toggleFollow(show) },
-                        onClick = { actions.open("collection", show) },
-                    )
+                itemsIndexed(shown, key = { _, show -> show.id }, contentType = { _, _ -> "show" }) { index, show ->
+                    Box(if (index == 0) Modifier.focusRequester(first) else Modifier) {
+                        ShowRow(
+                            show = show,
+                            rank = (index + 1).takeIf { show.charted && sort == PodcastSort.POPULAR && filter == null && !byPublisherPage(collection) },
+                            followed = show.id in followedIds,
+                            returnTo = returnTo,
+                            returnKey = "collection_${show.id}",
+                            french = french,
+                            tv = tv,
+                            dated = sort == PodcastSort.RECENT,
+                            onFocus = { actions.spotlight(show) },
+                            onToggleFollow = { actions.toggleFollow(show) },
+                            onClick = { actions.open("collection", show) },
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+/** A publisher's shows have places in the country's list, not in one of their own. */
+private fun byPublisherPage(collection: String): Boolean = Collections.publisher(collection) != null
+
+@Composable
+private fun SortPill(
+    sort: PodcastSort,
+    tv: Boolean,
+    onSelect: (PodcastSort) -> Unit,
+) {
+    @Composable
+    fun label(entry: PodcastSort) =
+        stringResource(
+            when (entry) {
+                PodcastSort.POPULAR -> R.string.podcasts_order_popular
+                PodcastSort.RECENT -> R.string.podcasts_order_recent
+                PodcastSort.NAME -> R.string.podcasts_order_name
+            },
+        )
+    if (tv) {
+        // One press for the next order: a menu would cost the remote three.
+        Pill(false, label(sort), true, icon = R.drawable.sort_alt) { onSelect(PodcastSort.entries[(sort.ordinal + 1) % PodcastSort.entries.size]) }
+        return
+    }
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Pill(false, label(sort), false, icon = R.drawable.sort_alt) { expanded = true }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            PodcastSort.entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = { Text(label(entry), fontWeight = if (entry == sort) FontWeight.Bold else null) },
+                    onClick = {
+                        expanded = false
+                        onSelect(entry)
+                    },
+                )
             }
         }
     }
@@ -778,9 +879,9 @@ private fun CollectionHeader(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
         ) {
-            FannedCovers(remember(shows) { shows.map { it.artwork }.filter { it.isNotBlank() }.take(3) }, if (tv) 104.dp else 88.dp)
+            FannedCovers(remember(shows) { shows.map { it.artwork }.filter { it.isNotBlank() }.take(3) }, if (tv) 88.dp else 72.dp)
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -799,74 +900,5 @@ private fun CollectionHeader(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun WallCover(
-    show: PodcastShow,
-    rank: Int?,
-    followed: Boolean,
-    tv: Boolean,
-    modifier: Modifier,
-    onFocus: () -> Unit,
-    onToggleFollow: () -> Unit,
-    onClick: () -> Unit,
-) {
-    Column(modifier.podcastClickable(tv, 16.dp, onFocus, onClick)) {
-        Box {
-            PodcastCover(show.artwork, 16.dp, 400, Modifier.fillMaxWidth().aspectRatio(1f))
-            if (rank != null) {
-                Text(
-                    text = rank.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = OnTile,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.Black.copy(alpha = 0.68f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
-            // The remote follows from the show's page: it cannot reach a button inside a card.
-            if (!tv || followed) {
-                Box(
-                    contentAlignment = Alignment.TopEnd,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .size(48.dp)
-                            .then(if (tv) Modifier else Modifier.clip(CircleShape).clickable(onClick = onToggleFollow))
-                            .padding(6.dp),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(if (followed) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.6f)),
-                    ) {
-                        Icon(
-                            painter = painterResource(if (followed) R.drawable.done else R.drawable.add),
-                            contentDescription = stringResource(if (followed) R.string.podcasts_unfollow else R.string.podcasts_follow),
-                            tint = if (followed) MaterialTheme.colorScheme.onPrimary else OnTile,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-        }
-        Text(
-            text = show.title,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 2,
-            minLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = if (tv) 8.dp else 4.dp, end = if (tv) 8.dp else 4.dp, top = 8.dp, bottom = 4.dp),
-        )
     }
 }

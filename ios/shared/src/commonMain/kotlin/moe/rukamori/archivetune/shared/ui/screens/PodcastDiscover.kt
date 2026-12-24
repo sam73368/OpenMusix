@@ -2,27 +2,22 @@
  * OpenMusix (2026) — based on ArchiveTune
  * GPL-3.0 License | Contributors: see git history
  *
- * "Discover" page of the Podcasts tab: the spotlight, themes, chart,
- * publishers and shelves, and the page that opens one of them in full.
+ * "Discover" page of the Podcasts tab, one section for each way to look: what
+ * stands out, categories, popular shows, publishers, new episodes. Each opens
+ * the full list of its shows, which can be filtered and sorted. Same as Android's.
  */
 
 package moe.rukamori.archivetune.shared.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,15 +33,15 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,10 +50,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,32 +64,31 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
-import kotlin.math.absoluteValue
-import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.shared.podcast.PodcastArea
 import moe.rukamori.archivetune.shared.podcast.PodcastShelves
 import moe.rukamori.archivetune.shared.podcast.PodcastShow
+import moe.rukamori.archivetune.shared.podcast.PodcastSort
 import moe.rukamori.archivetune.shared.podcast.PodcastTheme
+import moe.rukamori.archivetune.shared.podcast.PodcastsModel
 import moe.rukamori.archivetune.shared.podcast.PublisherShelf
 import moe.rukamori.archivetune.shared.podcast.ShowsState
+import moe.rukamori.archivetune.shared.podcast.ShowsView
 import moe.rukamori.archivetune.shared.ui.AppIcons
+import moe.rukamori.archivetune.ui.screens.SkeletonBox
+import kotlin.time.Clock
 
-private const val SPOTLIGHT_COUNT = 10
-private const val CHART_COUNT = 24
-private const val CHART_ROWS = 3
-private const val SHELF_COUNT = 12
-
-/** Swiping goes round: the pager starts in the middle of this many tours. */
-private const val SPOTLIGHT_TOURS = 200
+private const val FEATURED_COUNT = 6
+private const val RECENT_COUNT = 12
+private const val THEME_ROWS = 4
+private val ThemeTileWidth = 164.dp
 
 /** What the shelves need from the page. */
 @Immutable
@@ -108,6 +104,9 @@ internal class DiscoverActions(
 /** A page opened from "Discover", as the name kept while the app is away. */
 internal object Collections {
     const val ALL = "all"
+
+    /** Every show too, the last updated first. */
+    const val RECENT = "recent"
     private const val THEME = "theme:"
     private const val PUBLISHER = "publisher:"
 
@@ -143,69 +142,66 @@ internal fun LazyListScope.discover(
 
             is ShowsState.Loaded -> state.shows
         }
-    // Québec has no chart: a rank there would be invented.
-    val ranked = area != PodcastArea.QUEBEC
-    val top = shows.take(SPOTLIGHT_COUNT)
-    if (top.isNotEmpty()) {
+    val now = Clock.System.now().epochSeconds
+
+    val featured = PodcastShelves.featured(shows, FEATURED_COUNT)
+    if (featured.isNotEmpty()) {
         item(key = "spotlight_${area.name}", contentType = "spotlight") {
-            Spotlight(top, area, ranked, followedIds, fetching, actions)
+            FeaturedCards(featured, followedIds, fetching, actions)
         }
     }
 
-    item(key = "themes_title", contentType = "title") { SectionTitle("Thèmes") }
-    item(key = "theme_tiles", contentType = "themes") {
-        ThemeTiles(remember(shows) { PodcastShelves.themeCovers(shows) }) { theme ->
-            actions.openCollection(Collections.of(theme))
-        }
+    item(key = "themes_title", contentType = "title") { SectionTitle("Catégories") }
+    item(key = "themes", contentType = "themes") {
+        ThemeGrid(shows) { actions.openCollection(Collections.of(it)) }
     }
 
-    // What the spotlight already shows is not repeated, except in a chart, which starts at its first.
-    val chart = if (ranked) shows.take(CHART_COUNT) else shows.drop(SPOTLIGHT_COUNT).take(CHART_COUNT)
-    if (chart.isNotEmpty()) {
-        item(key = "chart_title", contentType = "title") {
-            SectionTitle(
-                if (ranked) "Les plus écoutés" else "Balados du Québec",
-                onSeeAll = { actions.openCollection(Collections.ALL) },
-            )
-        }
-        item(key = "chart_${area.name}", contentType = "chart") {
-            ChartColumns(chart, ranked, followedIds, actions)
-        }
+    item(key = "chart_title", contentType = "title") {
+        val quebec = area == PodcastArea.QUEBEC
+        SectionTitle(
+            text = if (quebec) "Populaires au Québec" else "Les plus écoutés",
+            onSeeAll = { actions.openCollection(Collections.ALL) },
+        )
+    }
+    itemsIndexed(shows.take(PodcastShelves.TOP_COUNT), key = { _, show -> "chart_${show.id}" }, contentType = { _, _ -> "show" }) { index, show ->
+        ShowRow(
+            show = show,
+            rank = if (show.charted) index + 1 else null,
+            followed = show.id in followedIds,
+            onToggleFollow = { actions.toggleFollow(show) },
+            onClick = { actions.open(show) },
+        )
     }
 
     val publishers = PodcastShelves.publishers(shows, area)
     if (publishers.size > 1) {
-        item(key = "publishers_title", contentType = "title") { SectionTitle("Éditeurs") }
+        item(key = "publishers_title", contentType = "title") { SectionTitle("Diffuseurs") }
         item(key = "publishers", contentType = "publishers") {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(publishers, key = { it.name }) { publisher ->
-                    PublisherCard(publisher) {
-                        actions.openCollection(Collections.of(publisher))
-                    }
+                    PublisherCard(publisher) { actions.openCollection(Collections.of(publisher)) }
                 }
             }
         }
     }
 
-    PodcastShelves.themes(shows).forEach { shelf ->
-        val collection = Collections.of(shelf.theme)
-        val key = "shelf_${shelf.theme.name}"
-        item(key = "${key}_title", contentType = "title") {
+    val recent = PodcastShelves.recent(shows, now, RECENT_COUNT)
+    if (recent.isNotEmpty()) {
+        item(key = "recent_title", contentType = "title") {
             SectionTitle(
-                text = shelf.theme.label(french = true),
-                accent = shelf.theme.tileColor,
-                onSeeAll = { actions.openCollection(collection) },
+                text = "Mis à jour récemment",
+                onSeeAll = { actions.openCollection(Collections.RECENT) },
             )
         }
-        item(key = key, contentType = "covers") {
+        item(key = "recent", contentType = "covers") {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(shelf.shows.take(SHELF_COUNT), key = { it.id }) { show ->
+                items(recent, key = { it.id }) { show ->
                     CoverCard(show, 132.dp) { actions.open(show) }
                 }
             }
@@ -216,7 +212,6 @@ internal fun LazyListScope.discover(
 @Composable
 internal fun SectionTitle(
     text: String,
-    accent: Color? = null,
     details: String? = null,
     onSeeAll: (() -> Unit)? = null,
 ) {
@@ -224,9 +219,6 @@ internal fun SectionTitle(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = PagePadding, end = 4.dp, top = 16.dp, bottom = 4.dp),
     ) {
-        if (accent != null) {
-            Box(Modifier.padding(end = 12.dp).width(4.dp).height(24.dp).clip(CircleShape).background(accent))
-        }
         Column(Modifier.weight(1f)) {
             Text(
                 text = text,
@@ -273,163 +265,142 @@ internal fun LoadFailed(onRetry: () -> Unit) {
 @Composable
 private fun DiscoverSkeleton() {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        SkeletonBox(Modifier.size(232.dp), RoundedCornerShape(28.dp))
-        SkeletonBox(Modifier.padding(top = 24.dp, bottom = 40.dp).width(200.dp).height(24.dp))
+        SkeletonBox(
+            Modifier.padding(start = PagePadding, end = PagePadding, bottom = 24.dp).fillMaxWidth().height(148.dp),
+            RoundedCornerShape(28.dp),
+        )
         RowSkeletons(5)
     }
 }
 
-private fun kicker(
-    show: PodcastShow,
-    rank: Int,
-    area: PodcastArea,
-    ranked: Boolean,
-): String =
-    if (ranked) {
-        "N° $rank · ${area.label(french = true)}"
-    } else {
-        show.theme?.label(french = true) ?: "À la une"
-    }
-
-/** The first shows, one at a time: covers that turn under the finger, and what can be done with the one in front. */
+/** What to try first, in cards of the height of a few rows: the categories stay in view under them. */
 @Composable
-private fun Spotlight(
+private fun FeaturedCards(
     shows: List<PodcastShow>,
-    area: PodcastArea,
-    ranked: Boolean,
     followedIds: Set<String>,
     fetching: String?,
     actions: DiscoverActions,
 ) {
-    val pagerState = rememberPagerState(initialPage = shows.size * (SPOTLIGHT_TOURS / 2)) { shows.size * SPOTLIGHT_TOURS }
-    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState { shows.size }
     val latest by rememberUpdatedState(actions)
     LaunchedEffect(pagerState, shows) {
-        snapshotFlow { pagerState.settledPage }.collect { latest.spotlight(shows[it % shows.size]) }
+        snapshotFlow { pagerState.settledPage }.collect { page -> shows.getOrNull(page)?.let { latest.spotlight(it) } }
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cover = (maxWidth * 0.6f).coerceIn(180.dp, 280.dp)
-            HorizontalPager(
-                state = pagerState,
-                pageSize = PageSize.Fixed(cover),
-                contentPadding = PaddingValues(horizontal = (maxWidth - cover) / 2),
-                beyondViewportPageCount = 1,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp),
-            ) { page ->
-                val show = shows[page % shows.size]
-                Box(
-                    Modifier
-                        .zIndex(if (page == pagerState.currentPage) 1f else 0f)
-                        .graphicsLayer {
-                            val away = (page - pagerState.currentPage) - pagerState.currentPageOffsetFraction
-                            val turn = away.coerceIn(-1f, 1f)
-                            val distance = away.absoluteValue.coerceAtMost(1f)
-                            cameraDistance = 14f * density
-                            rotationY = turn * -34f
-                            scaleX = 1f - 0.2f * distance
-                            scaleY = scaleX
-                            alpha = 1f - 0.35f * distance
-                            translationX = -turn * size.width * 0.09f
-                        },
-                ) {
-                    PodcastCover(
-                        url = show.artwork,
-                        corner = 28.dp,
-                        pixels = 600,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .shadow(20.dp, RoundedCornerShape(28.dp))
-                                .clip(RoundedCornerShape(28.dp))
-                                .clickable(onClickLabel = "Voir le balado") {
-                                    if (page == pagerState.currentPage) {
-                                        actions.open(show)
-                                    } else {
-                                        scope.launch { pagerState.animateScrollToPage(page) }
-                                    }
-                                },
-                    )
-                }
-            }
-        }
-        val index = pagerState.currentPage % shows.size
-        AnimatedContent(
-            targetState = index,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
-            label = "spotlight",
-        ) { shown ->
-            val show = shows[shown.coerceAtMost(shows.lastIndex)]
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-            ) {
+    HorizontalPager(
+        state = pagerState,
+        // The next card shows its edge.
+        contentPadding = PaddingValues(start = PagePadding, end = if (shows.size > 1) 40.dp else PagePadding, top = 8.dp, bottom = 4.dp),
+        pageSpacing = 12.dp,
+        key = { shows[it].id },
+        modifier = Modifier.fillMaxWidth(),
+    ) { page ->
+        val show = shows[page]
+        FeaturedCard(
+            show = show,
+            kicker = show.theme?.label(french = true) ?: "À la une",
+            followed = show.id in followedIds,
+            loading = fetching == show.id,
+            onPlay = { actions.playLatest(show) },
+            onToggleFollow = { actions.toggleFollow(show) },
+            onClick = { actions.open(show) },
+        )
+    }
+}
+
+/** The card takes the colors of its cover, so its texts are always light on dark. */
+@Composable
+private fun FeaturedCard(
+    show: PodcastShow,
+    kicker: String,
+    followed: Boolean,
+    loading: Boolean,
+    onPlay: () -> Unit,
+    onToggleFollow: () -> Unit,
+    onClick: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().roundedClickable(28.dp, onClick = onClick).background(Color(0xFF1B1D24))) {
+        MeltedCover(show.artwork, Modifier.matchParentSize())
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0.72f)))),
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        ) {
+            PodcastArtwork(show.artwork, 124.dp, 18.dp, Modifier.shadow(12.dp, RoundedCornerShape(18.dp)))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = kicker(show, shown + 1, area, ranked).uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
+                    text = kicker.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = OnTile.copy(alpha = 0.76f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = show.title,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    color = OnTile,
+                    minLines = 2,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
                     text = show.author,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnTile.copy(alpha = 0.76f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(top = 16.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        modifier =
-                            Modifier
-                                .heightIn(min = 52.dp)
-                                .widthIn(min = 208.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable { actions.playLatest(show) }
-                                .padding(horizontal = 24.dp),
-                    ) {
-                        if (fetching == show.id) {
-                            CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    CardButton("Écouter le plus récent", OnTile, onPlay) {
+                        if (loading) {
+                            CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
                         } else {
-                            Icon(
-                                imageVector = AppIcons.Play,
-                                contentDescription = "Écouter",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(20.dp),
-                            )
+                            Icon(AppIcons.Play, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
                         }
-                        Text(
-                            text = "Dernier épisode",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            maxLines = 1,
+                    }
+                    CardButton(
+                        label = if (followed) "Ne plus suivre" else "Suivre",
+                        color = OnTile.copy(alpha = 0.2f),
+                        onClick = onToggleFollow,
+                    ) {
+                        Icon(
+                            imageVector = if (followed) AppIcons.Check else AppIcons.Add,
+                            contentDescription = null,
+                            tint = OnTile,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
-                    FollowButton(show.id in followedIds, 52.dp) { actions.toggleFollow(show) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CardButton(
+    label: String,
+    color: Color,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(width = 56.dp, height = 40.dp)
+                .clip(CircleShape)
+                .background(color)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = label },
+    ) { icon() }
 }
 
 @Composable
@@ -458,87 +429,40 @@ internal fun FollowButton(
     }
 }
 
-/** Theme names over their color, with the cover of one of their shows sliding out of the corner. */
+/** Every theme at a glance: its name over its color, with the cover of one of its shows in the corner. */
 @Composable
-private fun ThemeTiles(
-    covers: Map<PodcastTheme, String>,
+internal fun ThemeGrid(
+    shows: List<PodcastShow>,
     onSelect: (PodcastTheme) -> Unit,
 ) {
-    // Two rows: twice the themes in view for the same height.
-    val columns = remember { PodcastTheme.entries.chunked(2) }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = PagePadding, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(columns, key = { it.first().name }) { pair ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { theme ->
-                    val color = theme.tileColor
-                    Box(
-                        Modifier
-                            .width(168.dp)
-                            .height(88.dp)
-                            .roundedClickable(20.dp) { onSelect(theme) }
-                            .background(Brush.linearGradient(listOf(lerp(color, Color.White, 0.08f), lerp(color, Color.Black, 0.45f)))),
-                    ) {
-                        covers[theme]?.let { cover ->
-                            PodcastArtwork(
-                                url = cover,
-                                size = 68.dp,
-                                corner = 10.dp,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .offset(x = 14.dp, y = 12.dp)
-                                        .rotate(18f)
-                                        .shadow(8.dp, RoundedCornerShape(10.dp)),
-                            )
+    val covers = remember(shows) { PodcastShelves.themeCovers(shows) }
+    val themes =
+        remember(shows) {
+            val counted = PodcastShelves.themes(shows).map { it.theme }
+            counted + (PodcastTheme.entries - counted.toSet())
+        }
+    // Kept by the model: the page is drawn again when the theme closes.
+    val expanded by PodcastsModel.shared.themesExpanded.collectAsState()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PagePadding, vertical = 4.dp)) {
+        val columns = (maxWidth / ThemeTileWidth).toInt().coerceIn(2, 6)
+        // The last tile opens the others.
+        val shown = if (expanded) themes else themes.take(columns * THEME_ROWS - 1)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            (shown + null).chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { theme ->
+                        if (theme == null) {
+                            MoreTile(expanded, Modifier.weight(1f)) { PodcastsModel.shared.themesExpanded.value = !expanded }
+                        } else {
+                            ThemeTile(
+                                name = theme.label(french = true),
+                                color = theme.tileColor,
+                                cover = covers[theme],
+                                modifier = Modifier.weight(1f),
+                            ) { onSelect(theme) }
                         }
-                        Text(
-                            text = theme.label(french = true),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = OnTile,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).widthIn(max = 116.dp),
-                        )
                     }
-                }
-            }
-        }
-    }
-}
-
-/** Three shows in each column: a long list that takes little height. */
-@Composable
-private fun ChartColumns(
-    shows: List<PodcastShow>,
-    ranked: Boolean,
-    followedIds: Set<String>,
-    actions: DiscoverActions,
-) {
-    val columns = remember(shows) { shows.withIndex().chunked(CHART_ROWS) }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // The next column shows its edge: the row says that it goes on.
-        val width = (maxWidth - 56.dp).coerceAtMost(360.dp)
-        val rowState = rememberLazyListState()
-        LazyRow(
-            state = rowState,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            flingBehavior = rememberSnapFlingBehavior(rowState),
-        ) {
-            items(columns, key = { it.first().value.id }) { column ->
-                Column(Modifier.width(width)) {
-                    column.forEach { (index, show) ->
-                        ShowRow(
-                            show = show,
-                            rank = if (ranked) index + 1 else null,
-                            followed = show.id in followedIds,
-                            onToggleFollow = { actions.toggleFollow(show) },
-                            onClick = { actions.open(show) },
-                        )
-                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -546,68 +470,175 @@ private fun ChartColumns(
 }
 
 @Composable
-private fun PublisherCard(
-    publisher: PublisherShelf,
+private fun ThemeTile(
+    name: String,
+    color: Color,
+    cover: String?,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier =
-            Modifier
-                .width(172.dp)
-                .roundedClickable(24.dp, onClick = onClick)
-                .background(glass(0.06f))
-                .padding(12.dp),
+    Box(
+        modifier
+            .height(64.dp)
+            .roundedClickable(16.dp, onClick = onClick)
+            .background(Brush.linearGradient(listOf(lerp(color, Color.White, 0.08f), lerp(color, Color.Black, 0.45f)))),
     ) {
-        FannedCovers(remember(publisher) { publisher.shows.map { it.artwork } }, 76.dp)
+        if (cover != null) {
+            PodcastArtwork(
+                url = cover,
+                size = 56.dp,
+                corner = 10.dp,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .offset(x = 12.dp, y = 10.dp)
+                        .rotate(18f)
+                        .shadow(8.dp, RoundedCornerShape(10.dp)),
+            )
+        }
         Text(
-            text = publisher.name,
+            text = name,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
+            color = OnTile,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Text(
-            text = showCount(publisher.shows.size),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp, end = 52.dp),
         )
     }
 }
 
-/** Every show of a theme, of a publisher or of the country, as a wall of covers. */
+@Composable
+private fun MoreTile(
+    expanded: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.height(64.dp).roundedClickable(16.dp, onClick = onClick).background(glass()).padding(horizontal = 12.dp),
+    ) {
+        Text(
+            text = if (expanded) "Réduire" else "Toutes les catégories",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(AppIcons.ExpandMore, contentDescription = null, modifier = Modifier.rotate(if (expanded) 180f else 0f))
+    }
+}
+
+@Composable
+internal fun PublisherCard(
+    publisher: PublisherShelf,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier =
+            modifier
+                .roundedClickable(18.dp, onClick = onClick)
+                .background(glass())
+                .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+    ) {
+        PodcastArtwork(publisher.shows.first().artwork, 52.dp, 12.dp)
+        Column(Modifier.widthIn(max = 200.dp)) {
+            Text(
+                text = publisher.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = showCount(publisher.shows.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+private class ShowFilter(
+    val key: String,
+    val label: String,
+    val count: Int,
+)
+
+/** Every show of a theme, of a publisher or of the country, in rows that say what each one is. */
 @Composable
 internal fun CollectionPage(
+    collection: String,
     title: String,
     state: ShowsState,
-    ranked: Boolean,
+    area: PodcastArea,
     followedIds: Set<String>,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     actions: DiscoverActions,
 ) {
-    val gridState = rememberLazyGridState()
     val shows = (state as? ShowsState.Loaded)?.shows.orEmpty()
+    // A theme is cut by publisher, everything else by theme.
+    val byPublisher = Collections.theme(collection) != null
+    val filters =
+        remember(shows, byPublisher) {
+            if (byPublisher) {
+                PodcastShelves.publishers(shows, area).map { ShowFilter(it.name, it.name, it.shows.size) }
+            } else {
+                PodcastShelves.themes(shows).map { ShowFilter(it.theme.name, it.theme.label(french = true), it.count) }
+            }
+        }
+    // Kept by the model: the page is drawn again when one of its shows closes.
+    val view =
+        remember(collection) {
+            val model = PodcastsModel.shared
+            model.showsView?.takeIf { it.collection == collection }
+                ?: ShowsView(collection, if (collection == Collections.RECENT) PodcastSort.RECENT else PodcastSort.POPULAR).also { model.showsView = it }
+        }
+    val filter by view.filter.collectAsState()
+    val sort by view.sort.collectAsState()
+    val shown =
+        remember(shows, filter, sort, byPublisher) {
+            val kept =
+                when (val wanted = filter) {
+                    null -> shows
+                    else -> shows.filter { if (byPublisher) PodcastShelves.publisherName(it.author, area) == wanted else wanted in it.themes }
+                }
+            PodcastShelves.arranged(kept, sort)
+        }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(104.dp),
-        state = gridState,
+        columns = GridCells.Adaptive(320.dp),
+        state = view.gridState,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
             CollectionHeader(title, shows, onBack)
         }
-        when (state) {
-            ShowsState.Loading ->
-                items(12, contentType = { "skeleton" }) {
-                    SkeletonBox(Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(16.dp))
+        if (shows.size > 1) {
+            item(key = "filters", span = { GridItemSpan(maxLineSpan) }, contentType = "filters") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "sort") { SortPill(sort) { view.sort.value = it } }
+                    if (filters.size > 1) {
+                        item(key = "all") { Pill(filter == null, "Tous") { view.filter.value = null } }
+                        items(filters, key = { "filter_${it.key}" }) { entry ->
+                            Pill(filter == entry.key, "${entry.label} ${entry.count}") { view.filter.value = entry.key.takeIf { it != filter } }
+                        }
+                    }
                 }
+            }
+        }
+        when (state) {
+            ShowsState.Loading -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { RowSkeletons(8) }
 
             ShowsState.Failed -> item(key = "failed", span = { GridItemSpan(maxLineSpan) }) { LoadFailed(onRetry) }
 
@@ -615,15 +646,47 @@ internal fun CollectionPage(
                 if (shows.isEmpty()) {
                     item(key = "none", span = { GridItemSpan(maxLineSpan) }) { Message("Aucun balado trouvé.") }
                 }
-                itemsIndexed(shows, key = { _, show -> show.id }, contentType = { _, _ -> "cover" }) { index, show ->
-                    WallCover(
+                itemsIndexed(shown, key = { _, show -> show.id }, contentType = { _, _ -> "show" }) { index, show ->
+                    ShowRow(
                         show = show,
-                        rank = if (ranked) index + 1 else null,
+                        rank = (index + 1).takeIf { show.charted && sort == PodcastSort.POPULAR && filter == null && !byPublisherPage(collection) },
                         followed = show.id in followedIds,
+                        dated = sort == PodcastSort.RECENT,
                         onToggleFollow = { actions.toggleFollow(show) },
                         onClick = { actions.open(show) },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** A publisher's shows have places in the country's list, not in one of their own. */
+private fun byPublisherPage(collection: String): Boolean = Collections.publisher(collection) != null
+
+@Composable
+private fun SortPill(
+    sort: PodcastSort,
+    onSelect: (PodcastSort) -> Unit,
+) {
+    fun label(entry: PodcastSort) =
+        when (entry) {
+            PodcastSort.POPULAR -> "Populaires"
+            PodcastSort.RECENT -> "Plus récents"
+            PodcastSort.NAME -> "De A à Z"
+        }
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Pill(false, label(sort), icon = AppIcons.Filter) { expanded = true }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            PodcastSort.entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = { Text(label(entry), fontWeight = if (entry == sort) FontWeight.Bold else null) },
+                    onClick = {
+                        expanded = false
+                        onSelect(entry)
+                    },
+                )
             }
         }
     }
@@ -642,9 +705,9 @@ private fun CollectionHeader(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
         ) {
-            FannedCovers(remember(shows) { shows.map { it.artwork }.filter { it.isNotBlank() }.take(3) }, 88.dp)
+            FannedCovers(remember(shows) { shows.map { it.artwork }.filter { it.isNotBlank() }.take(3) }, 72.dp)
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -663,63 +726,5 @@ private fun CollectionHeader(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun WallCover(
-    show: PodcastShow,
-    rank: Int?,
-    followed: Boolean,
-    onToggleFollow: () -> Unit,
-    onClick: () -> Unit,
-) {
-    Column(Modifier.roundedClickable(16.dp, onClick)) {
-        Box {
-            PodcastCover(show.artwork, 16.dp, 400, Modifier.fillMaxWidth().aspectRatio(1f))
-            if (rank != null) {
-                Text(
-                    text = rank.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = OnTile,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color.Black.copy(alpha = 0.68f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
-            Box(
-                contentAlignment = Alignment.TopEnd,
-                modifier = Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).clickable(onClick = onToggleFollow).padding(6.dp),
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(if (followed) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.6f)),
-                ) {
-                    Icon(
-                        imageVector = if (followed) AppIcons.Check else AppIcons.Add,
-                        contentDescription = if (followed) "Ne plus suivre" else "Suivre",
-                        tint = if (followed) MaterialTheme.colorScheme.onPrimary else OnTile,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-        Text(
-            text = show.title,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 2,
-            minLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
-        )
     }
 }

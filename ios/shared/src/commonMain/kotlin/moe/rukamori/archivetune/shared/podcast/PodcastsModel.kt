@@ -6,14 +6,15 @@
 package moe.rukamori.archivetune.shared.podcast
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 sealed interface ShowsState {
     data object Loading : ShowsState
@@ -25,18 +26,29 @@ sealed interface ShowsState {
     ) : ShowsState
 }
 
+/** How the full list of a theme or publisher was left, for the way back from one of its shows. */
+class ShowsView(
+    val collection: String,
+    sort: PodcastSort,
+) {
+    val filter = MutableStateFlow<String?>(null)
+    val sort = MutableStateFlow(sort)
+    val gridState = LazyGridState()
+}
+
 /** What the Podcasts tab shows. It outlives the tab, which is drawn again at every visit. */
 class PodcastsModel(
     private val directory: PodcastDirectory = PodcastLibrary.directory,
     private val scope: CoroutineScope = MainScope(),
 ) {
+    private val searcher = PodcastSearcher(directory) { Clock.System.now().epochSeconds }
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
-    private val _results = MutableStateFlow<ShowsState?>(null)
+    private val _results = MutableStateFlow<PodcastResults?>(null)
 
     /** Null while nothing is searched. */
-    val results: StateFlow<ShowsState?> = _results.asStateFlow()
+    val results: StateFlow<PodcastResults?> = _results.asStateFlow()
 
     private val _featured = MutableStateFlow<ShowsState>(ShowsState.Loading)
 
@@ -66,6 +78,15 @@ class PodcastsModel(
     /** The page the person picked, null until they do. */
     val forYou = MutableStateFlow<Boolean?>(null)
 
+    /** What the results are narrowed to: only the episodes or the shows, and one theme. */
+    val episodesChosen = MutableStateFlow<Boolean?>(null)
+    val themeChosen = MutableStateFlow<PodcastTheme?>(null)
+
+    val themesExpanded = MutableStateFlow(false)
+
+    /** Set anew at each opening. */
+    var showsView: ShowsView? = null
+
     private var searchJob: Job? = null
     private var featuredJob: Job? = null
     private var themedJob: Job? = null
@@ -73,6 +94,8 @@ class PodcastsModel(
     private var latestJob: Job? = null
     private var loadedTheme: Pair<PodcastArea, PodcastTheme>? = null
     private var area: PodcastArea? = null
+    private var followed: List<PodcastShow> = emptyList()
+    private var heard: List<PodcastEpisodeRef> = emptyList()
 
     fun showArea(selected: PodcastArea) {
         if (selected == area && _featured.value is ShowsState.Loaded) return
@@ -102,18 +125,28 @@ class PodcastsModel(
         searchJob?.cancel()
         if (value.isBlank() || PodcastCatalog.typedFeed(value) != null) {
             _results.value = null
+            episodesChosen.value = null
+            themeChosen.value = null
             return
         }
-        _results.value = ShowsState.Loading
+        // The answers of the letters before stay until the first new ones, a moment later.
+        if (_results.value == null) _results.value = PodcastResults(searching = true)
+        val country = area ?: PodcastArea.QUEBEC
+        val publishers = PodcastShelves.publishers((_featured.value as? ShowsState.Loaded)?.shows.orEmpty(), country)
+        val episodes = _newEpisodes.value + heard
         searchJob =
             scope.launch {
-                // The catalog only takes about twenty requests a minute.
-                delay(SEARCH_PAUSE_MS)
-                _results.value = state(directory.search(value, area ?: PodcastArea.QUEBEC))
+                searcher.search(value, country, followed, publishers, episodes).collect { _results.value = it }
             }
     }
 
+    /** Episodes played lately: the search finds them too. */
+    fun rememberHeard(episodes: List<PodcastEpisodeRef>) {
+        heard = episodes
+    }
+
     fun loadEpisodes(followed: List<PodcastShow>) {
+        this.followed = followed
         episodesJob?.cancel()
         episodesJob =
             scope.launch {
@@ -142,7 +175,6 @@ class PodcastsModel(
     private fun state(shows: List<PodcastShow>?): ShowsState = shows?.let(ShowsState::Loaded) ?: ShowsState.Failed
 
     companion object {
-        private const val SEARCH_PAUSE_MS = 500L
         private const val QUEUED_EPISODES = 30
 
         val shared: PodcastsModel by lazy { PodcastsModel() }

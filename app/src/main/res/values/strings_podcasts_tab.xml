@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="podcasts_tab">Podcasts</string>
-    <string name="podcasts_search_hint">Podcast, topic or RSS address</string>
+    <string name="podcasts_search_hint">Podcast, episode, topic or RSS address</string>
     <string name="podcasts_for_you">For you</string>
     <string name="podcasts_discover">Discover</string>
     <string name="podcasts_continue">Continue listening</string>
@@ -12,10 +12,9 @@
     <string name="podcasts_older">Earlier</string>
     <string name="podcasts_no_new">No new episode in the last 30 days.</string>
     <string name="podcasts_featured">Featured</string>
-    <string name="podcasts_themes">Themes</string>
+    <string name="podcasts_themes">Categories</string>
     <string name="podcasts_top">Most popular</string>
     <string name="podcasts_quebec">Podcasts from Québec</string>
-    <string name="podcasts_results">Results</string>
     <string name="podcasts_follow">Follow</string>
     <string name="podcasts_unfollow">Unfollow</string>
     <string name="podcasts_empty_title">Your podcasts will be here</string>
@@ -37,7 +36,6 @@
     <string name="podcasts_latest_episode">Latest episode</string>
     <string name="podcasts_see_all">See all</string>
     <string name="podcasts_publishers">Publishers</string>
-    <string name="podcasts_rank_in">No. %1$d · %2$s</string>
     <string name="podcasts_play_all">Play all</string>
     <string name="podcasts_time_any">All</string>
     <string name="podcasts_time_minutes">≤ %1$d min</string>
@@ -49,6 +47,25 @@
     <string name="podcasts_search_episode">Search an episode</string>
     <string name="podcasts_followed_state">Following</string>
     <string name="podcasts_area">Country</string>
+    <string name="podcasts_theme">Category</string>
+    <string name="podcasts_themes_all">All categories</string>
+    <string name="podcasts_themes_less">Show less</string>
+    <string name="podcasts_top_quebec">Popular in Québec</string>
+    <string name="podcasts_fresh">Recently updated</string>
+    <string name="podcasts_order_popular">Popular</string>
+    <string name="podcasts_order_recent">Latest</string>
+    <string name="podcasts_order_name">A to Z</string>
+    <string name="podcasts_new_episode">New episode · %1$s</string>
+    <string name="podcasts_last_episode">Last episode · %1$s</string>
+    <string name="podcasts_searches">Recent searches</string>
+    <string name="podcasts_searches_clear">Clear</string>
+    <string name="podcasts_nothing_for">No results for “%1$s”</string>
+    <string name="podcasts_nothing_hint">Try another word, or go through a category.</string>
+    <string name="podcasts_search_offline">The catalog does not answer. Only podcasts already known are shown.</string>
+    <string name="podcasts_seasons">Seasons</string>
+    <string name="podcasts_season">Season %1$d</string>
+    <string name="podcasts_season_none">No season</string>
+    <string name="podcasts_season_play">Play the season from the start</string>
     <plurals name="podcasts_count">
         <item quantity="one">%d podcast</item>
         <item quantity="other">%d podcasts</item>

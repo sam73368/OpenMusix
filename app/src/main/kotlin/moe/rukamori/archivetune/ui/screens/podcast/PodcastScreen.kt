@@ -10,6 +10,7 @@ package moe.rukamori.archivetune.ui.screens.podcast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -26,9 +27,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -55,10 +58,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -76,6 +80,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,6 +114,7 @@ import moe.rukamori.archivetune.podcast.PodcastEvent
 import moe.rukamori.archivetune.podcast.PodcastLists
 import moe.rukamori.archivetune.podcast.PodcastProgress
 import moe.rukamori.archivetune.podcast.PodcastScreenState
+import moe.rukamori.archivetune.podcast.PodcastSeason
 import moe.rukamori.archivetune.podcast.PodcastShelves
 import moe.rukamori.archivetune.podcast.PodcastShow
 import moe.rukamori.archivetune.podcast.PodcastSpeeds
@@ -297,8 +304,9 @@ private fun PodcastSuccessContent(
     var filter by rememberSaveable { mutableStateOf(EpisodeFilter.ALL) }
     var oldestFirst by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
+    var season by rememberSaveable { mutableStateOf<Int?>(null) }
     val shown =
-        remember(uiState.episodes, filter, oldestFirst, search, if (filter == EpisodeFilter.ALL) null else progress) {
+        remember(uiState.episodes, filter, oldestFirst, search, season, if (filter == EpisodeFilter.ALL) null else progress) {
             val kept =
                 uiState.episodes.filter { episode ->
                     val listed =
@@ -307,7 +315,7 @@ private fun PodcastSuccessContent(
                             EpisodeFilter.UNPLAYED -> progress[episode.id]?.finished != true
                             EpisodeFilter.STARTED -> progress[episode.id]?.finished == false
                         }
-                    listed && (search.isBlank() || PodcastShelves.matches(search, "${episode.title} ${episode.description.orEmpty()}"))
+                    listed && (season == null || episode.season == season) && (search.isBlank() || PodcastShelves.matches(search, "${episode.title} ${episode.description.orEmpty()}"))
                 }
             if (oldestFirst) kept.asReversed() else kept
         }
@@ -401,6 +409,11 @@ private fun PodcastSuccessContent(
                 }
             }
         }
+        if (uiState.seasons.isNotEmpty()) {
+            item(key = "podcast_seasons", contentType = "podcast_seasons") {
+                SeasonCards(uiState.seasons, season, tv) { season = it }
+            }
+        }
         item(key = "podcast_filters", contentType = "podcast_filters") {
             EpisodeFilters(
                 filter = filter,
@@ -420,20 +433,37 @@ private fun PodcastSuccessContent(
             }
         }
 
-        items(
-            items = shown,
-            key = PodcastEpisodeUiModel::id,
-            contentType = { "podcast_episode" },
-        ) { episode ->
-            PodcastEpisodeRow(
-                episode = episode,
-                progress = progress[episode.id],
-                current = nowPlaying?.id == episode.id,
-                playing = isPlaying && nowPlaying?.id == episode.id,
-                highlighted = newestShown && episode.id == uiState.episodes.first().id,
-                tv = tv,
-                onClick = { playEpisode(episode.id) },
-            )
+        fun episodeRows(episodes: List<PodcastEpisodeUiModel>) =
+            items(
+                items = episodes,
+                key = PodcastEpisodeUiModel::id,
+                contentType = { "podcast_episode" },
+            ) { episode ->
+                PodcastEpisodeRow(
+                    episode = episode,
+                    progress = progress[episode.id],
+                    current = nowPlaying?.id == episode.id,
+                    playing = isPlaying && nowPlaying?.id == episode.id,
+                    highlighted = newestShown && episode.id == uiState.episodes.first().id,
+                    tv = tv,
+                    onClick = { playEpisode(episode.id) },
+                )
+            }
+        if (uiState.seasons.isEmpty()) {
+            episodeRows(shown)
+        } else {
+            val bySeason = shown.groupBy { it.season }
+            val seasons = if (oldestFirst) uiState.seasons.sortedBy { if (it.number == 0) Int.MAX_VALUE else it.number } else uiState.seasons
+            seasons.forEach { entry ->
+                val episodes = bySeason[entry.number] ?: return@forEach
+                item(key = "podcast_season_${entry.number}", contentType = "podcast_season") {
+                    SeasonHeader(entry, episodes.size, tv) {
+                        // From its first episode, then the following ones.
+                        onPlayEpisode((if (oldestFirst) episodes.first() else episodes.last()).id, true)
+                    }
+                }
+                episodeRows(episodes)
+            }
         }
 
         if (uiState.isLoadingMore) {
@@ -449,6 +479,110 @@ private fun PodcastSuccessContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun seasonName(number: Int): String =
+    if (number == 0) stringResource(R.string.podcasts_season_none) else stringResource(R.string.podcasts_season, number)
+
+/** The seasons by their covers: one press keeps only its episodes, another brings them all back. */
+@Composable
+private fun SeasonCards(
+    seasons: List<PodcastSeason>,
+    selected: Int?,
+    tv: Boolean,
+    onSelect: (Int?) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column {
+        SectionTitle(stringResource(R.string.podcasts_seasons), onSeeAll = { onSelect(null) }.takeIf { selected != null && !tv })
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(seasons, key = { it.number }) { season ->
+                val chosen = season.number == selected
+                Column(
+                    Modifier
+                        .width(SeasonCover + 8.dp)
+                        .podcastClickable(tv, 20.dp) { onSelect(season.number.takeIf { !chosen }) }
+                        .alpha(if (selected == null || chosen) 1f else 0.6f)
+                        .padding(4.dp),
+                ) {
+                    PodcastArtwork(
+                        url = season.artwork,
+                        size = SeasonCover,
+                        corner = 16.dp,
+                        modifier = if (chosen) Modifier.border(3.dp, colors.primary, RoundedCornerShape(16.dp)) else Modifier,
+                    )
+                    Text(
+                        text = seasonName(season.number),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (chosen) colors.primary else colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+                    )
+                    Text(
+                        text = pluralStringResource(R.plurals.n_episode, season.episodeCount, season.episodeCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Opens a season in the list, and plays it from its first episode. */
+@Composable
+private fun SeasonHeader(
+    season: PodcastSeason,
+    count: Int,
+    tv: Boolean,
+    onPlay: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 8.dp)
+                // The remote cannot reach a button inside a row: the whole row plays.
+                .then(if (tv) Modifier.podcastClickable(true, 20.dp, onClick = onPlay) else Modifier.clip(RoundedCornerShape(20.dp)))
+                .background(glass(0.08f))
+                .padding(12.dp),
+    ) {
+        PodcastArtwork(season.artwork, 72.dp, 14.dp)
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = seasonName(season.number),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = pluralStringResource(R.plurals.n_episode, count, count),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        val label = stringResource(R.string.podcasts_season_play)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .then(if (tv) Modifier else Modifier.clickable(onClickLabel = label, onClick = onPlay))
+                    .semantics { contentDescription = label },
+        ) { PlayRing(playing = false, size = 44.dp, strong = true) }
     }
 }
 
@@ -930,6 +1064,7 @@ private const val PaginationThreshold = 4
 
 /** How far the page scrolls before the show's name passes under the bar. */
 private val TitleOffset = 256.dp
+private val SeasonCover = 112.dp
 
 /** Under this many episodes, looking is faster than typing. */
 private const val SearchableEpisodes = 12

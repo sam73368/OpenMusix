@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="podcasts_tab">Balados</string>
-    <string name="podcasts_search_hint">Balado, sujet ou adresse RSS</string>
+    <string name="podcasts_search_hint">Balado, épisode, sujet ou adresse RSS</string>
     <string name="podcasts_for_you">Pour toi</string>
     <string name="podcasts_discover">Découvrir</string>
     <string name="podcasts_continue">Reprendre l’écoute</string>
@@ -12,10 +12,9 @@
     <string name="podcasts_older">Plus tôt</string>
     <string name="podcasts_no_new">Aucun nouvel épisode depuis 30 jours.</string>
     <string name="podcasts_featured">À la une</string>
-    <string name="podcasts_themes">Thèmes</string>
+    <string name="podcasts_themes">Catégories</string>
     <string name="podcasts_top">Les plus écoutés</string>
     <string name="podcasts_quebec">Balados du Québec</string>
-    <string name="podcasts_results">Résultats</string>
     <string name="podcasts_follow">Suivre</string>
     <string name="podcasts_unfollow">Ne plus suivre</string>
     <string name="podcasts_empty_title">Tes balados seront ici</string>
@@ -36,8 +35,7 @@
     <string name="podcasts_feed_failed">Le flux de ce balado n’a pas pu être lu.</string>
     <string name="podcasts_latest_episode">Dernier épisode</string>
     <string name="podcasts_see_all">Tout voir</string>
-    <string name="podcasts_publishers">Éditeurs</string>
-    <string name="podcasts_rank_in">N° %1$d · %2$s</string>
+    <string name="podcasts_publishers">Diffuseurs</string>
     <string name="podcasts_play_all">Tout écouter</string>
     <string name="podcasts_time_any">Tout</string>
     <string name="podcasts_time_minutes">≤ %1$d min</string>
@@ -49,6 +47,25 @@
     <string name="podcasts_search_episode">Chercher un épisode</string>
     <string name="podcasts_followed_state">Suivi</string>
     <string name="podcasts_area">Pays</string>
+    <string name="podcasts_theme">Catégorie</string>
+    <string name="podcasts_themes_all">Toutes les catégories</string>
+    <string name="podcasts_themes_less">Réduire</string>
+    <string name="podcasts_top_quebec">Populaires au Québec</string>
+    <string name="podcasts_fresh">Mis à jour récemment</string>
+    <string name="podcasts_order_popular">Populaires</string>
+    <string name="podcasts_order_recent">Plus récents</string>
+    <string name="podcasts_order_name">De A à Z</string>
+    <string name="podcasts_new_episode">Nouvel épisode · %1$s</string>
+    <string name="podcasts_last_episode">Dernier épisode · %1$s</string>
+    <string name="podcasts_searches">Recherches récentes</string>
+    <string name="podcasts_searches_clear">Effacer</string>
+    <string name="podcasts_nothing_for">Aucun résultat pour « %1$s »</string>
+    <string name="podcasts_nothing_hint">Essaie un autre mot, ou passe par une catégorie.</string>
+    <string name="podcasts_search_offline">Le catalogue ne répond pas. Seuls les balados déjà connus sont montrés.</string>
+    <string name="podcasts_seasons">Saisons</string>
+    <string name="podcasts_season">Saison %1$d</string>
+    <string name="podcasts_season_none">Hors saison</string>
+    <string name="podcasts_season_play">Écouter la saison depuis le début</string>
     <plurals name="podcasts_count">
         <item quantity="one">%d balado</item>
         <item quantity="many">%d balados</item>

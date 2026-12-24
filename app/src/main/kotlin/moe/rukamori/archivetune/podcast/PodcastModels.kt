@@ -38,6 +38,8 @@ data class PodcastUiState(
     val episodes: ImmutableList<PodcastEpisodeUiModel>,
     val isLoadingMore: Boolean,
     val canLoadMore: Boolean,
+    /** Last one first; empty when the show is not cut in seasons. */
+    val seasons: ImmutableList<PodcastSeason> = ImmutableList.of(),
 )
 
 @Immutable
@@ -50,6 +52,7 @@ data class PodcastEpisodeUiModel(
     val durationText: String?,
     val thumbnailUrl: String,
     val playbackMetadata: MediaMetadata,
+    val season: Int = 0,
 )
 
 @Immutable

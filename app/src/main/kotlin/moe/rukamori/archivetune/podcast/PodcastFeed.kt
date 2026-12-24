@@ -42,6 +42,10 @@ data class PodcastShow(
     val artwork: String = "",
     /** Names of its [PodcastTheme]s, the main one first. */
     val themes: List<String> = emptyList(),
+    /** Date of its last episode when the list was read, in seconds since 1970; 0 when unknown. */
+    val updatedAt: Long = 0L,
+    /** Its place in the list comes from a chart. */
+    val charted: Boolean = false,
 ) {
     val theme: PodcastTheme?
         get() = themes.firstNotNullOfOrNull { name -> PodcastTheme.entries.firstOrNull { it.name == name } }
@@ -55,6 +59,10 @@ data class FeedEpisode(
     val publishedAt: Long,
     val durationSec: Int,
     val artwork: String,
+    /** 0 outside of any season. */
+    val season: Int = 0,
+    /** 0 when it has none. */
+    val number: Int = 0,
 ) {
     val mediaId: String
         get() = PODCAST_MEDIA_ID_PREFIX + audioUrl
@@ -69,6 +77,63 @@ data class PodcastFeed(
     val episodes: List<FeedEpisode>,
 )
 
+data class PodcastSeason(
+    /** 0 for the episodes outside of any season. */
+    val number: Int,
+    val artwork: String,
+    val episodeCount: Int,
+)
+
+/** Seasons and numbers of the episodes, from the feed's own fields or from titles such as "S9E52 - …". */
+object PodcastSeasons {
+    private const val DAY = 86_400L
+    private val short = Regex("(?:^|[^a-zà-ÿ0-9])s\\s?(\\d{1,4})\\s?[-.:,|]?\\s?(?:e|ep|ép)\\.?\\s?(\\d{1,4})(?![0-9])")
+    private val long = Regex("(?:saison|season)\\s+(\\d{1,4})[^0-9]{1,4}(?:épisode|episode|ép|ep)\\.?\\s*(\\d{1,4})(?![0-9])")
+
+    /** Without an episode number, only at the start: "Retour sur la saison 3 de…" is about another show. */
+    private val alone = Regex("^[^a-zà-ÿ0-9]*(?:saison|season)\\s+(\\d{1,4})(?![0-9])")
+
+    /** Season and number written in [title]; what is not written is 0. */
+    fun inTitle(title: String): Pair<Int, Int> {
+        val text = title.lowercase()
+        (short.find(text) ?: long.find(text))?.let { return it.groupValues[1].toInt() to it.groupValues[2].toInt() }
+        return (alone.find(text)?.groupValues?.get(1)?.toInt() ?: 0) to 0
+    }
+
+    /**
+     * Newest first. Episodes put online the same day follow their numbers: a season published at
+     * once has them at any hour, or all at the same one.
+     */
+    fun ordered(episodes: List<FeedEpisode>): List<FeedEpisode> =
+        episodes
+            .sortedByDescending { it.publishedAt }
+            .groupBy { it.publishedAt.floorDiv(DAY) }
+            .values
+            .flatMap { day ->
+                if (day.size > 1 && day.all { it.number > 0 }) {
+                    day.sortedWith(compareByDescending(FeedEpisode::season).thenByDescending(FeedEpisode::number))
+                } else {
+                    day
+                }
+            }
+
+    /** Last season first, then what belongs to none. Empty when the show is not cut in seasons. */
+    fun of(feed: PodcastFeed): List<PodcastSeason> {
+        val groups = feed.episodes.groupBy { it.season }
+        val outside = groups[0]?.size ?: 0
+        if (groups.keys.count { it > 0 } < 2 || outside * 2 > feed.episodes.size) return emptyList()
+        return groups.entries
+            .sortedWith(compareBy({ it.key == 0 }, { -it.key }))
+            .map { (number, episodes) -> PodcastSeason(number, cover(episodes).ifBlank { feed.artwork }, episodes.size) }
+    }
+
+    /** The cover most of its episodes share, or that of the last one when each has its own. */
+    private fun cover(episodes: List<FeedEpisode>): String {
+        val covers = episodes.map { it.artwork }.filter { it.isNotBlank() }
+        return covers.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+    }
+}
+
 object PodcastFeedParser {
     private const val MAX_EPISODES = 3000
     private const val MAX_DESCRIPTION = 4000
@@ -81,6 +146,8 @@ object PodcastFeedParser {
         var date = 0L
         var duration = 0
         var artwork = ""
+        var season = 0
+        var number = 0
     }
 
     /** Null when [xml] is not a feed. A feed cut in the middle gives the episodes before the cut. */
@@ -129,6 +196,8 @@ object PodcastFeedParser {
                     val current = item
                     if (name == "item" && current != null) {
                         if (current.audioUrl.isNotBlank()) {
+                            // The title is what people read: it wins over a field left at its first value.
+                            val (season, number) = PodcastSeasons.inTitle(current.title)
                             episodes +=
                                 FeedEpisode(
                                     audioUrl = current.audioUrl,
@@ -137,6 +206,8 @@ object PodcastFeedParser {
                                     publishedAt = current.date,
                                     durationSec = current.duration,
                                     artwork = current.artwork,
+                                    season = if (season > 0) season else current.season,
+                                    number = if (number > 0) number else current.number,
                                 )
                             if (episodes.size >= MAX_EPISODES) break
                         }
@@ -149,6 +220,8 @@ object PodcastFeedParser {
                             "itunes:summary", "content:encoded" -> if (current.summary.isBlank()) current.summary = clean(text)
                             "pubdate" -> current.date = PodcastDates.parse(text.toString().trim())
                             "itunes:duration" -> current.duration = duration(text.toString().trim())
+                            "itunes:season" -> current.season = text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+                            "itunes:episode" -> current.number = text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
                         }
                     } else if (current == null && parent == "channel") {
                         when (name) {
@@ -194,7 +267,7 @@ object PodcastFeedParser {
             author = author,
             description = description.ifBlank { summary },
             artwork = artwork.ifBlank { plainImage },
-            episodes = episodes.distinctBy { it.audioUrl }.sortedByDescending { it.publishedAt },
+            episodes = PodcastSeasons.ordered(episodes.distinctBy { it.audioUrl }),
         )
     }
 
@@ -417,8 +490,6 @@ object PodcastCatalog {
     data class Found(
         val collectionId: String,
         val show: PodcastShow,
-        /** Date of its last episode, in seconds since 1970. */
-        val updatedAt: Long = 0L,
     )
 
     /** [terms] are searched among the authors; an author must contain one of [names] (lower case). */
@@ -456,6 +527,12 @@ object PodcastCatalog {
         "$HOST/search?media=podcast&entity=podcast&country=$country&limit=$limit&term=${encode(term)}" +
             if (byPublisher) "&attribute=artistTerm" else ""
 
+    fun episodeSearchUrl(
+        term: String,
+        country: String,
+        limit: Int = 50,
+    ): String = "$HOST/search?media=podcast&entity=podcastEpisode&country=$country&limit=$limit&term=${encode(term)}"
+
     fun chartUrl(
         country: String,
         theme: PodcastTheme?,
@@ -488,10 +565,29 @@ object PodcastCatalog {
                                 val id = (genre as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
                                 PodcastTheme.entries.firstOrNull { it.genreId == id }?.name
                             },
+                        updatedAt = PodcastDates.parse(entry.text("releaseDate")),
                     ),
-                updatedAt = PodcastDates.parse(entry.text("releaseDate")),
             )
         }.distinctBy { it.show.id }
+    }
+
+    /** Episodes of a search. Those without a public feed or audio file are left out. */
+    fun parseEpisodes(body: String): List<PodcastEpisodeRef>? {
+        val results = (root(body)?.get("results") as? JsonArray) ?: return null
+        return results.mapNotNull { element ->
+            val entry = element as? JsonObject ?: return@mapNotNull null
+            val audio = entry.text("episodeUrl").takeIf { it.startsWith("http", ignoreCase = true) } ?: return@mapNotNull null
+            val feed = entry.text("feedUrl").takeIf { it.startsWith("http", ignoreCase = true) } ?: return@mapNotNull null
+            PodcastEpisodeRef(
+                id = PODCAST_MEDIA_ID_PREFIX + audio,
+                title = entry.text("trackName").ifBlank { return@mapNotNull null },
+                showId = PODCAST_FEED_PREFIX + feed,
+                showTitle = entry.text("collectionName"),
+                artwork = entry.text("artworkUrl600").ifBlank { entry.text("artworkUrl160") },
+                publishedAt = PodcastDates.parse(entry.text("releaseDate")),
+                durationSec = ((entry.text("trackTimeMillis").toLongOrNull() ?: 0L) / 1000L).toInt(),
+            )
+        }.distinctBy { it.id }
     }
 
     /** Catalog ids of a chart, best first. */
@@ -513,6 +609,25 @@ object PodcastCatalog {
     fun interleave(lists: List<List<Found>>): List<Found> {
         val longest = lists.maxOfOrNull { it.size } ?: 0
         return (0 until longest).flatMap { rank -> lists.mapNotNull { it.getOrNull(rank) } }.distinctBy { it.show.id }
+    }
+
+    /**
+     * The shows found in [charts] first, marked as such, the others after them in their order.
+     * The first chart is the general one: a place there is worth more than one in a theme's.
+     */
+    fun byPopularity(
+        shows: List<Found>,
+        charts: List<List<String>>,
+    ): List<Found> {
+        val places = HashMap<String, Int>()
+        charts.forEachIndexed { index, ids ->
+            ids.forEachIndexed { place, id ->
+                val value = if (index == 0) place else CHART_SIZE + place
+                places[id] = minOf(places[id] ?: Int.MAX_VALUE, value)
+            }
+        }
+        val (known, others) = shows.partition { it.collectionId in places }
+        return known.sortedBy { places.getValue(it.collectionId) }.map { it.copy(show = it.show.copy(charted = true)) } + others
     }
 
     /** The address typed in the search field, when it is one. */
