@@ -957,7 +957,7 @@ internal fun CoverCard(
 ) {
     // The remote's ring hugs the card: the text keeps clear of it.
     val inset = if (tv) 8.dp else 4.dp
-    Column(Modifier.width(size).returnFocus(tv, returnTo, returnKey).podcastClickable(tv, 18.dp, onFocus, onClick)) {
+    Column(Modifier.width(size).returnFocus(tv, returnTo, returnKey).podcastClickable(tv, 18.dp, onFocus, onClick = onClick)) {
         PodcastArtwork(show.artwork, size, 18.dp)
         Text(
             text = show.title,
