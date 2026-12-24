@@ -7,62 +7,30 @@
 
 package moe.rukamori.archivetune.ui.screens.library
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -73,7 +41,6 @@ import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.LocalDatabase
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalPlayerConnection
-import moe.rukamori.archivetune.LocalStableSystemBarsTopPadding
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.AlbumFilter
 import moe.rukamori.archivetune.constants.AlbumFilterKey
@@ -81,8 +48,9 @@ import moe.rukamori.archivetune.constants.AlbumSortDescendingKey
 import moe.rukamori.archivetune.constants.AlbumSortType
 import moe.rukamori.archivetune.constants.AlbumSortTypeKey
 import moe.rukamori.archivetune.constants.HideExplicitKey
-import moe.rukamori.archivetune.constants.AppBarHeight
+import moe.rukamori.archivetune.constants.LibraryAlbumsGridKey
 import moe.rukamori.archivetune.constants.YtmSyncKey
+import moe.rukamori.archivetune.db.entities.Album
 import moe.rukamori.archivetune.playback.queues.LocalAlbumRadio
 import moe.rukamori.archivetune.ui.component.ExpressivePullToRefreshBox
 import moe.rukamori.archivetune.ui.component.ItemThumbnail
@@ -91,10 +59,7 @@ import moe.rukamori.archivetune.ui.menu.AlbumMenu
 import moe.rukamori.archivetune.utils.rememberEnumPreference
 import moe.rukamori.archivetune.utils.rememberPreference
 import moe.rukamori.archivetune.viewmodels.LibraryAlbumsViewModel
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryAlbumsScreen(
     navController: NavController,
@@ -104,22 +69,15 @@ fun LibraryAlbumsScreen(
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
     val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
     val database = LocalDatabase.current
 
     var filter by rememberEnumPreference(AlbumFilterKey, AlbumFilter.LIKED)
-    val (sortType, onSortTypeChange) =
-        rememberEnumPreference(
-            AlbumSortTypeKey,
-            AlbumSortType.CREATE_DATE,
-        )
+    val (sortType, onSortTypeChange) = rememberEnumPreference(AlbumSortTypeKey, AlbumSortType.CREATE_DATE)
     val (sortDescending, onSortDescendingChange) = rememberPreference(AlbumSortDescendingKey, true)
     val (ytmSync) = rememberPreference(YtmSyncKey, true)
     val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
-
-    var isGridView by rememberSaveable { mutableStateOf(true) }
+    val (isGrid, onGridChange) = rememberPreference(LibraryAlbumsGridKey, true)
 
     LaunchedEffect(Unit) {
         if (ytmSync) {
@@ -129,533 +87,137 @@ fun LibraryAlbumsScreen(
         }
     }
 
-    val albums by viewModel.allAlbums.collectAsStateWithLifecycle()
+    val allAlbums by viewModel.allAlbums.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-
-    val filteredAlbums =
-        remember(albums, hideExplicit) {
-            if (hideExplicit) {
-                albums.filter { !it.album.explicit }
-            } else {
-                albums
-            }
+    val albums =
+        remember(allAlbums, hideExplicit) {
+            allAlbums.filter { !hideExplicit || !it.album.explicit }.distinctBy { it.id }
         }
-    val featuredAlbum = filteredAlbums.firstOrNull()
 
-    val playerAwareBottomPadding =
-        LocalPlayerAwareWindowInsets.current
-            .only(WindowInsetsSides.Bottom)
-            .asPaddingValues()
-            .calculateBottomPadding() + 12.dp
+    val listState = rememberLazyListState()
+    LibraryTitleFollowsListOnTv(listState)
+    val columns = libraryGridColumns(LibraryGridCellMinSize)
+    val playerInsets = LocalPlayerAwareWindowInsets.current
 
-    val systemBarsTopPadding = LocalStableSystemBarsTopPadding.current
+    val playAlbum: (Album) -> Unit = { album ->
+        coroutineScope.launch {
+            database.albumWithSongs(album.id).firstOrNull()?.let { playerConnection.playQueue(LocalAlbumRadio(it)) }
+        }
+    }
+    val openAlbum: (Album) -> Unit = { album -> navController.navigate("album/${album.id}") }
+    val showMenu: (Album) -> Unit = { album ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        menuState.show {
+            AlbumMenu(originalAlbum = album, navController = navController, onDismiss = menuState::dismiss)
+        }
+    }
 
     ExpressivePullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = { viewModel.sync() },
         modifier = Modifier.fillMaxSize(),
-
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-
-                    .padding(
-                        top = systemBarsTopPadding + AppBarHeight + LibraryHeaderContentPadding,
-                    ),
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding =
+                PaddingValues(
+                    top = playerInsets.asPaddingValues().calculateTopPadding(),
+                    bottom = playerInsets.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding() + 24.dp,
+                ),
         ) {
-            header()
-
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                var showSortMenu by remember { mutableStateOf(false) }
-                val currentSortLabel =
-                    if (filter == AlbumFilter.DOWNLOADED_FULL) {
-                        stringResource(R.string.filter_downloaded)
-                    } else {
-                        when (sortType) {
-                            AlbumSortType.CREATE_DATE -> {
-                                if (sortDescending) {
-                                    stringResource(
-                                        R.string.newest_first,
-                                    )
-                                } else {
-                                    stringResource(R.string.oldest_first)
-                                }
-                            }
-
-                            AlbumSortType.NAME -> {
-                                if (sortDescending) stringResource(R.string.sort_z_to_a) else stringResource(R.string.sort_a_to_z)
-                            }
-
-                            AlbumSortType.ARTIST -> {
-                                stringResource(R.string.sort_artist)
-                            }
-
-                            AlbumSortType.YEAR -> {
-                                if (sortDescending) stringResource(R.string.newest_year) else stringResource(R.string.oldest_year)
-                            }
-
-                            AlbumSortType.SONG_COUNT -> {
-                                if (sortDescending) {
-                                    stringResource(
-                                        R.string.most_tracks,
-                                    )
-                                } else {
-                                    stringResource(R.string.least_tracks)
-                                }
-                            }
-
-                            AlbumSortType.LENGTH -> {
-                                if (sortDescending) {
-                                    stringResource(
-                                        R.string.longest_duration,
-                                    )
-                                } else {
-                                    stringResource(R.string.shortest_duration)
-                                }
-                            }
-
-                            AlbumSortType.PLAY_TIME -> {
-                                stringResource(R.string.most_played_sort)
-                            }
-                        }
-                    }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                    .clickable { showSortMenu = true }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = currentSortLabel,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                painter = painterResource(id = R.drawable.expand_more),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false },
-                        ) {
-                            AlbumSortType.entries.forEach { type ->
-                                val label =
-                                    when (type) {
-                                        AlbumSortType.CREATE_DATE -> stringResource(R.string.recently_added)
-                                        AlbumSortType.NAME -> stringResource(R.string.sort_a_to_z)
-                                        AlbumSortType.ARTIST -> stringResource(R.string.sort_artist)
-                                        AlbumSortType.YEAR -> stringResource(R.string.year_sort)
-                                        AlbumSortType.SONG_COUNT -> stringResource(R.string.tracks_count_label)
-                                        AlbumSortType.LENGTH -> stringResource(R.string.duration_sort)
-                                        AlbumSortType.PLAY_TIME -> stringResource(R.string.most_played_sort)
-                                    }
-                                DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = {
-                                        filter = AlbumFilter.LIKED
-                                        onSortTypeChange(type)
-
-                                        if (type == AlbumSortType.NAME) onSortDescendingChange(false)
-                                        showSortMenu = false
-                                    },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.filter_downloaded)) },
-                                onClick = {
-                                    filter = AlbumFilter.DOWNLOADED_FULL
-                                    showSortMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.offline),
-                                        contentDescription = null,
-                                    )
-                                },
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Box(
-                        modifier =
-                            Modifier
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                .clickable { onSortDescendingChange(!sortDescending) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                    ) {
-                        Icon(
-                            painter =
-                                painterResource(
-                                    id = if (sortDescending) R.drawable.arrow_downward else R.drawable.arrow_upward,
-                                ),
-                            contentDescription =
-                                if (sortDescending) {
-                                    stringResource(
-                                        R.string.sort_descending,
-                                    )
-                                } else {
-                                    stringResource(R.string.sort_ascending)
-                                },
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-
-                Row(
-                    modifier =
-                        Modifier
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                            .padding(horizontal = 4.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(if (!isGridView) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                .clickable { isGridView = false },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.queue_music),
-                            contentDescription = stringResource(R.string.list_view),
-                            tint = if (!isGridView) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(if (isGridView) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                .clickable { isGridView = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.album),
-                            contentDescription = stringResource(R.string.grid_view),
-                            tint = if (isGridView) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+            item(key = "albums_chips", contentType = "chips") { header() }
+            item(key = "albums_filters", contentType = "filters") {
+                LibraryFilterPills(
+                    options =
+                        listOf(
+                            AlbumFilter.LIKED to stringResource(R.string.library_filter_liked),
+                            AlbumFilter.DOWNLOADED_FULL to stringResource(R.string.library_filter_downloaded),
+                            AlbumFilter.LIBRARY to stringResource(R.string.library_filter_all),
+                        ),
+                    selected = if (filter == AlbumFilter.DOWNLOADED) AlbumFilter.DOWNLOADED_FULL else filter,
+                    onSelect = { filter = it },
+                )
+            }
+            item(key = "albums_controls", contentType = "controls") {
+                LibraryCaption(
+                    text = pluralStringResource(R.plurals.n_album, albums.size, albums.size),
+                    modifier = Modifier.padding(start = LibraryPageGutter, end = LibraryPageGutter, top = 10.dp),
+                )
+                LibraryControlRow(trailing = { LibraryViewToggle(isGrid, onGridChange) }) {
+                    LibrarySortControls(
+                        options =
+                            listOf(
+                                AlbumSortType.CREATE_DATE to stringResource(R.string.recently_added),
+                                AlbumSortType.NAME to stringResource(R.string.sort_a_to_z),
+                                AlbumSortType.ARTIST to stringResource(R.string.sort_artist),
+                                AlbumSortType.YEAR to stringResource(R.string.year_sort),
+                                AlbumSortType.SONG_COUNT to stringResource(R.string.tracks_count_label),
+                                AlbumSortType.LENGTH to stringResource(R.string.duration_sort),
+                                AlbumSortType.PLAY_TIME to stringResource(R.string.most_played_sort),
+                            ),
+                        selected = sortType,
+                        onSelect = { type ->
+                            onSortTypeChange(type)
+                            onSortDescendingChange(type != AlbumSortType.NAME && type != AlbumSortType.ARTIST)
+                        },
+                        descending = sortDescending,
+                        onDescendingChange = onSortDescendingChange,
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (isGridView) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (moe.rukamori.archivetune.ui.tv.LocalTvLayout.current) 6 else 4),
-                    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = playerAwareBottomPadding),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "featured_album_card") {
-                        featuredAlbum?.let { album ->
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(36.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer)
-                                        .clickable {
-                                            navController.navigate("album/${album.id}")
-                                        }.padding(20.dp),
-                            ) {
-                                Column {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        ItemThumbnail(
-                                            thumbnailUrl = album.album.thumbnailUrl,
-                                            isActive = false,
-                                            isPlaying = false,
-                                            shape = RoundedCornerShape(24.dp),
-                                            contentScale = ContentScale.Crop,
-                                            modifier =
-                                                Modifier
-                                                    .size(80.dp),
-                                        )
-
-                                        Spacer(modifier = Modifier.width(16.dp))
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = stringResource(R.string.featured_album_badge),
-                                                style =
-                                                    MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = FontWeight.Bold,
-                                                        letterSpacing = 1.sp,
-                                                    ),
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = album.album.title,
-                                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = album.artists.joinToString(", ") { it.name },
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Button(
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    database.albumWithSongs(album.id).firstOrNull()?.let { albumWithSongs ->
-                                                        playerConnection.playQueue(LocalAlbumRadio(albumWithSongs))
-                                                    }
-                                                }
-                                            },
-                                            shape = CircleShape,
-                                            colors =
-                                                ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                ),
-                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(id = R.drawable.play),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                stringResource(R.string.play),
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            )
-                                        }
-
-                                        IconButton(
-                                            onClick = {
-                                                menuState.show {
-                                                    AlbumMenu(
-                                                        originalAlbum = album,
-                                                        navController = navController,
-                                                        onDismiss = menuState::dismiss,
-                                                    )
-                                                }
-                                            },
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(id = R.drawable.more_vert),
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    items(filteredAlbums, key = { it.id }) { album ->
-                        Column(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = { navController.navigate("album/${album.id}") },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show {
-                                                AlbumMenu(
-                                                    originalAlbum = album,
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                            }
-                                        },
-                                    ),
-                        ) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(22.dp)),
-                            ) {
-                                ItemThumbnail(
-                                    thumbnailUrl = album.album.thumbnailUrl,
-                                    isActive = false,
-                                    isPlaying = false,
-                                    shape = RoundedCornerShape(22.dp),
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(6.dp)
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                            .clickable {
-                                                coroutineScope.launch {
-                                                    database.albumWithSongs(album.id).firstOrNull()?.let { albumWithSongs ->
-                                                        playerConnection.playQueue(LocalAlbumRadio(albumWithSongs))
-                                                    }
-                                                }
-                                            },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.play),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = album.album.title,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = album.artists.joinToString(", ") { it.name },
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+            if (albums.isEmpty()) {
+                item(key = "albums_empty") {
+                    LibraryEmptyState(R.drawable.album, stringResource(R.string.library_empty_albums))
+                }
+            } else if (isGrid) {
+                libraryGrid(items = albums, columns = columns, key = { it.id }) { album ->
+                    LibraryGridCard(
+                        title = album.album.title,
+                        subtitle = album.subtitle(),
+                        onClick = { openAlbum(album) },
+                        onLongClick = { showMenu(album) },
+                        onPlay = { playAlbum(album) },
+                    ) { size ->
+                        ItemThumbnail(
+                            thumbnailUrl = album.album.thumbnailUrl,
+                            isActive = false,
+                            isPlaying = false,
+                            shape = LibraryCardShape,
+                            placeholderIconRes = R.drawable.album,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(size),
+                        )
                     }
                 }
             } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = playerAwareBottomPadding),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(filteredAlbums, key = { it.id }) { album ->
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .animateItem()
-                                    .clip(RoundedCornerShape(28.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                                    .combinedClickable(
-                                        onClick = { navController.navigate("album/${album.id}") },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show {
-                                                AlbumMenu(
-                                                    originalAlbum = album,
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                            }
-                                        },
-                                    ).padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ItemThumbnail(
-                                thumbnailUrl = album.album.thumbnailUrl,
-                                isActive = false,
-                                isPlaying = false,
-                                shape = RoundedCornerShape(20.dp),
-                                contentScale = ContentScale.Crop,
-                                modifier =
-                                    Modifier
-                                        .size(60.dp),
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = album.album.title,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = album.artists.joinToString(", ") { it.name },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    coroutineScope.launch {
-                                        database.albumWithSongs(album.id).firstOrNull()?.let { albumWithSongs ->
-                                            playerConnection.playQueue(LocalAlbumRadio(albumWithSongs))
-                                        }
-                                    }
-                                },
-                                colors =
-                                    IconButtonDefaults.iconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                        contentColor = MaterialTheme.colorScheme.primary,
-                                    ),
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.play),
-                                    contentDescription = stringResource(R.string.play),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
+                items(items = albums, key = { it.id }, contentType = { "album" }) { album ->
+                    LibraryCollectionRow(
+                        title = album.album.title,
+                        subtitle = album.subtitle(),
+                        onClick = { openAlbum(album) },
+                        onMenu = { showMenu(album) },
+                        onPlay = { playAlbum(album) },
+                    ) { size ->
+                        ItemThumbnail(
+                            thumbnailUrl = album.album.thumbnailUrl,
+                            isActive = false,
+                            isPlaying = false,
+                            shape = RoundedCornerShape(12.dp),
+                            placeholderIconRes = R.drawable.album,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(size),
+                        )
                     }
                 }
             }
         }
     }
 }
+
+private fun Album.subtitle(): String =
+    listOfNotNull(
+        artists.joinToString { it.name }.takeIf { it.isNotBlank() },
+        album.year?.toString(),
+    ).joinToString(" • ")

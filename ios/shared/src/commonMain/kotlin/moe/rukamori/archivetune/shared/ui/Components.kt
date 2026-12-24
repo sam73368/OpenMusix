@@ -159,6 +159,7 @@ fun SongRow(
     index: Int? = null,
     showThumbnail: Boolean = true,
     onMore: (() -> Unit)? = null,
+    note: String? = null,
     trailing: (@Composable (tint: Color) -> Unit)? = null,
 ) = SwipeToQueue(song) {
     val scheme = MaterialTheme.colorScheme
@@ -220,6 +221,9 @@ fun SongRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (note != null) {
+            Text(note, style = MaterialTheme.typography.bodySmall, color = second, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
         }
         if (openMenu != null) {
             IconButton(onClick = openMenu) { Icon(AppIcons.More, contentDescription = "Plus", tint = main, modifier = Modifier.size(22.dp)) }
