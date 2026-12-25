@@ -24,17 +24,19 @@ class CarPlaybackGuardTest {
     }
 
     @Test
-    fun takesFocusBackTwiceThenStaysPaused() {
-        policy.onPlay(0)
-        assertEquals(1_200L, policy.onFocusLost(6_000, projecting = true))
-        policy.onResuming()
-        policy.onPlay(7_200)
-        assertEquals(2_500L, policy.onFocusLost(9_000, projecting = true))
-        policy.onResuming()
-        policy.onPlay(11_500)
-        assertNull(policy.onFocusLost(13_000, projecting = true))
-        policy.onPlay(20_000)
-        assertEquals(1_200L, policy.onFocusLost(22_000, projecting = true))
+    fun takesFocusBackAFewTimesThenStaysPaused() {
+        var now = 0L
+        policy.onPlay(now)
+        CarFocusReclaimPolicy.WAITS_MS.forEach { wait ->
+            now += 5_000
+            assertEquals(wait, policy.onFocusLost(now, projecting = true))
+            now += wait
+            policy.onResuming()
+            policy.onPlay(now)
+        }
+        assertNull(policy.onFocusLost(now + 1_000, projecting = true))
+        policy.onPlay(now + 60_000)
+        assertEquals(CarFocusReclaimPolicy.WAITS_MS.first(), policy.onFocusLost(now + 62_000, projecting = true))
     }
 
     @Test
@@ -42,7 +44,7 @@ class CarPlaybackGuardTest {
         assertNull(policy.onFocusLost(1_000, projecting = true))
         policy.onPlay(0)
         assertNull(policy.onFocusLost(2_000, projecting = false))
-        assertNull(policy.onFocusLost(16_000, projecting = true))
+        assertNull(policy.onFocusLost(31_000, projecting = true))
     }
 
     @Test

@@ -10,7 +10,7 @@ package moe.rukamori.archivetune.playback
 /**
  * Decides if playback comes back after a permanent audio focus loss over Android Auto. Some cars that are
  * also connected in Bluetooth audio switch source seconds after playback starts, which takes the focus away.
- * Only losses soon after a start count, with few tries, so choosing the car's radio still wins.
+ * Only losses soon after a start count, with limited tries, so choosing the car's radio still wins.
  */
 internal class CarFocusReclaimPolicy {
     private var lastPlayAtMs: Long? = null
@@ -38,7 +38,14 @@ internal class CarFocusReclaimPolicy {
     }
 
     companion object {
-        const val WINDOW_MS = 15_000L
-        val WAITS_MS = listOf(1_200L, 2_500L)
+        const val WINDOW_MS = 30_000L
+        val WAITS_MS = listOf(1_000L, 1_500L, 2_500L, 4_000L, 6_000L)
+
+        /** A sound from another app shorter than this does not end the playback. */
+        const val OTHER_SOUND_LIMIT_MS = 10_000L
+        const val CHECK_INTERVAL_MS = 500L
+
+        /** A pause this close to the loss comes from the car's source change, not from the driver. */
+        const val AUTOMATIC_PAUSE_MS = 500L
     }
 }

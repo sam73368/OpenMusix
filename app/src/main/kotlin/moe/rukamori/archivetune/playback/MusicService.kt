@@ -550,6 +550,7 @@ class MusicService :
     private var hasAudioFocus = false
     private val carFocusReclaim = CarFocusReclaimPolicy()
     private var carFocusReclaimJob: Job? = null
+    private var carFocusLostAtMs = 0L
     private var autoStartOnBluetoothEnabled = false
     private var bluetoothReceiverRegistered = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -1714,7 +1715,7 @@ class MusicService :
             toggleLike = ::toggleLike
             toggleStartRadio = ::toggleStartRadio
             toggleLibrary = ::toggleLibrary
-            onPlayPauseRequested = ::cancelCarFocusReclaim
+            onPlayPauseRequested = ::onSessionPlayPauseRequested
             carMediaButtonPreferences = ::buildAndroidAutoButtons
         }
         val mediaSessionBuilder = MediaLibrarySession.Builder(this, player, mediaLibrarySessionCallback)
@@ -5158,28 +5159,39 @@ class MusicService :
                 projecting = CarPauseGuard.projecting,
             ) ?: return
         val mediaId = player.currentMediaItem?.mediaId ?: return
+        carFocusLostAtMs = android.os.SystemClock.elapsedRealtime()
         carFocusReclaimJob?.cancel()
         carFocusReclaimJob =
             scope.launch {
                 delay(waitMs)
-                val otherSound = audioManager.isMusicActive || audioManager.mode != AudioManager.MODE_NORMAL
-                val canResume =
+                val giveUpAtMs = android.os.SystemClock.elapsedRealtime() + CarFocusReclaimPolicy.OTHER_SOUND_LIMIT_MS
+                while (
                     CarPauseGuard.projecting &&
-                        !otherSound &&
-                        !player.playWhenReady &&
-                        player.currentMediaItem?.mediaId == mediaId &&
-                        requestAudioFocus()
-                Timber.tag("PlayPause").i(
-                    "car focus reclaim resumed=%s otherSound=%s projecting=%s",
-                    canResume,
-                    otherSound,
-                    CarPauseGuard.projecting,
-                )
-                if (canResume) {
-                    carFocusReclaim.onResuming()
-                    player.play()
+                    !player.playWhenReady &&
+                    player.currentMediaItem?.mediaId == mediaId
+                ) {
+                    val otherSound = audioManager.isMusicActive || audioManager.mode != AudioManager.MODE_NORMAL
+                    if (!otherSound && requestAudioFocus()) {
+                        Timber.tag("PlayPause").i("car focus reclaim: resumed")
+                        carFocusReclaim.onResuming()
+                        player.play()
+                        return@launch
+                    }
+                    if (android.os.SystemClock.elapsedRealtime() >= giveUpAtMs) {
+                        Timber.tag("PlayPause").w("car focus reclaim: gave up otherSound=%s", otherSound)
+                        return@launch
+                    }
+                    delay(CarFocusReclaimPolicy.CHECK_INTERVAL_MS)
                 }
             }
+    }
+
+    private fun onSessionPlayPauseRequested() {
+        if (carFocusReclaimJob?.isActive != true) return
+        val sinceLossMs = android.os.SystemClock.elapsedRealtime() - carFocusLostAtMs
+        val automatic = sinceLossMs < CarFocusReclaimPolicy.AUTOMATIC_PAUSE_MS
+        Timber.tag("PlayPause").i("car focus reclaim: command after %d ms, cancelled=%s", sinceLossMs, !automatic)
+        if (!automatic) cancelCarFocusReclaim()
     }
 
     private fun cancelCarFocusReclaim() {
