@@ -8177,3 +8177,14 @@ Work Log:
 - Android and TV: lyrics fetching no longer skips podcasts, downloads keep the text, "no transcript for this episode" when there is none. iPhone: the lyrics button is there for episodes.
 - Checked on OHdio (80 shows): most podcasts and Première shows have a text for the same media number; audiobooks, ICI Musique and old series have none.
 Stage Summary: version 27.2, notes in release-notes/27.2.md.
+
+---
+Task ID: ANDROID-AUTO-PAUSE-27.3
+Agent: Claude (Samy's fork)
+Task: Samy: playback stops by itself in Android Auto a few seconds after it starts (BMW X1, Pixel, log).
+Work Log:
+- The log shows two stops: KEYCODE_MEDIA_PAUSE from the phone's Bluetooth 0.2 to 4 s after a start (the 2.5 s guard only covered plays from the app itself), and permanent audio focus losses 2 to 11 s after a start. Who takes the focus is not in the log.
+- `CarPauseGuard.projecting` (CarConnection): a PAUSE key from Bluetooth is ignored during Android Auto; PLAY_PAUSE and Android Auto's own commands are not.
+- `CarFocusReclaimPolicy`: a loss within 30 s of a start during Android Auto takes the focus back, up to five tries (Samy: it must never stop, without a phone setting), after waiting for any other sound to end (10 s at most). New `PlayPause` log lines tell what happened.
+- iPhone: nothing to port, the app has no CarPlay and iOS owns the audio session. TV: not concerned.
+Stage Summary: version 27.3, notes in release-notes/27.3.md. Not tested in a car.

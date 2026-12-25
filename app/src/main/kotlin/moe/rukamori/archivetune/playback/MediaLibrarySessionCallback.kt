@@ -19,6 +19,7 @@ import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.session.CommandButton
@@ -114,6 +115,7 @@ class MediaLibrarySessionCallback
         var toggleLike: () -> Unit = {}
         var toggleStartRadio: () -> Unit = {}
         var toggleLibrary: () -> Unit = {}
+        var onPlayPauseRequested: () -> Unit = {}
         var carMediaButtonPreferences: (AndroidAutoConfiguration) -> List<CommandButton> = { emptyList() }
 
         private data class AutoPlaylistSortOption(
@@ -167,7 +169,9 @@ class MediaLibrarySessionCallback
                             event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
                             event.keyCode == android.view.KeyEvent.KEYCODE_HEADSETHOOK
                     )
-            val ignore = wouldPause && CarPauseGuard.shouldIgnorePause()
+            val ignore =
+                (wouldPause && CarPauseGuard.shouldIgnorePause()) ||
+                    CarPauseGuard.isBluetoothSourcePause(event.keyCode, controllerInfo.packageName)
             if (event.action == android.view.KeyEvent.ACTION_DOWN) {
                 timber.log.Timber.tag("PlayPause").i(
                     "media button %s from=%s playing=%s sinceAppPlayMs=%d ignored=%s",
@@ -179,6 +183,15 @@ class MediaLibrarySessionCallback
                 )
             }
             return ignore
+        }
+
+        override fun onPlayerCommandRequest(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            playerCommand: Int,
+        ): Int {
+            if (playerCommand == Player.COMMAND_PLAY_PAUSE) onPlayPauseRequested()
+            return super.onPlayerCommandRequest(session, controller, playerCommand)
         }
 
         override fun onConnect(
