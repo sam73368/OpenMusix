@@ -19,10 +19,12 @@ import androidx.media3.exoplayer.audio.AudioOutputProvider.FormatConfig
 import androidx.media3.exoplayer.audio.AudioOutputProvider.FormatSupport
 import androidx.media3.exoplayer.audio.AudioOutputProvider.Listener
 import androidx.media3.exoplayer.audio.AudioOutputProvider.OutputConfig
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutput
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import com.lastwave.app.playback.ExclusiveUsbOutput
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.CoroutineScope
+import moe.rukamori.archivetune.playback.CarAudioRoute
 import tf.monochrome.android.audio.usb.BypassVolumeController
 import tf.monochrome.android.audio.usb.LibusbUacDriver
 
@@ -209,7 +211,9 @@ class UsbExclusiveAudioOutputProvider(
         if (engine == AudioEngineKind.NONE && exclusiveEnabled() && usbDevice != null && FloatDsp.available) {
             return AaudioExclusiveAudioOutput(config, usbDevice.id)
         }
-        return inner.getAudioOutput(config)
+        return inner.getAudioOutput(config).also { output ->
+            (output as? AudioTrackAudioOutput)?.let { CarAudioRoute.onTrackCreated(it.audioTrack) }
+        }
     }
 
     override fun addListener(listener: Listener) {

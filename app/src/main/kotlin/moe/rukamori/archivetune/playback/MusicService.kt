@@ -551,6 +551,8 @@ class MusicService :
     private val carFocusReclaim = CarFocusReclaimPolicy()
     private var carFocusReclaimJob: Job? = null
     private var carFocusLostAtMs = 0L
+    private val carAudioRoute by lazy { CarAudioRoute(this) }
+    private var carRouteCheckJob: Job? = null
     private var autoStartOnBluetoothEnabled = false
     private var bluetoothReceiverRegistered = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -1749,8 +1751,15 @@ class MusicService :
         updateNotification()
         scope.launch {
             androidAutoSettings.connectionStatus.collect { status ->
+                val wasProjecting = CarPauseGuard.projecting
                 CarPauseGuard.projecting = status == AndroidAutoConnectionStatus.PROJECTION
                 Timber.tag("PlayPause").i("android auto status=%s", status)
+                if (CarPauseGuard.projecting) {
+                    keepSoundOnAndroidAuto()
+                } else if (wasProjecting) {
+                    carRouteCheckJob?.cancel()
+                    carAudioRoute.onProjectionEnded()
+                }
             }
         }
         scope.launch {
@@ -5151,6 +5160,18 @@ class MusicService :
         }
     }
 
+    private fun keepSoundOnAndroidAuto() {
+        if (!CarPauseGuard.projecting) return
+        carAudioRoute.onPlay()
+        if (!player.playWhenReady) return
+        carRouteCheckJob?.cancel()
+        carRouteCheckJob =
+            scope.launch {
+                delay(CarAudioRoute.CHECK_DELAY_MS)
+                if (player.isPlaying) carAudioRoute.check()
+            }
+    }
+
     /** Takes the sound back when the car grabs it right after playback started over Android Auto. */
     private fun scheduleCarFocusReclaim() {
         val waitMs =
@@ -5160,6 +5181,7 @@ class MusicService :
             ) ?: return
         val mediaId = player.currentMediaItem?.mediaId ?: return
         carFocusLostAtMs = android.os.SystemClock.elapsedRealtime()
+        Timber.tag("PlayPause").i("car focus lost: output=%s", CarAudioRoute.routedOutput())
         carFocusReclaimJob?.cancel()
         carFocusReclaimJob =
             scope.launch {
@@ -8272,7 +8294,10 @@ class MusicService :
         if (playWhenReady && requestingController == null) {
             CarPauseGuard.onAppPlay()
         }
-        if (playWhenReady) carFocusReclaim.onPlay(android.os.SystemClock.elapsedRealtime())
+        if (playWhenReady) {
+            carFocusReclaim.onPlay(android.os.SystemClock.elapsedRealtime())
+            keepSoundOnAndroidAuto()
+        }
         Timber.tag("PlayPause").i(
             "playWhenReady=%s reason=%s controller=%s focus=%s state=%d",
             playWhenReady,
@@ -14218,6 +14243,7 @@ class MusicService :
         cancelCrossfade(resetVolume = false, resetPauseAtEnd = true)
         audioRouteRecoveryJob?.cancel()
         cancelCarFocusReclaim()
+        if (CarPauseGuard.projecting) carAudioRoute.onProjectionEnded()
         CarPauseGuard.projecting = false
         if (audioDeviceCallbackRegistered) {
             audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
