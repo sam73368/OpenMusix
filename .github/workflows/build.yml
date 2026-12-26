@@ -27,9 +27,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
-  discussions: write
-  actions: write
+  contents: read
 
 jobs:
   build:

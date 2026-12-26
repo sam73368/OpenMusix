@@ -101,4 +101,19 @@ class UpdaterReleaseSelectionTest {
         assertTrue(Updater.isUpdateAvailable("15.0 (${buildNumber + 1})", currentVersionName))
         assertFalse(Updater.isUpdateAvailable("15.0 ($buildNumber)", currentVersionName))
     }
+
+    @Test
+    fun updatesOnlyDownloadFromThisRepositoryReleases() {
+        val base = "https://github.com/sam73368/OpenMusix/releases"
+        assertTrue(Updater.isTrustedDownloadUrl("$base/download/N202612261605/app-gms-mobile-universal-nightly.apk"))
+        assertTrue(Updater.isTrustedDownloadUrl("$base/latest/download/app-gms-tv-armeabi-nightly.apk"))
+        listOf(
+            "https://nightly.link/sam73368/OpenMusix/workflows/nightly/dev/app.zip",
+            "http://github.com/sam73368/OpenMusix/releases/download/N1/app.apk",
+            "https://github.com/someone/OpenMusix/releases/download/N1/app.apk",
+            "https://github.com.example.org/sam73368/OpenMusix/releases/download/N1/app.apk",
+            "$base/download/../../../../someone/evil/releases/download/N1/app.apk",
+            "$base/download/%2e%2e/%2e%2e/%2e%2e/%2e%2e/someone/evil/app.apk",
+        ).forEach { url -> assertFalse(url, Updater.isTrustedDownloadUrl(url)) }
+    }
 }

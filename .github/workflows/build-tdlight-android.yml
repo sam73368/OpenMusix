@@ -64,8 +64,11 @@ jobs:
 
       - name: Resolve TDLight sha
         id: ref
+        env:
+          REQUESTED_SHA: ${{ github.event.inputs.tdlight_sha || env.TDLIGHT_SHA }}
         run: |
-          SHA="${{ github.event.inputs.tdlight_sha || env.TDLIGHT_SHA }}"
+          SHA="$REQUESTED_SHA"
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Not a full commit sha"; exit 1; }
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "tag=tdlight-${SHA::7}" >> "$GITHUB_OUTPUT"
 

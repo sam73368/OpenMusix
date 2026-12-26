@@ -12,6 +12,9 @@ concurrency:
   group: stable-release
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   check-version:
     if: contains(github.ref, 'refs/tags') == false

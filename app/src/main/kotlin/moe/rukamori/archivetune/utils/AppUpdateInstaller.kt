@@ -115,6 +115,9 @@ object AppUpdateInstaller {
         if (url.isBlank()) {
             throw IOException("Update download URL is empty")
         }
+        if (!Updater.isTrustedDownloadUrl(url)) {
+            throw IOException("Update download URL is not an OpenMusix release")
+        }
 
         val updateDir = File(context.cacheDir, UpdateDirectoryName)
         updateDir.mkdirs()

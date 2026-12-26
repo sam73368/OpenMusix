@@ -33,6 +33,9 @@ defaults:
   run:
     shell: bash
 
+permissions:
+  contents: read
+
 jobs:
   # Fast check on Linux: compiles the shared Kotlin code (JVM target) and runs the live
   # YouTube Music tests before the slower macOS build.

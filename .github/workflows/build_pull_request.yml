@@ -11,6 +11,9 @@ concurrency:
   group: pr-build-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -66,6 +69,9 @@ jobs:
           SOURCE_PROVIDER_URL: ${{ vars.SOURCE_PROVIDER_URL || secrets.SOURCE_PROVIDER_URL }}
           SOURCE_PROVIDER_KEY: ${{ secrets.SOURCE_PROVIDER_KEY }}
           # POOL_CLIENT_KEY not needed: v2 feed protocol derives encryption from the read key.
+
+      - name: Check the release signing with a throwaway key
+        run: bash .github/scripts/test_sign_release.sh "$(find app/build/outputs/apk -name '*.apk' | head -n 1)"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7

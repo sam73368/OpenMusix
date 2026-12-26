@@ -62,9 +62,6 @@ object Updater {
     private const val StableReleaseBaseUrl = "https://github.com/$OWNER/releases"
     private const val CanaryReleaseBaseUrl =
         "https://github.com/$OWNER/releases"
-    private const val CanaryWorkflowRunsUrl =
-        "https://api.github.com/repos/$OWNER/actions/workflows/nightly.yml/runs" +
-            "?branch=dev&status=success&per_page=1&exclude_pull_requests=true"
     var lastCheckTime = -1L
         private set
     private var latestReleaseTag: String? = null
@@ -97,13 +94,17 @@ object Updater {
     private fun canaryReleaseArtifactName(): String =
         "app-$releaseArtifactPrefix${BuildConfig.DEVICE}-${BuildConfig.ARCHITECTURE}-nightly.apk"
 
-    private fun workflowArtifactName(): String =
-        "app-$releaseArtifactPrefix${BuildConfig.DEVICE}-${BuildConfig.ARCHITECTURE}-nightly"
-
-    private fun workflowArtifactDownloadUrl(): String {
-        val artifactUrl =
-            "https://nightly.link/$OWNER/workflows/nightly/dev/${workflowArtifactName()}"
-        return if (canDownloadUpdatesDirectly) "$artifactUrl.zip" else artifactUrl
+    /**
+     * An update is only ever fetched from this repository's own GitHub releases. The address comes from
+     * a network answer or from a cache that a restored backup can fill, so it is checked before use.
+     */
+    internal fun isTrustedDownloadUrl(url: String): Boolean {
+        val prefix = "$CanaryReleaseBaseUrl/"
+        return url.startsWith(prefix, ignoreCase = true) &&
+            url.substring(prefix.length).let { path ->
+                (path.startsWith("download/") || path.startsWith("latest/download/")) &&
+                    ".." !in path && '\\' !in path && '%' !in path
+            }
     }
 
     private data class SemVer(
@@ -605,7 +606,7 @@ object Updater {
                 }
             }
 
-            val releasePageFallback =
+            val fallbackRelease =
                 try {
                     fetchLatestCanaryReleasePage()
                 } catch (error: CancellationException) {
@@ -613,19 +614,6 @@ object Updater {
                 } catch (_: Exception) {
                     null
                 }
-            val workflowFallback =
-                if (releasePageFallback == null) {
-                    try {
-                        fetchLatestWorkflowRelease()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        null
-                    }
-                } else {
-                    null
-                }
-            val fallbackRelease = releasePageFallback ?: workflowFallback
             if (fallbackRelease != null) {
                 val cachedLatest = cachedReleases?.let(::findLatestCanaryRelease)
                 if (
@@ -712,40 +700,6 @@ object Updater {
                 )
             }
         }
-    }
-
-    private suspend fun fetchLatestWorkflowRelease(): ReleaseInfo? {
-        val response: HttpResponse =
-            client.get(CanaryWorkflowRunsUrl) {
-                headers {
-                    append("Accept", "application/vnd.github+json")
-                    append("User-Agent", "ArchiveTune")
-                }
-            }
-        val responseBody = response.bodyAsText()
-        if (response.status.value !in 200..299) return null
-
-        val workflowRun =
-            JSONObject(responseBody)
-                .optJSONArray("workflow_runs")
-                ?.optJSONObject(0)
-                ?: return null
-        val publishedAt =
-            workflowRun
-                .optString("run_started_at")
-                .ifBlank { workflowRun.optString("created_at") }
-        val date = publishedAt.take(10).filter(Char::isDigit)
-        if (date.length != 8) return null
-
-        val tagName = "N$date"
-        return ReleaseInfo(
-            tagName = tagName,
-            name = tagName,
-            body = null,
-            publishedAt = publishedAt,
-            htmlUrl = workflowRun.optString("html_url"),
-            downloadUrl = workflowArtifactDownloadUrl(),
-        )
     }
 
     private fun getCanaryTopReleaseFingerprint(releases: List<ReleaseInfo>): String {

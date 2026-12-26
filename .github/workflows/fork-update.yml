@@ -20,11 +20,11 @@ on:
   push:
     branches:
       - main
-      - fix/album-play-queue
   workflow_dispatch:
 
+# The build jobs run Gradle plugins and native builds: they only read. Only "release" may publish.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   # Serialised and never cancelled: the release tag is minute-granular (see nightly.yml).
@@ -144,6 +144,8 @@ jobs:
     # The iOS build is best effort: the Android release goes out even when it fails.
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -156,6 +158,13 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+
+      # The key never reaches the build jobs. Does nothing until .github/release-signing.sha256 exists.
+      - name: Sign with the private release key
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: bash .github/scripts/sign_release.sh dist
 
       - name: Publish release
         shell: bash
