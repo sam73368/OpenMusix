@@ -8188,3 +8188,13 @@ Work Log:
 - `CarFocusReclaimPolicy`: a loss within 30 s of a start during Android Auto takes the focus back, up to five tries (Samy: it must never stop, without a phone setting), after waiting for any other sound to end (10 s at most). New `PlayPause` log lines tell what happened.
 - iPhone: nothing to port, the app has no CarPlay and iOS owns the audio session. TV: not concerned.
 Stage Summary: version 27.3, notes in release-notes/27.3.md. Not tested in a car.
+
+---
+Task ID: ANDROID-AUTO-ROUTE-27.4
+Agent: Claude (Samy's fork)
+Task: Samy: still stops in Android Auto with 27.3 (second log): the reclaim works but the focus is lost again every 3 to 8 s.
+Work Log:
+- The log shows `MediaRouter onRestoreRoute / Selecting route: BMW X1 (Bluetooth)` right after each resume. The Cast SDK registers a system MediaRouter client in the app; at each start Android asks it to select its route again, which asks for A2DP. Likely, not proven, that this wakes the car's Bluetooth source.
+- `CarAudioRoute`: while projecting, the default route is selected instead (Bluetooth audio off while this app plays), given back when Android Auto ends or if the sound lands on the phone's speaker.
+- New log lines: `car route: output=` and `car focus lost: output=` (25 Android Auto, 8 Bluetooth, 2 phone speaker).
+Stage Summary: version 27.4, notes in release-notes/27.4.md. Not tested in a car.
