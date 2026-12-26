@@ -66,6 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.SearchFilter
+import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.shared.search.SearchFallback
 import moe.rukamori.archivetune.shared.search.YouTubeSearch
 import moe.rukamori.archivetune.innertube.models.AlbumItem
