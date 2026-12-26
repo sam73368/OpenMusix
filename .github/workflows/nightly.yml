@@ -33,6 +33,9 @@ concurrency:
   group: dev-canary
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   check:
     if: contains(github.ref, 'refs/tags') == false

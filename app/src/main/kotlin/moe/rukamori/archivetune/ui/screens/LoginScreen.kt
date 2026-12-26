@@ -38,6 +38,18 @@ fun buildLoginRoute(startUrl: String? = null): String {
     return "$LOGIN_ROUTE?$LOGIN_URL_ARGUMENT=${Uri.encode(resolvedUrl)}"
 }
 
+/**
+ * Another app can open the login screen with an address of its choice. Only Google and YouTube pages
+ * may load there, or a fake sign-in page could show inside the app.
+ */
+internal fun isTrustedLoginUrl(url: String): Boolean {
+    val parsed = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return false
+    if (!parsed.scheme.equals("https", ignoreCase = true) || parsed.rawUserInfo != null) return false
+    val host = parsed.host?.lowercase() ?: return false
+    return host in TRUSTED_LOGIN_HOSTS || host.endsWith(".youtube.com")
+}
+
+private val TRUSTED_LOGIN_HOSTS = setOf("accounts.google.com", "www.google.com", "google.com", "youtube.com", "youtu.be")
 private const val DEFAULT_LOGIN_URL = "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com"
 private const val LOGIN_CONTEXT_RETRY_DELAY_MS = 1_000L
 private const val LOGIN_CONTEXT_EXTRACTION_ATTEMPTS = 10
@@ -128,7 +140,7 @@ fun LoginScreen(
                     "Android",
                 )
                 resetAuthWebViewSession(context, this, clearCookies = true) {
-                    loadUrl(startUrl?.takeIf { it.isNotBlank() } ?: DEFAULT_LOGIN_URL)
+                    loadUrl(startUrl?.takeIf(::isTrustedLoginUrl) ?: DEFAULT_LOGIN_URL)
                 }
             }
         },
