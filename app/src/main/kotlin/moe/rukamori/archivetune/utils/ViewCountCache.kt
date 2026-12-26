@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.utils
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.Composable
@@ -93,8 +95,8 @@ object ViewCountCache {
         try {
             semaphore.withPermit {
                 val items =
-                    YouTube
-                        .search(group.query, YouTube.SearchFilter.FILTER_SONG)
+                    YouTubeSearch
+                        .search(group.query, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.BACKGROUND)
                         .getOrNull()
                         ?.items
                 if (items == null) {

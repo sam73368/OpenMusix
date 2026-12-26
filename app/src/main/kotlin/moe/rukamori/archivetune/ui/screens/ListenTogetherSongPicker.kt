@@ -11,6 +11,7 @@
 
 package moe.rukamori.archivetune.ui.screens
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,7 +98,7 @@ internal fun ShareSongPickerSheet(
             val searchedFor = query
             delay(SONG_PICKER_DEBOUNCE_MS)
             val found =
-                YouTube
+                YouTubeSearch
                     .search(searchedFor, YouTube.SearchFilter.FILTER_SONG)
                     .getOrNull()
                     ?.items

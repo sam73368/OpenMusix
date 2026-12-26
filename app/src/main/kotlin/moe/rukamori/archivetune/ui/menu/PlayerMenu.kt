@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.ui.menu
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import moe.rukamori.archivetune.podcast.albumRoute
 import moe.rukamori.archivetune.podcast.songLink
 import moe.rukamori.archivetune.utils.makeTimeString
@@ -1918,7 +1920,7 @@ private suspend fun searchOneSource(
             AudioSourceType.YOUTUBE -> {
                 val ytResult =
                     runCatching {
-                        YouTube.search(query, YouTube.SearchFilter.FILTER_SONG, useAccountContext = false).getOrNull()
+                        YouTubeSearch.search(query, YouTube.SearchFilter.FILTER_SONG, useAccountContext = false).getOrNull()
                     }.getOrNull()
                 onContinuation?.invoke(ytResult?.continuation)
                 val songs =
@@ -1965,7 +1967,7 @@ private suspend fun searchOneSource(
                                     candidate.title,
                                 ).joinToString(" ")
                             val ytResult =
-                                YouTube.search(term, YouTube.SearchFilter.FILTER_SONG, useAccountContext = false).getOrNull()
+                                YouTubeSearch.search(term, YouTube.SearchFilter.FILTER_SONG, useAccountContext = false, priority = SearchPriority.BACKGROUND).getOrNull()
                             ytResult?.items
                                 ?.filterIsInstance<SongItem>()
                                 ?.firstOrNull()
@@ -2185,7 +2187,7 @@ private fun SongSourceDialog(
                             if (continuation != null) {
                                 val more =
                                     runCatching {
-                                        YouTube.searchContinuation(continuation).getOrNull()
+                                        YouTubeSearch.searchContinuation(continuation).getOrNull()
                                     }.getOrNull()
                                 if (more != null) {
                                     ytContinuation = more.continuation

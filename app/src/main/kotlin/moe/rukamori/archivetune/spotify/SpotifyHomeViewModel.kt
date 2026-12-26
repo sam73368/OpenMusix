@@ -1,6 +1,7 @@
 
 package moe.rukamori.archivetune.spotify
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -172,10 +173,10 @@ class SpotifyHomeViewModel @Inject constructor(
         query: String,
         filter: YouTube.SearchFilter,
     ): T? {
-        val anonymous = YouTube.search(query, filter, useAccountContext = false)
+        val anonymous = YouTubeSearch.search(query, filter, useAccountContext = false)
         currentCoroutineContext().ensureActive()
         anonymous.getOrNull()?.items?.filterIsInstance<T>()?.firstOrNull()?.let { return it }
-        val fallback = YouTube.search(query, filter)
+        val fallback = YouTubeSearch.search(query, filter)
         currentCoroutineContext().ensureActive()
         return fallback.getOrThrow().items.filterIsInstance<T>().firstOrNull()
     }

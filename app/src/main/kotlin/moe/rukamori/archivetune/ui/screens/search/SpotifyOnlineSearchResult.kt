@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.search
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,7 @@ import moe.rukamori.archivetune.spotify.SpotifySearchItem
 import moe.rukamori.archivetune.spotify.playSpotifyOnlyTrack
 import moe.rukamori.archivetune.spotify.toSpotifyOnlyMetadata
 import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
+import moe.rukamori.archivetune.ui.component.RetryPlaceholder
 import moe.rukamori.archivetune.ui.component.LocalMenuState
 import moe.rukamori.archivetune.ui.component.SearchSourcePicker
 import moe.rukamori.archivetune.ui.screens.ScreenHeaderHaze
@@ -201,10 +203,9 @@ internal fun SpotifyOnlineSearchResult(
                             .padding(top = systemBarsTopPadding + 4.dp),
                     ) {
                         header()
-                        EmptyPlaceholder(
-                            icon = R.drawable.spotify_icon,
-                            text = state.errorMessage ?: stringResource(R.string.no_results_found),
-                            modifier = Modifier.weight(1f),
+                        RetryPlaceholder(
+                            onRetry = viewModel::retry,
+                            message = state.errorMessage ?: stringResource(R.string.search_error_try_again),
                         )
                     }
                 }
@@ -346,10 +347,10 @@ private suspend inline fun <reified T : YTItem> searchYouTubeCatalog(
     filter: YouTube.SearchFilter,
 ): T? {
     val anonymous = runCatching {
-        YouTube.search(query, filter, useAccountContext = false).getOrNull()
+        YouTubeSearch.search(query, filter, useAccountContext = false).getOrNull()
     }.getOrNull()
     anonymous?.items?.filterIsInstance<T>()?.firstOrNull()?.let { return it }
-    val fallback = runCatching { YouTube.search(query, filter).getOrNull() }.getOrNull()
+    val fallback = runCatching { YouTubeSearch.search(query, filter).getOrNull() }.getOrNull()
     return fallback?.items?.filterIsInstance<T>()?.firstOrNull()
 }
 

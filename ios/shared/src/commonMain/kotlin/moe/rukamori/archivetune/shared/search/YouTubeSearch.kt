@@ -1,0 +1,68 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared.search
+
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import kotlinx.io.IOException
+import moe.rukamori.archivetune.innertube.SearchFilter
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.SearchSuggestions
+import moe.rukamori.archivetune.innertube.pages.SearchResult
+import moe.rukamori.archivetune.innertube.pages.SearchSummaryPage
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+/** iOS twin of Android's YouTubeSearch: every YouTube search goes through here, see [SearchTraffic]. */
+@OptIn(ExperimentalTime::class)
+object YouTubeSearch {
+    val traffic =
+        SearchTraffic(
+            now = { Clock.System.now().toEpochMilliseconds() },
+            isNetworkError = { it is IOException || it is HttpRequestTimeoutException },
+        )
+
+    private fun scope(): String = "${YouTube.innerTube.locale.gl}|${YouTube.innerTube.locale.hl}|${YouTube.innerTube.useLoginForBrowse}"
+
+    private fun normalized(query: String): String = query.trim().lowercase()
+
+    suspend fun search(
+        query: String,
+        filter: SearchFilter,
+        priority: SearchPriority = SearchPriority.USER,
+    ): Result<SearchResult> =
+        traffic.run("s|${scope()}|${filter.value}|${normalized(query)}", priority, keep = { it.items.isNotEmpty() }) {
+            YouTube.search(query, filter)
+        }
+
+    suspend fun searchSummary(query: String): Result<SearchSummaryPage> =
+        traffic.run("t|${scope()}|${normalized(query)}", SearchPriority.USER, keep = { it.summaries.isNotEmpty() }) {
+            YouTube.searchSummary(query)
+        }
+
+    suspend fun searchSuggestions(query: String): Result<SearchSuggestions> =
+        traffic.runUnmetered(
+            "q|${scope()}|${normalized(query)}",
+            keep = { it.queries.isNotEmpty() || it.recommendedItems.isNotEmpty() },
+        ) { YouTube.searchSuggestions(query) }
+
+    suspend fun fallback(query: String): SearchFallback.Results? {
+        val suggestions = searchSuggestions(query).getOrNull() ?: return null
+        val page =
+            SearchFallback.artistIdFor(query, suggestions.recommendedItems)?.let { id ->
+                traffic.runUnmetered("a|${scope()}|$id", keep = { true }) { YouTube.artist(id) }.getOrNull()
+            }
+        return SearchFallback.assemble(suggestions.recommendedItems, page)
+    }
+
+    fun messageFor(error: Throwable?): String =
+        when (traffic.kindOf(error)) {
+            SearchFailureKind.OFFLINE -> "pas de connexion."
+            SearchFailureKind.BLOCKED -> "YouTube a mis en pause les recherches de ce réseau pour un moment."
+            SearchFailureKind.OTHER -> "la recherche n'a pas fonctionné."
+        }
+}

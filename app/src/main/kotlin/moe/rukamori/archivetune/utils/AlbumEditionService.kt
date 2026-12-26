@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.utils
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -237,7 +239,7 @@ class AlbumEditionService
                 if (query.isBlank()) continue
                 val found =
                     runCatching {
-                        YouTube.search(query, YouTube.SearchFilter.FILTER_ALBUM, useAccountContext = false).getOrNull()?.items
+                        YouTubeSearch.search(query, YouTube.SearchFilter.FILTER_ALBUM, useAccountContext = false, priority = SearchPriority.BACKGROUND).getOrNull()?.items
                     }.getOrNull() ?: continue
                 val matches =
                     found

@@ -67,12 +67,13 @@ object SearchRanking {
         showVideos: Boolean,
     ): List<YTItem> = SongVersions.resolveForDisplay(clean(items, showVideos)).dropSingleTwins()
 
-    suspend fun popularSongsFirst(
+    /** Only album versions already known: looking them up for every letter typed got searches refused. */
+    fun popularSongsFirst(
         items: List<YTItem>,
         query: String,
     ): List<YTItem> {
-        if (items.count { it is SongItem } < 2) return SongVersions.resolveForDisplay(items)
-        val songs = SongVersions.resolveForDisplay(items.filterIsInstance<SongItem>()).filterIsInstance<SongItem>()
+        if (items.count { it is SongItem } < 2) return SongVersions.withKnownAlbumVersions(items)
+        val songs = SongVersions.withKnownAlbumVersions(items.filterIsInstance<SongItem>()).filterIsInstance<SongItem>()
         val ranked = SongVersions.sortByPopularity(SongVersions.mergeSameSongs(songs).dropSingleTwins(), query)
         return items.filterNot { it is SongItem } + ranked
     }

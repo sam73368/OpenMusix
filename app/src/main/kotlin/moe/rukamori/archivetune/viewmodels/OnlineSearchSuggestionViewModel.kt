@@ -7,6 +7,9 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import kotlinx.coroutines.delay
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
@@ -110,7 +113,7 @@ class OnlineSearchSuggestionViewModel
                         } else {
                             val liveResults =
                                 flow {
-                                    val result = YouTube.searchSuggestions(query).getOrNull()
+                                    val result = YouTubeSearch.searchSuggestions(query).getOrNull()
                                     val aiContentFilterPolicy = loadAiContentFilterPolicy()
                                     val hideExplicit = context.dataStore.get(HideExplicitKey, false)
                                     val hideVideo = !context.dataStore.get(ShowVideosInSearchKey, false)
@@ -125,9 +128,12 @@ class OnlineSearchSuggestionViewModel
                                     val topItems: List<YTItem> = result?.recommendedItems.orEmpty().cleaned()
                                     emit(LiveSearchResults(suggestions, topItems.popularSongsFirst(query)))
 
+                                    // Suggestions answer every letter; the search waits for a pause.
+                                    if (query.length < LIVE_SEARCH_MIN_LENGTH) return@flow
+                                    delay(LIVE_SEARCH_PAUSE_MS)
                                     val songs =
-                                        YouTube
-                                            .search(query, YouTube.SearchFilter.FILTER_SONG)
+                                        YouTubeSearch
+                                            .search(query, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.LIVE)
                                             .getOrNull()
                                             ?.items
                                             ?.filterIsInstance<SongItem>()
@@ -179,10 +185,13 @@ class OnlineSearchSuggestionViewModel
     }
 
 private const val LIVE_SONG_RESULTS = 12
+private const val LIVE_SEARCH_MIN_LENGTH = 2
+private const val LIVE_SEARCH_PAUSE_MS = 350L
 
-private suspend fun List<YTItem>.popularSongsFirst(query: String): List<YTItem> {
-    if (count { it is SongItem } < 2) return SongVersions.resolveForDisplay(this)
-    val songs = SongVersions.resolveForDisplay(filterIsInstance<SongItem>()).filterIsInstance<SongItem>()
+/** Only album versions already known: looking them up for every letter typed got searches refused. */
+private fun List<YTItem>.popularSongsFirst(query: String): List<YTItem> {
+    if (count { it is SongItem } < 2) return SongVersions.withKnownAlbumVersions(this)
+    val songs = SongVersions.withKnownAlbumVersions(filterIsInstance<SongItem>()).filterIsInstance<SongItem>()
     val ranked = SongVersions.sortByPopularity(SongVersions.mergeSameSongs(songs).dropSingleTwins(), query)
     return filterNot { it is SongItem } + ranked
 }

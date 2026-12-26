@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.spotify
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import androidx.media3.common.MediaItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -52,7 +53,7 @@ object SpotifyPlaybackResolver {
             }
 
             val youtubeQuery = SpotifyMapper.buildSearchQuery(track)
-            val anonymousResult = YouTube.search(
+            val anonymousResult = YouTubeSearch.search(
                 query = youtubeQuery,
                 filter = YouTube.SearchFilter.FILTER_SONG,
                 useAccountContext = false,
@@ -60,7 +61,7 @@ object SpotifyPlaybackResolver {
             currentCoroutineContext().ensureActive()
             val anonymousCandidates = anonymousResult.getOrNull()?.items.orEmpty().filterIsInstance<SongItem>()
             val candidates = anonymousCandidates.ifEmpty {
-                val fallback = YouTube.search(query = youtubeQuery, filter = YouTube.SearchFilter.FILTER_SONG)
+                val fallback = YouTubeSearch.search(query = youtubeQuery, filter = YouTube.SearchFilter.FILTER_SONG)
                 currentCoroutineContext().ensureActive()
                 fallback.getOrNull()?.items.orEmpty().filterIsInstance<SongItem>()
             }.distinctBy { it.id }

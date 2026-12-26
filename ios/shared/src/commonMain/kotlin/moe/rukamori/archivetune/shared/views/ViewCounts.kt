@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.views
 
+import moe.rukamori.archivetune.shared.search.SearchPriority
+import moe.rukamori.archivetune.shared.search.YouTubeSearch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,7 +51,7 @@ class ViewCounts(
     private val lowDataActive: () -> Boolean = { false },
     private val songCount: suspend (String) -> Long? = { YouTube.viewCount(it).getOrNull() },
     private val searchSongs: suspend (String) -> List<SongItem>? = { query ->
-        YouTube.search(query, SearchFilter.FILTER_SONG).getOrNull()?.items?.filterIsInstance<SongItem>()
+        YouTubeSearch.search(query, SearchFilter.FILTER_SONG, priority = SearchPriority.BACKGROUND).getOrNull()?.items?.filterIsInstance<SongItem>()
     },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
