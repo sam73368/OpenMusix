@@ -5,6 +5,7 @@
 
 package moe.rukamori.archivetune.ui.screens.alarm
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -363,10 +364,10 @@ fun AlarmSourcePicker(
 }
 
 private suspend fun onlineRows(query: String): List<PickerRow> {
-    val songs = YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().take(8)
-    val artists = YouTube.search(query, YouTube.SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty().take(4)
-    val albums = YouTube.search(query, YouTube.SearchFilter.FILTER_ALBUM).getOrNull()?.items.orEmpty().take(6)
-    val playlists = YouTube.search(query, YouTube.SearchFilter.FILTER_COMMUNITY_PLAYLIST).getOrNull()?.items.orEmpty().take(6)
+    val songs = YouTubeSearch.search(query, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().take(8)
+    val artists = YouTubeSearch.search(query, YouTube.SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty().take(4)
+    val albums = YouTubeSearch.search(query, YouTube.SearchFilter.FILTER_ALBUM).getOrNull()?.items.orEmpty().take(6)
+    val playlists = YouTubeSearch.search(query, YouTube.SearchFilter.FILTER_COMMUNITY_PLAYLIST).getOrNull()?.items.orEmpty().take(6)
     return (artists + songs + albums + playlists).mapNotNull { item ->
         when (item) {
             is SongItem ->

@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.library
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.Context
 import com.google.common.collect.ImmutableList
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -194,8 +196,8 @@ class RefreshLibraryTopMixesUseCase
                             async(kotlinx.coroutines.Dispatchers.IO) {
                                 val query = "$artist $title"
                                 val songs =
-                                    YouTube
-                                        .search(query, YouTube.SearchFilter.FILTER_SONG)
+                                    YouTubeSearch
+                                        .search(query, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.BACKGROUND)
                                         .getOrNull()
                                         ?.items
                                         .orEmpty()
@@ -311,8 +313,8 @@ private suspend fun Song.validateWithYtm(): ValidatedTopMixSong? {
     val query = ytmValidationQuery()
     if (query.isBlank()) return null
     val songs =
-        YouTube
-            .search(query, YouTube.SearchFilter.FILTER_SONG)
+        YouTubeSearch
+            .search(query, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.BACKGROUND)
             .getOrNull()
             ?.items
             .orEmpty()

@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import moe.rukamori.archivetune.audiosource.TitleMatch
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -112,7 +113,7 @@ object StudioAudioResolver {
         val query = listOf(wantedTitle, primaryArtist).filter { it.isNotBlank() }.joinToString(" ")
 
         val songs =
-            YouTube
+            YouTubeSearch
                 .search(query, YouTube.SearchFilter.FILTER_SONG)
                 .onFailure { Timber.tag(TAG).w(it, "song search failed for %s", request.mediaId) }
                 .getOrNull()
@@ -151,7 +152,7 @@ object StudioAudioResolver {
         // Premium rescue: a clip or a fan "audio"/lyrics upload is better than an error, but only
         // when it is clearly the same recording (same title, same artist, near-identical length).
         val videos =
-            YouTube
+            YouTubeSearch
                 .search(query, YouTube.SearchFilter.FILTER_VIDEO)
                 .onFailure { Timber.tag(TAG).w(it, "video search failed for %s", request.mediaId) }
                 .getOrNull()

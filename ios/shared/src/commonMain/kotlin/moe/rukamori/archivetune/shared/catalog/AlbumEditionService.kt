@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.catalog
 
+import moe.rukamori.archivetune.shared.search.SearchPriority
+import moe.rukamori.archivetune.shared.search.YouTubeSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -220,7 +222,7 @@ class AlbumEditionService(
         for (album in candidates) {
             val query = listOf(AlbumEditions.familyKey(album.title), album.artists?.firstOrNull()?.name.orEmpty()).joinToString(" ").trim()
             if (query.isBlank()) continue
-            val found = YouTube.search(query, SearchFilter.FILTER_ALBUM).getOrNull()?.items ?: continue
+            val found = YouTubeSearch.search(query, SearchFilter.FILTER_ALBUM, priority = SearchPriority.BACKGROUND).getOrNull()?.items ?: continue
             val matches =
                 found
                     .filterIsInstance<AlbumItem>()

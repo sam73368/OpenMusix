@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.search.YouTubeSearch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.SearchFilter
-import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.scrobble.LastFmApi
@@ -100,7 +100,7 @@ private suspend fun loadOverview(
     }
 
 private suspend fun findSong(entry: LastFmEntry): SongItem? =
-    YouTube
+    YouTubeSearch
         .search(listOfNotNull(entry.artist, entry.name).joinToString(" "), SearchFilter.FILTER_SONG)
         .getOrNull()
         ?.items

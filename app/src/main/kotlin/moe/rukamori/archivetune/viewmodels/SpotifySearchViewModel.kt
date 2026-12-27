@@ -63,6 +63,8 @@ class SpotifySearchViewModel
             if (_uiState.value.hasMore) loadPage(reset = false)
         }
 
+        fun retry() = loadPage(reset = true)
+
         private fun loadPage(reset: Boolean) {
             if (loadJobActive || query.isBlank()) return
             loadJobActive = true

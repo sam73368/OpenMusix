@@ -5,6 +5,7 @@
 
 package moe.rukamori.archivetune.alarm
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -220,7 +221,7 @@ class AlarmQueueResolver(
         val query = alarm.source.id.ifBlank { alarm.source.title }
         if (query.isBlank()) return null
         val songs =
-            YouTube
+            YouTubeSearch
                 .search(query, YouTube.SearchFilter.FILTER_SONG)
                 .getOrNull()
                 ?.items

@@ -7,8 +7,21 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import moe.rukamori.archivetune.search.SearchFailureKind
+import moe.rukamori.archivetune.search.SearchFallback
+import moe.rukamori.archivetune.search.YouTubeSearch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import moe.rukamori.archivetune.innertube.models.isMusicVideoItem
+import timber.log.Timber
 import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -23,6 +36,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import moe.rukamori.archivetune.aicontentfilter.AiContentFilterPolicy
 import moe.rukamori.archivetune.aicontentfilter.FilterAiContentUseCase
 import moe.rukamori.archivetune.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import moe.rukamori.archivetune.constants.HideExplicitKey
@@ -35,7 +49,6 @@ import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_
 import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_SONG
 import moe.rukamori.archivetune.constants.SearchProvider
 import moe.rukamori.archivetune.innertube.YouTube.SearchFilter.Companion.FILTER_VIDEO
-import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.innertube.models.SongItem
@@ -73,6 +86,9 @@ enum class OnlineSearchSort {
 val PODCAST_SEARCH_FILTER = YouTube.SearchFilter("CLIENT_PODCASTS_CATEGORY")
 
 private const val SUMMARY_FAILURE_KEY = "summary"
+private const val SUGGESTED_ARTISTS_WAIT_MS = 1_500L
+private const val MAX_OFFLINE_RETRIES = 20
+private val AUTO_RETRY_DELAYS_MS = longArrayOf(4_000L, 15_000L, 45_000L)
 
 private fun YTItem.isPodcastEpisode(): Boolean {
     val musicVideoType =
@@ -109,22 +125,40 @@ class OnlineSearchViewModel
         val failedFilters = mutableStateSetOf<String>()
         var loadMoreFailed by mutableStateOf(false)
             private set
+
+        /** Why the last search failed, for the message on screen. */
+        var failureKind by mutableStateOf(SearchFailureKind.OTHER)
+            private set
+
+        /** True when what is shown comes from [YouTubeSearch.fallback] instead of a real search. */
+        var isDegraded by mutableStateOf(false)
+            private set
+
+        /** Searches of the "all" page still running: its error must wait for all of them. */
+        var allModeLoads by mutableIntStateOf(0)
+            private set
+        private val degradedFilters = mutableSetOf<String>()
+        private val fallbackMutex = Mutex()
+        private var fallbackLoaded = false
+        private var fallbackResults: SearchFallback.Results? = null
+        private var autoRetryJob: Job? = null
+        private var autoRetries = 0
         private var loadGeneration = 0
         private var isLoadingMore = false
 
-        private val allModeFilters =
+        /** In screen order. Each step waits for the one before, so one search is never a burst. */
+        private val allModeSteps =
             listOf(
-                FILTER_SONG,
-                FILTER_VIDEO,
-                FILTER_ALBUM,
-                FILTER_ARTIST,
-                FILTER_COMMUNITY_PLAYLIST,
-                FILTER_FEATURED_PLAYLIST,
+                listOf(FILTER_SONG, FILTER_VIDEO),
+                listOf(FILTER_ALBUM, FILTER_ARTIST),
+                listOf(FILTER_COMMUNITY_PLAYLIST, FILTER_FEATURED_PLAYLIST),
             )
         private var suggestedArtistsCache: List<ArtistItem>? = null
         private var spotifyGapsCache: SpotifyGaps? = null
         private val spotifyGapsMutex = Mutex()
         private var isSummaryLoading = false
+        private val pendingReplacement = mutableSetOf<String>()
+        private var replaceSummary = false
         private val loadingFilters = mutableSetOf<String>()
 
         init {
@@ -154,6 +188,7 @@ class OnlineSearchViewModel
                             isLoadingMore = false
                             loadingFilters.clear()
                             isSummaryLoading = false
+                            clearDegraded()
                             loadFor(filter.value)
                         }
                 }
@@ -161,18 +196,89 @@ class OnlineSearchViewModel
         }
 
         fun retry() {
+            autoRetries = 0
+            reload()
+        }
+
+        private fun reload() {
+            autoRetryJob?.cancel()
+            autoRetryJob = null
+            // Partial results stay on screen until the real ones replace them.
+            degradedFilters.forEach { key -> if (key != SUMMARY_FAILURE_KEY) pendingReplacement += key }
+            replaceSummary = replaceSummary || SUMMARY_FAILURE_KEY in degradedFilters
+            degradedFilters.clear()
+            fallbackLoaded = false
+            fallbackResults = null
             failedFilters.clear()
             loadFor(filter.value)
         }
 
-        private fun loadFor(selectedFilter: YouTube.SearchFilter?) {
-            if (selectedFilter == null) {
+        private fun clearDegraded() {
+            autoRetryJob?.cancel()
+            autoRetryJob = null
+            autoRetries = 0
+            degradedFilters.clear()
+            pendingReplacement.clear()
+            replaceSummary = false
+            fallbackLoaded = false
+            fallbackResults = null
+            isDegraded = false
+        }
+
+        /** An error page with nothing on it tries again by itself a few times. */
+        private fun scheduleAutoRetry() {
+            // A lost connection can last: keep trying, slowly, until the network is back.
+            val limit = if (failureKind == SearchFailureKind.OFFLINE) MAX_OFFLINE_RETRIES else AUTO_RETRY_DELAYS_MS.size
+            if (autoRetryJob?.isActive == true || autoRetries >= limit) return
+            val waitMs = AUTO_RETRY_DELAYS_MS[autoRetries.coerceAtMost(AUTO_RETRY_DELAYS_MS.lastIndex)]
+            autoRetryJob =
                 viewModelScope.launch {
-                    loadSummaryIfNeeded()
+                    delay(waitMs)
+                    val current = filter.value
+                    val nothingShown =
+                        if (current == null) {
+                            summaryPage == null && viewStateMap.values.none { it?.items?.isNotEmpty() == true }
+                        } else {
+                            viewStateMap[current.value] == null
+                        }
+                    autoRetryJob = null
+                    if (!nothingShown || failedFilters.isEmpty()) return@launch
+                    autoRetries++
+                    reload()
                 }
-                allModeFilters.forEach { allModeFilter ->
-                    viewModelScope.launch {
-                        loadFilterIfNeeded(allModeFilter)
+        }
+
+        private fun noteFailure(
+            key: String,
+            error: Throwable?,
+        ) {
+            failureKind = YouTubeSearch.traffic.kindOf(error)
+            failedFilters.add(key)
+            scheduleAutoRetry()
+        }
+
+        private fun loadFor(selectedFilter: YouTube.SearchFilter?) {
+            if (query.isBlank()) {
+                summaryPage = SearchSummaryPage(emptyList())
+                selectedFilter?.let { viewStateMap[it.value] = ItemsPage(emptyList(), null) }
+                return
+            }
+            if (selectedFilter == null) {
+                allModeLoads++
+                viewModelScope.launch {
+                    try {
+                        coroutineScope {
+                            launch { loadSummaryIfNeeded() }
+                            for (step in allModeSteps) {
+                                coroutineScope {
+                                    step.forEach { stepFilter -> launch { loadFilterIfNeeded(stepFilter) } }
+                                }
+                                // Without a network the next steps would only delay the message.
+                                if (FILTER_SONG.value in failedFilters && failureKind == SearchFailureKind.OFFLINE) break
+                            }
+                        }
+                    } finally {
+                        allModeLoads--
                     }
                 }
             } else {
@@ -181,6 +287,36 @@ class OnlineSearchViewModel
                 }
             }
         }
+
+        private suspend fun fallback(error: Throwable): SearchFallback.Results? {
+            if (YouTubeSearch.traffic.kindOf(error) == SearchFailureKind.OFFLINE) return null
+            return fallbackMutex.withLock {
+                if (!fallbackLoaded) {
+                    fallbackResults = YouTubeSearch.fallback(query)
+                    fallbackLoaded = true
+                }
+                fallbackResults
+            }
+        }
+
+        private fun SearchFallback.Results.itemsFor(filter: YouTube.SearchFilter): List<YTItem> =
+            when (filter) {
+                FILTER_SONG -> songs.filterNot { it.isMusicVideoItem }
+                FILTER_VIDEO -> songs.filter { it.isMusicVideoItem }
+                FILTER_ALBUM -> albums
+                FILTER_ARTIST -> artists
+                FILTER_COMMUNITY_PLAYLIST -> playlists
+                else -> emptyList()
+            }
+
+        private fun <T : YTItem> List<T>.shown(policy: AiContentFilterPolicy): List<YTItem> =
+            filterAiContent(
+                distinctBy { it.id }
+                    .filterExplicit(context.dataStore.get(HideExplicitKey, false))
+                    .filterVideo(!context.dataStore.get(ShowVideosInSearchKey, false))
+                    .dropCleanTwins(),
+                policy,
+            )
 
         private suspend fun spotifyGaps(known: List<YTItem>): SpotifyGaps =
             spotifyGapsMutex.withLock {
@@ -206,7 +342,7 @@ class OnlineSearchViewModel
             items: List<YTItem>,
         ): List<YTItem> {
             if (filter != FILTER_SONG && filter != FILTER_ALBUM) return items
-            val gaps = spotifyGaps(items)
+            val gaps = spotifyGaps((items + viewStateMap.values.flatMap { it?.items.orEmpty() }).distinctBy { it.id })
             if (gaps.isEmpty) return items
             return if (filter == FILTER_SONG) {
                 items.withSpotifyGaps(gaps.songs)
@@ -215,105 +351,106 @@ class OnlineSearchViewModel
             }
         }
 
-        private suspend fun withSpotifyOnlySummary(page: SearchSummaryPage): SearchSummaryPage {
-            val allItems = page.summaries.flatMap { it.items }
-            val gaps = spotifyGaps(allItems)
-            if (gaps.isEmpty) return page
-            var songsPlaced = gaps.songs.isEmpty()
-            var albumsPlaced = gaps.albums.isEmpty()
-            val updated =
-                page.summaries.map { summary ->
-                    when {
-                        summary.items.isNotEmpty() && summary.items.all { it is SongItem } && !songsPlaced -> {
-                            songsPlaced = true
-                            summary.copy(items = summary.items.withSpotifyGaps(gaps.songs))
-                        }
-
-                        summary.items.isNotEmpty() && summary.items.all { it is AlbumItem } && !albumsPlaced -> {
-                            albumsPlaced = true
-                            summary.copy(items = summary.items.withSpotifyGaps(gaps.albums))
-                        }
-
-                        else -> summary
-                    }
-                }
-            val extras =
-                buildList {
-                    if (!songsPlaced) add(SearchSummary(context.getString(R.string.filter_songs), gaps.songs))
-                    if (!albumsPlaced) add(SearchSummary(context.getString(R.string.filter_albums), gaps.albums))
-                }
-            return page.copy(summaries = updated + extras)
-        }
-
+        /** Artists YouTube suggests for the words typed; optional, so it never holds the results back for long. */
         private suspend fun suggestedArtists(): List<ArtistItem> {
             suggestedArtistsCache?.let { return it }
-            val page = YouTube.searchSuggestions(query).getOrNull()
-            val fromSuggestions = page?.recommendedItems?.filterIsInstance<ArtistItem>().orEmpty()
-            val completedQuery =
+            return withTimeoutOrNull(SUGGESTED_ARTISTS_WAIT_MS) {
+                val page = YouTubeSearch.searchSuggestions(query).getOrNull()
                 page
-                    ?.queries
-                    ?.firstOrNull()
-                    ?.trim()
-                    ?.takeIf { it.length > query.length && it.startsWith(query, ignoreCase = true) }
-            val fromCompletion =
-                completedQuery
-                    ?.let { YouTube.search(it, FILTER_ARTIST).getOrNull() }
-                    ?.items
+                    ?.recommendedItems
                     ?.filterIsInstance<ArtistItem>()
-                    ?.take(2)
                     .orEmpty()
-            return (fromSuggestions + fromCompletion).distinctBy { it.id }.take(3).also { suggestedArtistsCache = it }
+                    .distinctBy { it.id }
+                    .take(3)
+                    .also { if (page != null) suggestedArtistsCache = it }
+            }.orEmpty()
         }
 
         private suspend fun loadSummaryIfNeeded() {
-            if (summaryPage != null || isSummaryLoading) return
+            if ((summaryPage != null && !replaceSummary) || isSummaryLoading) return
 
             isSummaryLoading = true
             val generation = loadGeneration
             failedFilters.remove(SUMMARY_FAILURE_KEY)
             try {
-                val extraArtists = suggestedArtists()
-                YouTube
-                    .searchSummary(query)
-                    .onSuccess {
-                        val aiContentFilterPolicy = loadAiContentFilterPolicy()
-
-                        val contentFilteredPage =
-                            it
-                                .filterExplicit(context.dataStore.get(HideExplicitKey, false))
-                                .filterVideo(!context.dataStore.get(ShowVideosInSearchKey, false))
-                        val builtSummary =
-                            withSpotifyOnlySummary(contentFilteredPage.copy(
-                                summaries =
-                                    contentFilteredPage.summaries.mapIndexedNotNull { summaryIndex, summary ->
-                                        summary
-                                            .copy(
-                                                items =
-                                                    filterAiContent(
-                                                        (if (summaryIndex == 0) extraArtists + summary.items else summary.items)
-                                                            .distinctBy { item -> item.id }
-                                                            .dropCleanTwins()
-                                                            .let { SongVersions.resolveForDisplay(it) }
-                                                            .dropSingleTwins(),
-                                                        aiContentFilterPolicy,
-                                                    ),
-                                            )
-                                            .takeIf { filteredSummary -> filteredSummary.items.isNotEmpty() }
-                                    },
-                            ))
-                        if (generation == loadGeneration) summaryPage = builtSummary
-                    }.onFailure {
-                        reportException(it)
-                        if (generation == loadGeneration) failedFilters.add(SUMMARY_FAILURE_KEY)
-                    }
+                coroutineScope {
+                    val extraArtistsJob = async { suggestedArtists() }
+                    YouTubeSearch
+                        .searchSummary(query)
+                        .onSuccess { page ->
+                            val policy = loadAiContentFilterPolicy()
+                            val extraArtists = extraArtistsJob.await()
+                            // The page only shows the first shelf: the others come from the filtered searches.
+                            val top =
+                                page
+                                    .filterExplicit(context.dataStore.get(HideExplicitKey, false))
+                                    .filterVideo(!context.dataStore.get(ShowVideosInSearchKey, false))
+                                    .summaries
+                                    .firstOrNull()
+                            val items =
+                                filterAiContent(
+                                    (extraArtists + top?.items.orEmpty())
+                                        .distinctBy { it.id }
+                                        .dropCleanTwins()
+                                        .let { SongVersions.withKnownAlbumVersions(it) }
+                                        .dropSingleTwins(),
+                                    policy,
+                                )
+                            if (generation == loadGeneration) {
+                                summaryPage = topResultsPage(items)
+                                replaceSummary = false
+                                noteRecovered(SUMMARY_FAILURE_KEY)
+                            }
+                        }.onFailure { error ->
+                            extraArtistsJob.cancel()
+                            report(error)
+                            val policy = loadAiContentFilterPolicy()
+                            val items = fallback(error)?.top?.shown(policy).orEmpty()
+                            if (generation != loadGeneration) return@onFailure
+                            if (items.isNotEmpty()) summaryPage = topResultsPage(items)
+                            replaceSummary = false
+                            if (summaryPage != null) {
+                                noteDegraded(SUMMARY_FAILURE_KEY, error)
+                            } else {
+                                noteFailure(SUMMARY_FAILURE_KEY, error)
+                            }
+                        }
+                }
             } finally {
                 if (generation == loadGeneration) isSummaryLoading = false
             }
         }
 
+        private fun topResultsPage(items: List<YTItem>) =
+            SearchSummaryPage(if (items.isEmpty()) emptyList() else listOf(SearchSummary("Top results", items)))
+
+        private fun noteDegraded(
+            key: String,
+            error: Throwable?,
+        ) {
+            failureKind = YouTubeSearch.traffic.kindOf(error)
+            degradedFilters += key
+            isDegraded = true
+        }
+
+        private fun noteRecovered(key: String) {
+            degradedFilters -= key
+            isDegraded = degradedFilters.isNotEmpty() || pendingReplacement.isNotEmpty()
+        }
+
+        private fun report(error: Throwable) {
+            // A refusal hits every search at once: one line in the log is enough.
+            if (YouTubeSearch.traffic.kindOf(error) == SearchFailureKind.BLOCKED) {
+                Timber.tag("Search").w("YouTube refuses searches for now: %s", error.message)
+            } else {
+                reportException(error)
+            }
+        }
+
         private suspend fun loadFilterIfNeeded(filter: YouTube.SearchFilter) {
             val filterKey = filter.value
-            if (viewStateMap.containsKey(filterKey) || !loadingFilters.add(filterKey)) return
+            if (viewStateMap.containsKey(filterKey) && filterKey !in pendingReplacement) return
+            if (!loadingFilters.add(filterKey)) return
 
             val generation = loadGeneration
             failedFilters.remove(filterKey)
@@ -326,49 +463,79 @@ class OnlineSearchViewModel
                     viewStateMap[filterKey] = ItemsPage(emptyList(), null)
                     return
                 }
-                val extraArtists = if (filter == FILTER_ARTIST) suggestedArtists() else emptyList()
-                YouTube
+                YouTubeSearch
                     .search(query, filter)
                     .onSuccess { result ->
-                        val aiContentFilterPolicy = loadAiContentFilterPolicy()
-                        val builtPage =
-                            ItemsPage(
-                                withSpotifyOnlyItems(
-                                    filter,
-                                    filterAiContent(
-                                    (extraArtists + result.items)
-                                        .distinctBy { it.id }
-                                        .filterExplicit(
-                                            context.dataStore.get(
-                                                HideExplicitKey,
-                                                false,
-                                            ),
-                                        ).filterVideo(!context.dataStore.get(ShowVideosInSearchKey, false))
-                                        .dropCleanTwins()
-                                        .let { if (filter == FILTER_SONG) SongVersions.resolveForDisplay(it) else it }
-                                        .dropSingleTwins(),
-                                    aiContentFilterPolicy,
-                                    ),
-                                ),
-                                result.continuation,
-                            )
-                        if (generation == loadGeneration) viewStateMap[filterKey] = builtPage
-                    }.onFailure {
-                        reportException(it)
-                        if (generation == loadGeneration) failedFilters.add(filterKey)
+                        val policy = loadAiContentFilterPolicy()
+                        val extraArtists = if (filter == FILTER_ARTIST) suggestedArtists() else emptyList()
+                        val items =
+                            withContext(Dispatchers.Default) {
+                                (extraArtists + result.items)
+                                    .shown(policy)
+                                    .let { if (filter == FILTER_SONG) SongVersions.withKnownAlbumVersions(it) else it }
+                                    .dropSingleTwins()
+                            }
+                        if (generation != loadGeneration) return@onSuccess
+                        viewStateMap[filterKey] = ItemsPage(items, result.continuation)
+                        pendingReplacement -= filterKey
+                        noteRecovered(filterKey)
+                        if (filter == FILTER_SONG || filter == FILTER_ALBUM) {
+                            viewModelScope.launch { refine(filter, items, policy, generation) }
+                        }
+                    }.onFailure { error ->
+                        report(error)
+                        val policy = loadAiContentFilterPolicy()
+                        val items = fallback(error)?.itemsFor(filter)?.shown(policy).orEmpty()
+                        if (generation != loadGeneration) return@onFailure
+                        pendingReplacement -= filterKey
+                        if (items.isNotEmpty()) viewStateMap[filterKey] = ItemsPage(items, null)
+                        if (viewStateMap.containsKey(filterKey)) {
+                            noteDegraded(filterKey, error)
+                        } else {
+                            noteFailure(filterKey, error)
+                        }
                     }
             } finally {
                 if (generation == loadGeneration) loadingFilters.remove(filterKey)
             }
         }
 
+        /** Album versions and Spotify-only items arrive after the results instead of delaying them. */
+        private suspend fun refine(
+            filter: YouTube.SearchFilter,
+            items: List<YTItem>,
+            policy: AiContentFilterPolicy,
+            generation: Int,
+        ) {
+            val refined =
+                try {
+                    val resolved =
+                        if (filter == FILTER_SONG) {
+                            withContext(Dispatchers.Default) { SongVersions.resolveForDisplay(items).dropSingleTwins() }
+                        } else {
+                            items
+                        }
+                    filterAiContent(withSpotifyOnlyItems(filter, resolved), policy)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    reportException(error)
+                    return
+                }
+            if (generation != loadGeneration) return
+            val shown = viewStateMap[filter.value] ?: return
+            // Someone already scrolled to a next page: leave the list alone.
+            if (shown.items !== items || refined.map { it.id } == items.map { it.id }) return
+            viewStateMap[filter.value] = ItemsPage(refined, shown.continuation)
+        }
+
         private suspend fun loadPodcastFilter() {
             val generation = loadGeneration
             try {
-                val songsResult = YouTube.search(query, FILTER_SONG)
-                val videosResult = YouTube.search(query, FILTER_VIDEO)
+                val songsResult = YouTubeSearch.search(query, FILTER_SONG)
+                val videosResult = YouTubeSearch.search(query, FILTER_VIDEO)
                 if (songsResult.isFailure && videosResult.isFailure) {
-                    if (generation == loadGeneration) failedFilters.add(PODCAST_SEARCH_FILTER.value)
+                    if (generation == loadGeneration) noteFailure(PODCAST_SEARCH_FILTER.value, songsResult.exceptionOrNull())
                     return
                 }
                 val episodes =
@@ -377,6 +544,7 @@ class OnlineSearchViewModel
                         .distinctBy { it.id }
                 val aiContentFilterPolicy = loadAiContentFilterPolicy()
                 if (generation != loadGeneration) return
+                pendingReplacement -= PODCAST_SEARCH_FILTER.value
                 viewStateMap[PODCAST_SEARCH_FILTER.value] =
                     ItemsPage(
                         filterAiContent(
@@ -416,7 +584,7 @@ class OnlineSearchViewModel
             continuation: String,
             generation: Int,
         ) {
-            val searchResult = YouTube.searchContinuation(continuation).getOrNull()
+            val searchResult = YouTubeSearch.searchContinuation(continuation).getOrNull()
             if (searchResult == null) {
                 if (generation == loadGeneration) loadMoreFailed = true
                 return

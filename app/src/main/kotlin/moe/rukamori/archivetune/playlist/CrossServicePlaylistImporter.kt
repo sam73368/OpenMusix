@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.playlist
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -162,7 +164,7 @@ object CrossServicePlaylistImporter {
                     val term = listOfNotNull(track.artist?.takeIf(String::isNotBlank), track.title)
                         .joinToString(" ")
                         .ifBlank { return@async null }
-                    val search = YouTube.search(term, YouTube.SearchFilter.FILTER_SONG).getOrNull()
+                    val search = YouTubeSearch.search(term, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.IMPORT).getOrNull()
                     bestYouTubeMatch(track, search)?.id
                 }
             }.awaitAll()
@@ -188,7 +190,7 @@ object CrossServicePlaylistImporter {
                     val term = listOfNotNull(track.artist?.takeIf(String::isNotBlank), track.title)
                         .joinToString(" ")
                         .ifBlank { return@async null }
-                    val search = YouTube.search(term, YouTube.SearchFilter.FILTER_SONG).getOrNull()
+                    val search = YouTubeSearch.search(term, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.IMPORT).getOrNull()
                     bestYouTubeMatch(track, search)?.toMediaMetadata()
                 }
             }.awaitAll()
