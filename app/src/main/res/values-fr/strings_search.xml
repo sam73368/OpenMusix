@@ -18,5 +18,6 @@
     <string name="search_error_other">La recherche n\'a pas fonctionné. L\'app réessaie toute seule.</string>
     <string name="search_error_more">La suite des résultats n\'a pas chargé.</string>
     <string name="search_partial_results">YouTube a mis les recherches en pause pour un moment. Voici l\'essentiel en attendant.</string>
+    <string name="search_partial_results_slow">Le réseau est lent. Voici l\'essentiel en attendant.</string>
     <string name="search_error_try_again">La recherche n\'a pas fonctionné.</string>
 </resources>

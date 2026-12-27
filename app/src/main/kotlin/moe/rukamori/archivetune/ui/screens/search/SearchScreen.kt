@@ -10,6 +10,10 @@
 package moe.rukamori.archivetune.ui.screens.search
 
 import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.LibrarySongs
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import moe.rukamori.archivetune.search.YouTubeSearch
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import moe.rukamori.archivetune.ui.tv.tvFocusRing
@@ -165,6 +169,10 @@ private const val LiveSongRefineCount = 3
 private const val LiveSearchMinLength = 2
 private const val LiveSearchPauseMs = 350L
 private const val LiveRefinePauseMs = 900L
+private const val LiveMaxPendingSuggestions = 3
+private const val LiveLibrarySongLimit = 5
+private const val LiveLibraryWaitMs = 700L
+private const val LiveSlowSearchMs = 1_500L
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -376,10 +384,35 @@ internal fun rememberLiveSearchResults(
     val hideVideo = !showVideosInSearch
     val database = moe.rukamori.archivetune.LocalDatabase.current
     val currentQuery by rememberUpdatedState(rawQuery)
+    val requestScope = rememberCoroutineScope()
+    val pendingSuggestions = remember { ArrayDeque<Deferred<SearchSuggestions?>>() }
+    var shownPrefix by remember { mutableStateOf("") }
+
+    // Not cancelled by the next letter: on a slow network every answer would otherwise be thrown
+    // away before it arrives. An answer for "mar" is shown while "mario" is still on its way.
+    fun requestSuggestions(query: String): Deferred<SearchSuggestions?> {
+        pendingSuggestions.removeAll { !it.isActive }
+        while (pendingSuggestions.size >= LiveMaxPendingSuggestions) pendingSuggestions.removeFirst().cancel()
+        return requestScope
+            .async {
+                val page = YouTubeSearch.searchSuggestions(query).getOrNull() ?: return@async null
+                val typed = currentQuery.trim()
+                if (typed != query && typed.startsWith(query) && query.length > shownPrefix.length) {
+                    shownPrefix = query
+                    val recommended = page.recommendedItems.filterExplicit(hideExplicit).filterVideo(hideVideo)
+                    liveSuggestions = SearchSuggestions(queries = page.queries, recommendedItems = recommended)
+                    liveArtists = recommended.filterIsInstance<ArtistItem>().distinctBy { it.id }
+                    liveSongs = recommended.filterIsInstance<SongItem>().distinctBy { it.id }
+                }
+                page
+            }.also { pendingSuggestions.addLast(it) }
+    }
+
     LaunchedEffect(rawQuery, provider, hideExplicit, hideVideo) {
         val query = rawQuery.trim()
         val token = loadToken + 1
         loadToken = token
+        if (!query.startsWith(shownPrefix)) shownPrefix = ""
         if (query.isEmpty()) {
             liveSuggestions = null
             liveArtists = emptyList()
@@ -405,6 +438,14 @@ internal fun rememberLiveSearchResults(
                     hideExplicit = hideExplicit,
                     hideVideo = hideVideo,
                     database = database,
+                    loadSuggestions = {
+                        val request = requestSuggestions(query)
+                        request.join()
+                        // Dropped for newer letters, then asked again: the answer is remembered by the gateway.
+                        val page = if (request.isCancelled) null else request.await()
+                        if (page != null && currentQuery.trim() == query) shownPrefix = query
+                        page
+                    },
                     isCurrent = { currentQuery.trim() == query },
                     currentArtists = { liveArtists },
                     currentSongs = { liveSongs },
@@ -430,6 +471,7 @@ private suspend fun loadLiveResults(
     hideExplicit: Boolean,
     hideVideo: Boolean,
     database: moe.rukamori.archivetune.db.MusicDatabase,
+    loadSuggestions: suspend () -> SearchSuggestions?,
     isCurrent: () -> Boolean,
     currentArtists: () -> List<ArtistItem>,
     currentSongs: () -> List<SongItem>,
@@ -441,8 +483,20 @@ private suspend fun loadLiveResults(
     if (!isCurrent()) return false
 
     val plexArtists = plexArtistsMatching(database, query)
+    val librarySongs = LibrarySongs.matching(database, query, LiveLibrarySongLimit)
 
-    val suggestionPage = YouTubeSearch.searchSuggestions(query).getOrNull()
+    val suggestionPage =
+        coroutineScope {
+            // The library answers at once: show it when the network does not.
+            val libraryJob =
+                launch {
+                    delay(LiveLibraryWaitMs)
+                    if (!isCurrent() || currentSongs().isNotEmpty()) return@launch
+                    if (librarySongs.isNotEmpty()) publishSongs(librarySongs)
+                    if (plexArtists.isNotEmpty() && currentArtists().isEmpty()) publishArtists(plexArtists)
+                }
+            loadSuggestions().also { libraryJob.cancel() }
+        }
     val recommended =
         suggestionPage
             ?.recommendedItems
@@ -454,7 +508,7 @@ private suspend fun loadLiveResults(
         publishSuggestions(SearchSuggestions(queries = page.queries, recommendedItems = recommended))
     }
     val recommendedArtists = recommended.filterIsInstance<ArtistItem>().distinctBy { it.id }
-    val recommendedSongs = recommended.filterIsInstance<SongItem>()
+    val recommendedSongs = recommended.filterIsInstance<SongItem>().ifEmpty { librarySongs }
     val isYouTubeSearch = provider == SearchProvider.YOUTUBE
     if (!isYouTubeSearch) {
         publishArtists(
@@ -509,6 +563,13 @@ private suspend fun loadLiveResults(
                     ?.filterVideo(hideVideo)
             }
 
+        // What is on screen may still belong to fewer letters: do not leave it there for a slow search.
+        val slowJob =
+            launch {
+                delay(LiveSlowSearchMs)
+                if (isCurrent() && recommendedSongs.isNotEmpty()) publishSongs(recommendedSongs)
+            }
+
         val foundArtists = recommendedArtists + artistsJob.await()
         val artists =
             withContext(Dispatchers.Default) {
@@ -522,6 +583,7 @@ private suspend fun loadLiveResults(
         if (artists.map { it.id } != currentArtists().map { it.id }) publishArtists(artists)
 
         val searchedSongs = songsJob.await()
+        slowJob.cancel()
         val foundSongs = searchedSongs.orEmpty() + recommendedSongs
         if (!isCurrent()) return@coroutineScope false
         val ranked =

@@ -9,6 +9,10 @@ package moe.rukamori.archivetune.viewmodels
 
 import moe.rukamori.archivetune.search.SearchFailureKind
 import moe.rukamori.archivetune.search.SearchFallback
+import moe.rukamori.archivetune.search.SearchTimeoutException
+import moe.rukamori.archivetune.search.LibrarySongs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
 import moe.rukamori.archivetune.search.YouTubeSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -88,6 +92,7 @@ val PODCAST_SEARCH_FILTER = YouTube.SearchFilter("CLIENT_PODCASTS_CATEGORY")
 private const val SUMMARY_FAILURE_KEY = "summary"
 private const val SUGGESTED_ARTISTS_WAIT_MS = 1_500L
 private const val MAX_OFFLINE_RETRIES = 20
+private const val SLOW_SEARCH_MS = 5_000L
 private val AUTO_RETRY_DELAYS_MS = longArrayOf(4_000L, 15_000L, 45_000L)
 
 private fun YTItem.isPodcastEpisode(): Boolean {
@@ -289,15 +294,38 @@ class OnlineSearchViewModel
         }
 
         private suspend fun fallback(error: Throwable): SearchFallback.Results? {
-            if (YouTubeSearch.traffic.kindOf(error) == SearchFailureKind.OFFLINE) return null
-            return fallbackMutex.withLock {
+            // A search that took too long says nothing about the much smaller suggestions.
+            if (error !is SearchTimeoutException && YouTubeSearch.traffic.kindOf(error) == SearchFailureKind.OFFLINE) return null
+            return fallbackResults()
+        }
+
+        private suspend fun fallbackResults(): SearchFallback.Results? =
+            fallbackMutex.withLock {
                 if (!fallbackLoaded) {
-                    fallbackResults = YouTubeSearch.fallback(query)
+                    val found = YouTubeSearch.fallback(query)
+                    fallbackResults = found ?: SearchFallback.assemble(LibrarySongs.matching(database, query), null)
                     fallbackLoaded = true
+                    Timber.tag("Search").i("Results without a search: suggestions=%b items=%d", found != null, fallbackResults?.top?.size ?: 0)
                 }
                 fallbackResults
             }
-        }
+
+        /** On a slow network, shows the lighter suggestions while the real search is still on its way. */
+        private fun CoroutineScope.showWhileSlow(
+            key: String,
+            generation: Int,
+            pick: (SearchFallback.Results) -> List<YTItem>,
+            isEmpty: () -> Boolean,
+            show: (List<YTItem>) -> Unit,
+        ): Job =
+            launch {
+                delay(SLOW_SEARCH_MS)
+                if (!isEmpty()) return@launch
+                val items = fallbackResults()?.let(pick)?.shown(loadAiContentFilterPolicy()).orEmpty()
+                if (items.isEmpty() || generation != loadGeneration || !isEmpty()) return@launch
+                show(items)
+                noteDegraded(key, SearchTimeoutException())
+            }
 
         private fun SearchFallback.Results.itemsFor(filter: YouTube.SearchFilter): List<YTItem> =
             when (filter) {
@@ -375,8 +403,17 @@ class OnlineSearchViewModel
             try {
                 coroutineScope {
                     val extraArtistsJob = async { suggestedArtists() }
-                    YouTubeSearch
-                        .searchSummary(query)
+                    val slowJob =
+                        showWhileSlow(
+                            SUMMARY_FAILURE_KEY,
+                            generation,
+                            pick = { it.top },
+                            isEmpty = { summaryPage == null },
+                            show = { summaryPage = topResultsPage(it) },
+                        )
+                    val search = YouTubeSearch.searchSummary(query)
+                    slowJob.cancelAndJoin()
+                    search
                         .onSuccess { page ->
                             val policy = loadAiContentFilterPolicy()
                             val extraArtists = extraArtistsJob.await()
@@ -441,8 +478,9 @@ class OnlineSearchViewModel
         private fun report(error: Throwable) {
             // A refusal hits every search at once: one line in the log is enough.
             if (YouTubeSearch.traffic.kindOf(error) == SearchFailureKind.BLOCKED) {
-                Timber.tag("Search").w("YouTube refuses searches for now: %s", error.message)
+                Timber.tag("Search").w("YouTube refuses searches for now: %s", YouTubeSearch.describe(error))
             } else {
+                Timber.tag("Search").w("Search failed: %s", YouTubeSearch.describe(error))
                 reportException(error)
             }
         }
@@ -463,8 +501,19 @@ class OnlineSearchViewModel
                     viewStateMap[filterKey] = ItemsPage(emptyList(), null)
                     return
                 }
-                YouTubeSearch
-                    .search(query, filter)
+                val search =
+                    coroutineScope {
+                        val slowJob =
+                            showWhileSlow(
+                                filterKey,
+                                generation,
+                                pick = { it.itemsFor(filter) },
+                                isEmpty = { viewStateMap[filterKey] == null },
+                                show = { viewStateMap[filterKey] = ItemsPage(it, null) },
+                            )
+                        YouTubeSearch.search(query, filter).also { slowJob.cancelAndJoin() }
+                    }
+                search
                     .onSuccess { result ->
                         val policy = loadAiContentFilterPolicy()
                         val extraArtists = if (filter == FILTER_ARTIST) suggestedArtists() else emptyList()

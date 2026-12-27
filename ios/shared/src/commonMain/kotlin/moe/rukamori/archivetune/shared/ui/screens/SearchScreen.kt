@@ -59,6 +59,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -76,7 +77,9 @@ import moe.rukamori.archivetune.innertube.models.EpisodeItem
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
 import moe.rukamori.archivetune.innertube.models.PodcastItem
 import moe.rukamori.archivetune.shared.podcast.playItem
+import moe.rukamori.archivetune.innertube.models.SearchSuggestions
 import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.shared.library.LibraryData
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.shared.catalog.AllResults
 import moe.rukamori.archivetune.shared.catalog.SearchRanking
@@ -145,6 +148,22 @@ private data class LiveSuggestions(
     val queries: List<String> = emptyList(),
     val items: List<YTItem> = emptyList(),
 )
+
+private const val MAX_PENDING_SUGGESTIONS = 3
+private const val LIBRARY_WAIT_MS = 700L
+
+/** Songs already known to the app, for when YouTube gives nothing. */
+private fun LibraryData.songsMatching(query: String): List<SongItem> {
+    val words = query.lowercase().split(' ').filter { it.isNotBlank() }
+    if (words.isEmpty()) return emptyList()
+    return (likedSongs + history)
+        .map { it.toSongItem() }
+        .distinctBy { it.id }
+        .filter { song ->
+            val text = (listOf(song.title) + song.artists.map { it.name }).joinToString(" ").lowercase()
+            words.all { it in text }
+        }.take(5)
+}
 
 private val SEARCH_RETRY_DELAYS_MS = listOf(4_000L, 15_000L, 45_000L)
 
@@ -262,6 +281,8 @@ fun SearchScreen(
     var tab by remember { mutableStateOf(SearchTab.ALL) }
     var state by remember { mutableStateOf<SearchState>(SearchState.Idle) }
     var live by remember { mutableStateOf(LiveSuggestions()) }
+    var shownPrefix by remember { mutableStateOf("") }
+    val pendingSuggestions = remember { ArrayDeque<Deferred<SearchSuggestions?>>() }
     var retry by remember { mutableStateOf(0) }
     val focusManager = LocalFocusManager.current
     val currentId = player.currentSongIdState()
@@ -284,14 +305,45 @@ fun SearchScreen(
     }
 
     LaunchedEffect(query, showVideos) {
+        if (!query.trim().startsWith(shownPrefix)) shownPrefix = ""
         if (query.isBlank() || query == submitted) {
             live = LiveSuggestions()
+            shownPrefix = ""
             return@LaunchedEffect
         }
         delay(250)
-        val page = YouTubeSearch.searchSuggestions(query).getOrNull()
-        val queries = page?.queries.orEmpty().take(6)
-        val recommended = SearchRanking.clean(page?.recommendedItems.orEmpty(), showVideos)
+        val typed = query.trim()
+        // Not cancelled by the next letter: on a slow network every answer would otherwise be thrown
+        // away before it arrives. An answer for "mar" is shown while "mario" is still on its way.
+        pendingSuggestions.removeAll { !it.isActive }
+        while (pendingSuggestions.size >= MAX_PENDING_SUGGESTIONS) pendingSuggestions.removeFirst().cancel()
+        val request =
+            scope.async {
+                val page = YouTubeSearch.searchSuggestions(typed).getOrNull()
+                val now = query.trim()
+                if (page != null && now != typed && now.startsWith(typed) && query != submitted && typed.length > shownPrefix.length) {
+                    shownPrefix = typed
+                    live = LiveSuggestions(page.queries.take(6), SearchRanking.clean(page.recommendedItems, showVideos))
+                }
+                page
+            }
+        pendingSuggestions.addLast(request)
+        val libraryJob =
+            launch {
+                delay(LIBRARY_WAIT_MS)
+                val songs = libraryData.songsMatching(typed)
+                if (live.items.isEmpty() && songs.isNotEmpty()) live = LiveSuggestions(live.queries, songs)
+            }
+        request.join()
+        libraryJob.cancel()
+        val page = if (request.isCancelled) null else request.await()
+        if (page == null) {
+            live = LiveSuggestions(items = libraryData.songsMatching(typed))
+            return@LaunchedEffect
+        }
+        shownPrefix = typed
+        val queries = page.queries.take(6)
+        val recommended = SearchRanking.clean(page.recommendedItems, showVideos)
         live = LiveSuggestions(queries, recommended)
         live = LiveSuggestions(queries, SearchRanking.popularSongsFirst(recommended, query))
     }

@@ -8,10 +8,14 @@
 package moe.rukamori.archivetune.shared.search
 
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.io.IOException
 import moe.rukamori.archivetune.innertube.SearchFilter
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SearchSuggestions
+import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.innertube.pages.SearchResult
 import moe.rukamori.archivetune.innertube.pages.SearchSummaryPage
 import kotlin.time.Clock
@@ -50,14 +54,32 @@ object YouTubeSearch {
             keep = { it.queries.isNotEmpty() || it.recommendedItems.isNotEmpty() },
         ) { YouTube.searchSuggestions(query) }
 
+    /** What can be shown for [query] while YouTube refuses searches, or null if there is nothing. */
     suspend fun fallback(query: String): SearchFallback.Results? {
         val suggestions = searchSuggestions(query).getOrNull() ?: return null
-        val page =
-            SearchFallback.artistIdFor(query, suggestions.recommendedItems)?.let { id ->
-                traffic.runUnmetered("a|${scope()}|$id", keep = { true }) { YouTube.artist(id) }.getOrNull()
-            }
+        val artistId = SearchFallback.artistIdFor(query, suggestions.recommendedItems)
+        if (artistId == null) {
+            return SearchFallback.assemble(suggestions.recommendedItems + completedItems(query, suggestions), null)
+        }
+        val page = traffic.runUnmetered("a|${scope()}|$artistId", keep = { true }) { YouTube.artist(artistId) }.getOrNull()
         return SearchFallback.assemble(suggestions.recommendedItems, page)
     }
+
+    /** Without an artist page, the items of the first completed searches make a longer list. */
+    private suspend fun completedItems(
+        query: String,
+        suggestions: SearchSuggestions,
+    ): List<YTItem> =
+        coroutineScope {
+            suggestions.queries
+                .filter { normalized(it) != normalized(query) }
+                .take(COMPLETED_QUERIES)
+                .map { completed -> async { searchSuggestions(completed).getOrNull()?.recommendedItems.orEmpty() } }
+                .awaitAll()
+                .flatten()
+        }
+
+    private const val COMPLETED_QUERIES = 3
 
     fun messageFor(error: Throwable?): String =
         when (traffic.kindOf(error)) {
