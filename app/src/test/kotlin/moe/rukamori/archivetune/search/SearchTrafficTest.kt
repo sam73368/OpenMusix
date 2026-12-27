@@ -151,4 +151,12 @@ class SearchTrafficTest {
             assertTrue(result.exceptionOrNull() is SearchTimeoutException)
             assertTrue(traffic.ask("a").isSuccess)
         }
+
+    @Test
+    fun suggestionsNeverWaitForever() =
+        runTest {
+            val traffic = traffic()
+            val result = traffic.runUnmetered<String>("a", keep = { true }) { delay(10 * 60_000L); Result.success("late") }
+            assertTrue(result.exceptionOrNull() is SearchTimeoutException)
+        }
 }

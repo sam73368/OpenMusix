@@ -18,5 +18,6 @@
     <string name="search_error_other">The search did not work. The app tries again by itself.</string>
     <string name="search_error_more">The next results did not load.</string>
     <string name="search_partial_results">YouTube has paused searches for a moment. Here are the essentials in the meantime.</string>
+    <string name="search_partial_results_slow">The network is slow. Here are the essentials in the meantime.</string>
     <string name="search_error_try_again">The search did not work.</string>
 </resources>

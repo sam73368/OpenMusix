@@ -8212,3 +8212,19 @@ Work Log:
 
 Stage Summary:
 - Checked against the live suggestions and artist endpoints while the search endpoint was refusing this machine: they keep answering. Not tested on a real TV. The exact limit Google applies is unknown.
+
+---
+Task ID: search-second-layout-28.2
+Agent: Claude
+Task: Samy: on the TV of a poorer network, the live preview shows nothing and the results page ends in an error (log of 28.0).
+
+Work Log:
+- Log: the very first search of the session was already refused, so the refusal outlasts the app's own traffic; and the fallback of 28.0 came back empty within a second.
+- Reproduced live: YouTube answers suggestions in two layouts and keeps a visitor on one (2 of 12 visitors always got `sectionListRenderer`). `core` only read the other, so those devices never had suggestions, nor a fallback. The retry added in 28.0 could not help.
+- `core`: `GetSearchSuggestionsResponse.toSearchSuggestions` reads both layouts (used by Android and iOS).
+- Slow network: suggestion requests survive the next letter, library songs after 700 ms, results page shows the fallback after 5 s and keeps waiting for the real search, suggestions bounded at 15 s.
+- Fallback without a known artist also uses the first completed searches; playing an Apple Music or Spotify result can find its song through the suggestions.
+- Failures of suggestions and of the fallback are now logged.
+
+Stage Summary:
+- The TV's own layout is inferred from the timing of its log, not read from it. Not tested on a real TV.
