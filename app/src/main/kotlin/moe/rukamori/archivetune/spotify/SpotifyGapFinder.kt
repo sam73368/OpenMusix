@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.spotify
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -168,7 +170,7 @@ class SpotifyGapFinder
         ): List<YTItem>? {
             val anonymous =
                 try {
-                    YouTube.search(query, filter, useAccountContext = false).getOrNull()?.items
+                    YouTubeSearch.search(query, filter, useAccountContext = false, priority = SearchPriority.BACKGROUND).getOrNull()?.items
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Throwable) {
@@ -176,7 +178,7 @@ class SpotifyGapFinder
                 }
             if (!anonymous.isNullOrEmpty()) return anonymous
             return try {
-                YouTube.search(query, filter).getOrNull()?.items
+                YouTubeSearch.search(query, filter, priority = SearchPriority.BACKGROUND).getOrNull()?.items
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {

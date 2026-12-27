@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.applemusic
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.rukamori.archivetune.innertube.YouTube
@@ -23,13 +24,13 @@ object AppleMusicPlaybackResolver {
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
             val searchResult =
-                YouTube
+                YouTubeSearch
                     .search(
                         query = query,
                         filter = YouTube.SearchFilter.FILTER_SONG,
                         useAccountContext = false,
                     ).getOrNull()
-                    ?: YouTube
+                    ?: YouTubeSearch
                         .search(
                             query = query,
                             filter = YouTube.SearchFilter.FILTER_SONG,

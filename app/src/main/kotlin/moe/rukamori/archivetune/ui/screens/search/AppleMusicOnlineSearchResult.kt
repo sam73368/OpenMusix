@@ -69,6 +69,7 @@ import moe.rukamori.archivetune.constants.ThumbnailCornerRadius
 import moe.rukamori.archivetune.models.toMediaMetadata
 import moe.rukamori.archivetune.playback.queues.YouTubeQueue
 import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
+import moe.rukamori.archivetune.ui.component.RetryPlaceholder
 import moe.rukamori.archivetune.ui.component.ItemThumbnail
 import moe.rukamori.archivetune.ui.component.ListItem
 import moe.rukamori.archivetune.ui.component.SearchSourcePicker
@@ -190,10 +191,9 @@ internal fun AppleMusicOnlineSearchResult(
                             .padding(top = systemBarsTopPadding + 4.dp),
                     ) {
                         header()
-                        EmptyPlaceholder(
-                            icon = R.drawable.apple_music_icon,
-                            text = state.errorMessage ?: stringResource(R.string.no_results_found),
-                            modifier = Modifier.weight(1f),
+                        RetryPlaceholder(
+                            onRetry = viewModel::retry,
+                            message = stringResource(R.string.search_error_try_again),
                         )
                     }
                 }

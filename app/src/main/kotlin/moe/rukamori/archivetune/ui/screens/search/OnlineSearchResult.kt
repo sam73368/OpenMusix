@@ -83,6 +83,9 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.LocalPlayerAwareWindowInsets
 import moe.rukamori.archivetune.LocalPlayerConnection
 import moe.rukamori.archivetune.LocalStableSystemBarsTopPadding
+import kotlinx.coroutines.delay
+import androidx.compose.material3.TextButton
+import moe.rukamori.archivetune.search.SearchFailureKind
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.SearchProvider
 import moe.rukamori.archivetune.playback.UserChosenClips
@@ -128,6 +131,36 @@ import moe.rukamori.archivetune.viewmodels.OnlineSearchViewModel
 import moe.rukamori.archivetune.viewmodels.PODCAST_SEARCH_FILTER
 
 private const val AllModeSectionLimit = 5
+private const val LoadMoreSettleMs = 120L
+
+private fun searchFailureMessage(kind: SearchFailureKind): Int =
+    when (kind) {
+        SearchFailureKind.OFFLINE -> R.string.search_error_offline
+        SearchFailureKind.BLOCKED -> R.string.search_error_blocked
+        SearchFailureKind.OTHER -> R.string.search_error_other
+    }
+
+/** Small on purpose: the results under it are usable, they are only less complete. */
+@Composable
+private fun SearchDegradedNotice(onRetry: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 12.dp, bottom = 4.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.search_partial_results),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onRetry) {
+            Text(text = stringResource(R.string.retry))
+        }
+    }
+}
 
 private data class AllModeSection(
     val summary: SearchSummary,
@@ -258,7 +291,9 @@ fun OnlineSearchResult(
                 FILTER_FEATURED_PLAYLIST,
             ).all { viewModel.viewStateMap.containsKey(it.value) }
 
-    LaunchedEffect(lazyListState) {
+    // Keyed on the page too: when a new page adds no visible row, "loading" never leaves the screen.
+    LaunchedEffect(lazyListState, itemsPage?.continuation) {
+        delay(LoadMoreSettleMs)
         snapshotFlow {
             lazyListState.layoutInfo.visibleItemsInfo.any { it.key == "loading" }
         }.collect { shouldLoadMore ->
@@ -616,6 +651,12 @@ fun OnlineSearchResult(
                 )
             }
 
+            if (viewModel.isDegraded && viewModel.allModeLoads == 0) {
+                item(key = "degraded_notice", contentType = "notice") {
+                    SearchDegradedNotice(onRetry = viewModel::retry)
+                }
+            }
+
             if (searchFilter == null) {
                 if (rowArtists.isNotEmpty()) {
                     item(key = "all_artists_header", contentType = "section_header") {
@@ -749,7 +790,7 @@ fun OnlineSearchResult(
                     }
                 }
 
-                if (allModeSections.isEmpty() && rowArtists.isEmpty() && isAllModeLoaded) {
+                if (allModeSections.isEmpty() && rowArtists.isEmpty() && isAllModeLoaded && viewModel.allModeLoads == 0) {
                     item(key = "empty_all", contentType = "empty") {
                         EmptyPlaceholder(
                             icon = R.drawable.search,
@@ -768,7 +809,10 @@ fun OnlineSearchResult(
                 if (itemsPage?.continuation != null) {
                     if (viewModel.loadMoreFailed) {
                         item(key = "load_more_error", contentType = "error") {
-                            RetryPlaceholder(onRetry = viewModel::loadMore)
+                            RetryPlaceholder(
+                                onRetry = viewModel::loadMore,
+                                message = stringResource(R.string.search_error_more),
+                            )
                         }
                     } else {
                         item(key = "loading", contentType = "loading") {
@@ -797,13 +841,16 @@ fun OnlineSearchResult(
             if (initialLoadPending) {
                 val loadFailed =
                     if (searchFilter == null) {
-                        viewModel.failedFilters.isNotEmpty()
+                        viewModel.failedFilters.isNotEmpty() && viewModel.allModeLoads == 0
                     } else {
                         searchFilter?.value?.let { it in viewModel.failedFilters } == true
                     }
                 if (loadFailed) {
                     item(key = "initial_error", contentType = "error") {
-                        RetryPlaceholder(onRetry = viewModel::retry)
+                        RetryPlaceholder(
+                            onRetry = viewModel::retry,
+                            message = stringResource(searchFailureMessage(viewModel.failureKind)),
+                        )
                     }
                 } else {
                     item(key = "initial_loading", contentType = "loading") {

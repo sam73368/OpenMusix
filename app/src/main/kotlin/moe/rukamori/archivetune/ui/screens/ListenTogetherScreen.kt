@@ -8,6 +8,7 @@
 
 package moe.rukamori.archivetune.ui.screens
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import android.graphics.BitmapFactory
 import android.content.ClipData
@@ -2034,7 +2035,7 @@ private fun SuggestSongDialog(
         results = emptyList()
         val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                YouTube.search(query, YouTube.SearchFilter.FILTER_SONG, useAccountContext = false)
+                YouTubeSearch.search(query, YouTube.SearchFilter.FILTER_SONG, useAccountContext = false)
                     .getOrNull()
                     ?.items
                     ?.filterIsInstance<SongItem>()

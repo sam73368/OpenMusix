@@ -13,4 +13,10 @@
     <string name="search_type_episode">Épisode</string>
     <string name="search_radio">Radio</string>
     <string name="search_pause">Pause</string>
+    <string name="search_error_offline">Pas de connexion. La recherche reprend toute seule dès que le réseau répond.</string>
+    <string name="search_error_blocked">YouTube a mis en pause les recherches de ce réseau pour un moment. L\'app réessaie toute seule.</string>
+    <string name="search_error_other">La recherche n\'a pas fonctionné. L\'app réessaie toute seule.</string>
+    <string name="search_error_more">La suite des résultats n\'a pas chargé.</string>
+    <string name="search_partial_results">YouTube a mis les recherches en pause pour un moment. Voici l\'essentiel en attendant.</string>
+    <string name="search_error_try_again">La recherche n\'a pas fonctionné.</string>
 </resources>

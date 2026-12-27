@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.utils
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
@@ -182,8 +184,8 @@ object SongVersions {
         val artist = song.artists.firstOrNull()?.name.orEmpty()
         val results =
             lookupPermits.withPermit {
-                YouTube
-                    .search("${song.title} $artist".trim(), YouTube.SearchFilter.FILTER_SONG)
+                YouTubeSearch
+                    .search("${song.title} $artist".trim(), YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.BACKGROUND)
                     .getOrNull()
                     ?.items
                     ?.filterIsInstance<SongItem>()

@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.ContentResolver
 import moe.rukamori.archivetune.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.radio.isRadioMediaId
@@ -2845,7 +2846,7 @@ class MediaLibrarySessionCallback
             val wantedArtist = TrackMatching.normalize(artistName)
 
             suspend fun albumsFor(query: String): List<AlbumItem> =
-                YouTube
+                YouTubeSearch
                     .search(query, YouTube.SearchFilter.FILTER_ALBUM)
                     .getOrNull()
                     ?.items
@@ -2965,7 +2966,7 @@ class MediaLibrarySessionCallback
             val wantedArtist = TrackMatching.normalize(artistName)
             val query = listOf(albumName, artistName).filter(String::isNotBlank).joinToString(" ")
             val songs =
-                YouTube
+                YouTubeSearch
                     .search(query, YouTube.SearchFilter.FILTER_SONG)
                     .getOrNull()
                     ?.items
@@ -2999,7 +3000,7 @@ class MediaLibrarySessionCallback
             if (!allowed || query.isBlank() || previewSize <= 0) return emptyList()
             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
             val hideVideo = context.dataStore.get(HideVideoKey, true)
-            return YouTube
+            return YouTubeSearch
                 .search(query, YouTube.SearchFilter.FILTER_SONG)
                 .getOrNull()
                 ?.items

@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -482,11 +484,12 @@ class LocalPlaylistViewModel
                 val searchFilter = YouTube.SearchFilter.FILTER_SONG
 
                 val result =
-                    YouTube
+                    YouTubeSearch
                         .search(
                             query = currentQuery.query,
                             filter = searchFilter,
                             useAccountContext = false,
+                            priority = SearchPriority.BACKGROUND,
                         ).getOrNull()
                         ?: return
 
@@ -536,10 +539,11 @@ class LocalPlaylistViewModel
         private suspend fun loadMoreFromContinuation(continuation: String) {
             try {
                 val result =
-                    YouTube
+                    YouTubeSearch
                         .searchContinuation(
                             continuation = continuation,
                             useAccountContext = false,
+                            priority = SearchPriority.BACKGROUND,
                         ).getOrNull()
                         ?: return
 

@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.catalog
 
+import moe.rukamori.archivetune.shared.search.SearchPriority
+import moe.rukamori.archivetune.shared.search.YouTubeSearch
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -15,7 +17,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.rukamori.archivetune.innertube.SearchFilter
-import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 
@@ -181,8 +182,8 @@ object SongVersions {
         val artist = song.artists.firstOrNull()?.name.orEmpty()
         val results =
             lookupPermits.withPermit {
-                YouTube
-                    .search("${song.title} $artist".trim(), SearchFilter.FILTER_SONG)
+                YouTubeSearch
+                    .search("${song.title} $artist".trim(), SearchFilter.FILTER_SONG, priority = SearchPriority.BACKGROUND)
                     .getOrNull()
                     ?.items
                     ?.filterIsInstance<SongItem>()

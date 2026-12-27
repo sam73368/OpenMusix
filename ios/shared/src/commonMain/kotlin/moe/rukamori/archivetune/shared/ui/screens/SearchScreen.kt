@@ -63,9 +63,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.SearchFilter
 import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.shared.search.SearchFallback
+import moe.rukamori.archivetune.shared.search.YouTubeSearch
 import moe.rukamori.archivetune.innertube.models.AlbumItem
 import moe.rukamori.archivetune.innertube.models.AlbumReleaseType
 import moe.rukamori.archivetune.innertube.models.ArtistItem
@@ -121,10 +124,12 @@ private sealed interface SearchState {
 
     data class All(
         val results: AllResults,
+        val degraded: Boolean = false,
     ) : SearchState
 
     data class Items(
         val items: List<YTItem>,
+        val degraded: Boolean = false,
     ) : SearchState
 
     data class OnSoundCloud(
@@ -141,6 +146,8 @@ private data class LiveSuggestions(
     val items: List<YTItem> = emptyList(),
 )
 
+private val SEARCH_RETRY_DELAYS_MS = listOf(4_000L, 15_000L, 45_000L)
+
 private val ALL_FILTERS =
     listOf(
         "Titres" to SearchFilter.FILTER_SONG,
@@ -156,17 +163,21 @@ private suspend fun loadAll(
     showVideos: Boolean,
 ): SearchState =
     coroutineScope {
-        val suggested = async { YouTube.searchSuggestions(query).getOrNull()?.recommendedItems.orEmpty().filterIsInstance<ArtistItem>() }
-        val summary = async { YouTube.searchSummary(query) }
+        val suggested = async { YouTubeSearch.searchSuggestions(query).getOrNull()?.recommendedItems.orEmpty().filterIsInstance<ArtistItem>() }
+        val summary = async { YouTubeSearch.searchSummary(query) }
         val filtered =
             ALL_FILTERS
                 .filter { (_, filter) -> showVideos || filter != SearchFilter.FILTER_VIDEO }
-                .map { (title, filter) -> async { Triple(title, filter, YouTube.search(query, filter)) } }
+                .map { (title, filter) -> async { Triple(title, filter, YouTubeSearch.search(query, filter)) } }
         val summaryResult = summary.await()
         val sections = filtered.awaitAll()
         if (summaryResult.isFailure && sections.all { it.third.isFailure }) {
-            val error = summaryResult.exceptionOrNull()
-            return@coroutineScope SearchState.Error(error?.message ?: error.toString())
+            val fallback = YouTubeSearch.fallback(query)?.let { fallbackSections(it, showVideos) }
+            if (fallback != null) {
+                val results = SearchRanking.buildAll(fallback.first, fallback.second, query)
+                return@coroutineScope SearchState.All(results, degraded = true)
+            }
+            return@coroutineScope SearchState.Error(YouTubeSearch.messageFor(summaryResult.exceptionOrNull()))
         }
         val top =
             SearchRanking.cleanSongs(
@@ -180,6 +191,32 @@ private suspend fun loadAll(
                 SearchSection(title, cleaned)
             }
         SearchState.All(SearchRanking.buildAll(top, lists, query))
+    }
+
+/** What the suggestions and the artist page give while YouTube refuses searches. */
+private suspend fun fallbackSections(
+    found: SearchFallback.Results,
+    showVideos: Boolean,
+): Pair<List<YTItem>, List<SearchSection>> =
+    SearchRanking.cleanSongs(found.top, showVideos) to
+        listOf(
+            SearchSection("Titres", SearchRanking.cleanSongs(found.songs, showVideos)),
+            SearchSection("Albums", SearchRanking.clean(found.albums, showVideos)),
+            SearchSection("Artistes", found.artists),
+            SearchSection("Playlists", found.playlists),
+        ).filter { it.items.isNotEmpty() }
+
+private suspend fun fallbackItems(
+    found: SearchFallback.Results,
+    tab: SearchTab,
+    showVideos: Boolean,
+): List<YTItem> =
+    when (tab) {
+        SearchTab.SONGS -> SearchRanking.cleanSongs(found.songs, showVideos)
+        SearchTab.ALBUMS -> SearchRanking.clean(found.albums, showVideos)
+        SearchTab.ARTISTS -> found.artists
+        SearchTab.COMMUNITY -> found.playlists
+        else -> emptyList()
     }
 
 private suspend fun loadTab(
@@ -197,8 +234,13 @@ private suspend fun loadTab(
         }
     }
     val filter = tab.filter ?: return loadAll(query, showVideos)
-    val result = YouTube.search(query, filter)
-    val items = result.getOrNull()?.items ?: return SearchState.Error(result.exceptionOrNull()?.message ?: "Erreur de recherche")
+    val result = YouTubeSearch.search(query, filter)
+    val items =
+        result.getOrNull()?.items ?: run {
+            val fallback = YouTubeSearch.fallback(query)?.let { fallbackItems(it, tab, showVideos) }.orEmpty()
+            if (fallback.isNotEmpty()) return SearchState.Items(fallback, degraded = true)
+            return SearchState.Error(YouTubeSearch.messageFor(result.exceptionOrNull()))
+        }
     val cleaned =
         when (tab) {
             SearchTab.SONGS -> SearchRanking.cleanSongs(items, showVideos)
@@ -247,7 +289,7 @@ fun SearchScreen(
             return@LaunchedEffect
         }
         delay(250)
-        val page = YouTube.searchSuggestions(query).getOrNull()
+        val page = YouTubeSearch.searchSuggestions(query).getOrNull()
         val queries = page?.queries.orEmpty().take(6)
         val recommended = SearchRanking.clean(page?.recommendedItems.orEmpty(), showVideos)
         live = LiveSuggestions(queries, recommended)
@@ -260,7 +302,16 @@ fun SearchScreen(
             return@LaunchedEffect
         }
         state = SearchState.Loading
-        state = loadTab(submitted, tab, showVideos)
+        for (waitMs in SEARCH_RETRY_DELAYS_MS) {
+            val loaded = loadTab(submitted, tab, showVideos)
+            // A search replaced by a newer one must not write over it.
+            ensureActive()
+            state = loaded
+            if (loaded !is SearchState.Error) return@LaunchedEffect
+            // An error page with nothing on it tries again by itself.
+            delay(waitMs)
+        }
+        state = loadTab(submitted, tab, showVideos).also { ensureActive() }
     }
 
     fun submit(text: String) {
@@ -413,6 +464,20 @@ fun SearchScreen(
                         player = player,
                         currentId = currentId,
                     )
+                }
+                val degraded = (state as? SearchState.All)?.degraded ?: (state as? SearchState.Items)?.degraded ?: false
+                if (degraded) {
+                    item(key = "degraded") {
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "YouTube a mis les recherches en pause pour un moment. Voici l'essentiel en attendant.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { retry++ }) { Text("Réessayer") }
+                        }
+                    }
                 }
                 when (val current = state) {
                     SearchState.Idle -> Unit

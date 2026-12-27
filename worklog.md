@@ -8198,3 +8198,17 @@ Work Log:
 - `CarAudioRoute`: while projecting, the default route is selected instead (Bluetooth audio off while this app plays), given back when Android Auto ends or if the sound lands on the phone's speaker.
 - New log lines: `car route: output=` and `car focus lost: output=` (25 Android Auto, 8 Bluetooth, 2 phone speaker).
 Stage Summary: version 27.4, notes in release-notes/27.4.md. Not tested in a car.
+
+---
+Task ID: search-reliability-28.0
+Agent: Claude
+Task: Samy: search on TV and phone sometimes shows "Erreur inconnue" (log of a search for "Mario Pelchat"); fix and audit the whole search.
+
+Work Log:
+- Log: all searches of the results page answered 403 with Google's "automated queries" page. One typed query cost up to 9 searches per letter, and a results page 6 searches plus dozens of album-version and Spotify lookups.
+- New `search/` package (`SearchTraffic`, `YouTubeSearch`, `SearchFallback`), all callers moved to it, iOS twin in `shared/search`.
+- Results page: steps instead of a burst, refinements after display, clear messages, automatic retries, partial results during a refusal, next-page loading no longer stuck.
+- Also fixed: suggestions failing about one time in eight on an unknown answer layout (asked again), a null stored in a ConcurrentHashMap on the Last.fm page, iOS search errors of a replaced search shown over the new one, Spotify and Apple Music search errors without a retry button.
+
+Stage Summary:
+- Checked against the live suggestions and artist endpoints while the search endpoint was refusing this machine: they keep answering. Not tested on a real TV. The exact limit Google applies is unknown.

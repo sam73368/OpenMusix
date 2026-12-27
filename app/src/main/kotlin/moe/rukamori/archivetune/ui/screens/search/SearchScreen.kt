@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.ui.screens.search
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import moe.rukamori.archivetune.ui.tv.tvBackButtonFocus
 import moe.rukamori.archivetune.ui.tv.tvFocusRing
 import moe.rukamori.archivetune.ui.tv.tvFocusTracker
@@ -28,7 +30,6 @@ import moe.rukamori.archivetune.ui.component.glassSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.material3.HorizontalDivider
@@ -160,8 +161,10 @@ private val SearchHorizontalPadding = 24.dp
 private const val RecentsHeightFraction = 0.55f
 private val LiveChromeReserve = 84.dp
 private const val LiveArtistLimit = 10
-private const val LiveSongRefineCount = 6
-private const val LiveRefineWaitMs = 2_000L
+private const val LiveSongRefineCount = 3
+private const val LiveSearchMinLength = 2
+private const val LiveSearchPauseMs = 350L
+private const val LiveRefinePauseMs = 900L
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -395,20 +398,21 @@ internal fun rememberLiveSearchResults(
         }
         liveLoading = true
         try {
-            loadLiveResults(
-                query = query,
-                provider = provider,
-                hideExplicit = hideExplicit,
-                hideVideo = hideVideo,
-                database = database,
-                isCurrent = { currentQuery.trim() == query },
-                currentArtists = { liveArtists },
-                currentSongs = { liveSongs },
-                publishSuggestions = { liveSuggestions = it },
-                publishArtists = { liveArtists = it },
-                publishSongs = { liveSongs = it },
-            )
-            if (currentQuery.trim() == query) {
+            val complete =
+                loadLiveResults(
+                    query = query,
+                    provider = provider,
+                    hideExplicit = hideExplicit,
+                    hideVideo = hideVideo,
+                    database = database,
+                    isCurrent = { currentQuery.trim() == query },
+                    currentArtists = { liveArtists },
+                    currentSongs = { liveSongs },
+                    publishSuggestions = { liveSuggestions = it },
+                    publishArtists = { liveArtists = it },
+                    publishSongs = { liveSongs = it },
+                )
+            if (complete && currentQuery.trim() == query) {
                 LiveSearchCache.put(cacheKey, LiveSearchResults(liveSuggestions, liveArtists, liveSongs))
             }
         } finally {
@@ -419,6 +423,7 @@ internal fun rememberLiveSearchResults(
     return LiveSearchResults(liveSuggestions, liveArtists, liveSongs, liveLoading)
 }
 
+/** Returns true when every search answered, so the result may be remembered. */
 private suspend fun loadLiveResults(
     query: String,
     provider: SearchProvider,
@@ -431,20 +436,20 @@ private suspend fun loadLiveResults(
     publishSuggestions: (SearchSuggestions) -> Unit,
     publishArtists: (List<ArtistItem>) -> Unit,
     publishSongs: (List<SongItem>) -> Unit,
-) {
+): Boolean {
     delay(250)
-    if (!isCurrent()) return
+    if (!isCurrent()) return false
 
     val plexArtists = plexArtistsMatching(database, query)
 
-    val suggestionPage = YouTube.searchSuggestions(query).getOrNull()
+    val suggestionPage = YouTubeSearch.searchSuggestions(query).getOrNull()
     val recommended =
         suggestionPage
             ?.recommendedItems
             .orEmpty()
             .filterExplicit(hideExplicit)
             .filterVideo(hideVideo)
-    if (!isCurrent()) return
+    if (!isCurrent()) return false
     suggestionPage?.let { page ->
         publishSuggestions(SearchSuggestions(queries = page.queries, recommendedItems = recommended))
     }
@@ -470,28 +475,23 @@ private suspend fun loadLiveResults(
             },
         )
     }
-    if (!isYouTubeSearch) return
+    if (!isYouTubeSearch) return suggestionPage != null
 
-    coroutineScope {
-        val completedQuery =
-            suggestionPage
-                ?.queries
-                ?.firstOrNull()
-                ?.trim()
-                ?.takeIf { it.length > query.length && it.startsWith(query, ignoreCase = true) }
-        val completedArtistsJob =
+    // The suggestions above answer every letter. The heavier searches wait for a pause in the typing.
+    if (query.length < LiveSearchMinLength) {
+        publishArtists(withContext(Dispatchers.Default) { recommendedArtists.rankedForQuery(query) })
+        publishSongs(recommendedSongs)
+        return suggestionPage != null
+    }
+    delay(LiveSearchPauseMs)
+    if (!isCurrent()) return false
+
+    return coroutineScope {
+        val artistsJob =
             async {
-                completedQuery
-                    ?.let { YouTube.search(it, YouTube.SearchFilter.FILTER_ARTIST).getOrNull() }
-                    ?.items
-                    ?.filterIsInstance<ArtistItem>()
-                    ?.take(3)
-                    .orEmpty()
-            }
-        val exactArtistsJob =
-            async {
-                YouTube
-                    .search(query, YouTube.SearchFilter.FILTER_ARTIST)
+                if (recommendedArtists.isNotEmpty()) return@async emptyList()
+                YouTubeSearch
+                    .search(query, YouTube.SearchFilter.FILTER_ARTIST, priority = SearchPriority.LIVE)
                     .getOrNull()
                     ?.items
                     ?.filterIsInstance<ArtistItem>()
@@ -500,17 +500,16 @@ private suspend fun loadLiveResults(
             }
         val songsJob =
             async {
-                YouTube
-                    .search(query, YouTube.SearchFilter.FILTER_SONG)
+                YouTubeSearch
+                    .search(query, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.LIVE)
                     .getOrNull()
                     ?.items
                     ?.filterIsInstance<SongItem>()
                     ?.filterExplicit(hideExplicit)
                     ?.filterVideo(hideVideo)
-                    .orEmpty()
             }
 
-        val foundArtists = recommendedArtists + completedArtistsJob.await() + exactArtistsJob.await()
+        val foundArtists = recommendedArtists + artistsJob.await()
         val artists =
             withContext(Dispatchers.Default) {
                 foundArtists
@@ -519,11 +518,12 @@ private suspend fun loadLiveResults(
                     .rankedForQuery(query)
                     .take(LiveArtistLimit)
             }
-        if (!isCurrent()) return@coroutineScope
+        if (!isCurrent()) return@coroutineScope false
         if (artists.map { it.id } != currentArtists().map { it.id }) publishArtists(artists)
 
-        val foundSongs = songsJob.await() + recommendedSongs
-        if (!isCurrent()) return@coroutineScope
+        val searchedSongs = songsJob.await()
+        val foundSongs = searchedSongs.orEmpty() + recommendedSongs
+        if (!isCurrent()) return@coroutineScope false
         val ranked =
             withContext(Dispatchers.Default) {
                 foundSongs
@@ -533,26 +533,22 @@ private suspend fun loadLiveResults(
                     .let { SongVersions.sortByPopularity(it, query) }
             }
 
-        suspend fun refine(): List<SongItem> =
-            withContext(Dispatchers.Default) {
-                val refined =
-                    SongVersions.preferAlbumVersions(ranked.take(LiveSongRefineCount), maxLookups = LiveSongRefineCount) +
-                        ranked.drop(LiveSongRefineCount)
-                SongVersions.sortByPopularity(SongVersions.mergeSameSongs(refined).dropSingleTwins(), query)
-            }
-
         fun publish(result: List<SongItem>) {
             if (isCurrent() && result.map { it.id } != currentSongs().map { it.id }) publishSongs(result)
         }
 
-        val quick = withTimeoutOrNull(LiveRefineWaitMs) { refine() }
-        if (quick != null) {
-            publish(quick)
-        } else {
-            publish(ranked)
-            publish(refine())
-        }
-        Unit
+        publish(ranked)
+        delay(LiveRefinePauseMs)
+        val refined =
+            withContext(Dispatchers.Default) {
+                val head = SongVersions.preferAlbumVersions(ranked.take(LiveSongRefineCount), maxLookups = LiveSongRefineCount)
+                SongVersions.sortByPopularity(
+                    SongVersions.mergeSameSongs(head + ranked.drop(LiveSongRefineCount)).dropSingleTwins(),
+                    query,
+                )
+            }
+        publish(refined)
+        searchedSongs != null
     }
 }
 

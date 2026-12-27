@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -287,10 +289,9 @@ private suspend fun searchYtForLastFmTrack(title: String, artist: String?): Song
     }
     val term = listOfNotNull(artist?.takeIf(String::isNotBlank), title).joinToString(" ")
     Timber.d("searchYt query: \"%s\" (key=%s)", term, cacheKey)
-    val searchResult = YouTube.search(term, YouTube.SearchFilter.FILTER_SONG).getOrNull()
+    val searchResult = YouTubeSearch.search(term, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.BACKGROUND).getOrNull()
     if (searchResult == null) {
         Timber.w("searchYt no result for: \"%s\"", term)
-        ytSearchCache[cacheKey] = null
         return null
     }
     val first = findFirstSongItem(searchResult)
@@ -2142,7 +2143,7 @@ private suspend fun resolveYtThumbnail(title: String, artist: String?): String? 
     val term = listOfNotNull(artist?.takeIf(String::isNotBlank), title).joinToString(" ")
 
     val searchResult =
-        YouTube.search(term, YouTube.SearchFilter.FILTER_SONG).getOrNull()
+        YouTubeSearch.search(term, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.BACKGROUND).getOrNull()
             ?: return null
     val first = findFirstSongItem(searchResult) ?: return null
     val videoId = first.id
@@ -2162,7 +2163,7 @@ private fun findFirstArtistItem(result: SearchResult): ArtistItem? {
 
 private suspend fun resolveArtistImage(artistName: String): String? {
     if (artistName.isBlank()) return null
-    val searchResult = YouTube.search(artistName, YouTube.SearchFilter.FILTER_ARTIST).getOrNull()
+    val searchResult = YouTubeSearch.search(artistName, YouTube.SearchFilter.FILTER_ARTIST, priority = SearchPriority.BACKGROUND).getOrNull()
         ?: return null
     val firstArtist = findFirstArtistItem(searchResult)
     return firstArtist?.thumbnail?.takeIf(String::isNotBlank)

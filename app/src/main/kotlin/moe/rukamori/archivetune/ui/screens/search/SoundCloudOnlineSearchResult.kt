@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.search
 
+import moe.rukamori.archivetune.search.YouTubeSearch
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -587,7 +588,7 @@ private suspend fun resolveSoundCloudTrackToMetadata(
 ): MediaMetadata? {
     val query = listOf(track.artist, track.title).filter { it.isNotBlank() }.joinToString(" ")
     val result =
-        moe.rukamori.archivetune.innertube.YouTube.search(
+        YouTubeSearch.search(
             query,
             moe.rukamori.archivetune.innertube.YouTube.SearchFilter.FILTER_SONG,
             useAccountContext = false,

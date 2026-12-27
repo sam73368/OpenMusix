@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.ui.menu
 
+import moe.rukamori.archivetune.search.SearchPriority
+import moe.rukamori.archivetune.search.YouTubeSearch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -174,7 +176,7 @@ fun AddToPlaylistDialogOnline(
 
                                 var success = false
                                 try {
-                                    val result = YouTube.search(query, YouTube.SearchFilter.FILTER_SONG)
+                                    val result = YouTubeSearch.search(query, YouTube.SearchFilter.FILTER_SONG, priority = SearchPriority.IMPORT)
                                     result
                                         .onSuccess { search ->
                                             val firstSong = search.items.distinctBy { it.id }.firstOrNull() as? SongItem
