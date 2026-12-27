@@ -18,6 +18,7 @@ import moe.rukamori.archivetune.utils.AlbumKindCatalog
 /**
  * Results for when YouTube refuses searches: the suggestions and the artist pages keep working,
  * and together they hold the songs, albums and playlists people usually look for.
+ * On Android, songs of the library complete them.
  */
 object SearchFallback {
     data class Results(

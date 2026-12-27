@@ -10,7 +10,6 @@ package moe.rukamori.archivetune.applemusic
 import moe.rukamori.archivetune.search.YouTubeSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.SongItem
 import kotlin.math.abs
 
@@ -23,24 +22,10 @@ object AppleMusicPlaybackResolver {
                 listOf(track.artist, track.title)
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
-            val searchResult =
-                YouTubeSearch
-                    .search(
-                        query = query,
-                        filter = YouTube.SearchFilter.FILTER_SONG,
-                        useAccountContext = false,
-                    ).getOrNull()
-                    ?: YouTubeSearch
-                        .search(
-                            query = query,
-                            filter = YouTube.SearchFilter.FILTER_SONG,
-                        ).getOrNull()
-                    ?: return@withContext null
-
             val candidates =
-                searchResult.items
-                    .filterIsInstance<SongItem>()
-                    .distinctBy { it.id }
+                YouTubeSearch
+                    .findSongs(query, useAccountContext = false)
+                    .ifEmpty { YouTubeSearch.findSongs(query) }
             if (candidates.isEmpty()) return@withContext null
 
             candidates

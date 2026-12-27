@@ -142,7 +142,10 @@ private fun searchFailureMessage(kind: SearchFailureKind): Int =
 
 /** Small on purpose: the results under it are usable, they are only less complete. */
 @Composable
-private fun SearchDegradedNotice(onRetry: () -> Unit) {
+private fun SearchDegradedNotice(
+    kind: SearchFailureKind,
+    onRetry: () -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
@@ -151,7 +154,10 @@ private fun SearchDegradedNotice(onRetry: () -> Unit) {
                 .padding(start = 20.dp, end = 12.dp, bottom = 4.dp),
     ) {
         Text(
-            text = stringResource(R.string.search_partial_results),
+            text =
+                stringResource(
+                    if (kind == SearchFailureKind.OFFLINE) R.string.search_partial_results_slow else R.string.search_partial_results,
+                ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
@@ -653,7 +659,7 @@ fun OnlineSearchResult(
 
             if (viewModel.isDegraded && viewModel.allModeLoads == 0) {
                 item(key = "degraded_notice", contentType = "notice") {
-                    SearchDegradedNotice(onRetry = viewModel::retry)
+                    SearchDegradedNotice(kind = viewModel.failureKind, onRetry = viewModel::retry)
                 }
             }
 

@@ -351,7 +351,14 @@ private suspend inline fun <reified T : YTItem> searchYouTubeCatalog(
     }.getOrNull()
     anonymous?.items?.filterIsInstance<T>()?.firstOrNull()?.let { return it }
     val fallback = runCatching { YouTubeSearch.search(query, filter).getOrNull() }.getOrNull()
-    return fallback?.items?.filterIsInstance<T>()?.firstOrNull()
+    fallback?.items?.filterIsInstance<T>()?.firstOrNull()?.let { return it }
+    // Suggestions still answer while YouTube refuses searches.
+    return YouTubeSearch
+        .searchSuggestions(query)
+        .getOrNull()
+        ?.recommendedItems
+        ?.filterIsInstance<T>()
+        ?.firstOrNull()
 }
 
 @Composable

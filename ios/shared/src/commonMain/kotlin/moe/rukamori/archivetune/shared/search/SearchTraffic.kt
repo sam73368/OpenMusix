@@ -120,8 +120,8 @@ class SearchTraffic(
 
     /**
      * For the suggestions endpoint: remembered and sent once, but outside the search budget because
-     * a refusal of searches does not touch it. YouTube sometimes answers in a layout the parser does
-     * not know, and the next answer is fine again, hence the attempts.
+     * a refusal of searches does not touch it. Bounded, because nothing else is on screen while the
+     * person waits for it.
      */
     suspend fun <T : Any> runUnmetered(
         key: String,
@@ -131,7 +131,9 @@ class SearchTraffic(
         cached<T>(key, FRESH_MS)?.let { return Result.success(it) }
         return gated(key) {
             cached<T>(key, FRESH_MS)?.let { return@gated Result.success(it) }
-            val result = attempt(fetch, retries = 2, retryDelayMs = 120L)
+            val result =
+                withTimeoutOrNull(UNMETERED_TIMEOUT_MS) { attempt(fetch, retryDelayMs = 300L) }
+                    ?: Result.failure(SearchTimeoutException())
             currentCoroutineContext().ensureActive()
             result.onSuccess { if (keep(it)) store(key, it) }
             result.fold(onSuccess = { result }, onFailure = { staleOr(key, it) })
@@ -286,6 +288,7 @@ class SearchTraffic(
         private const val FORGET_STRIKES_MS = 60 * 60_000L
         private const val IMPORT_PATIENCE_MS = 5 * 60_000L
         private const val USER_TIMEOUT_MS = 20_000L
+        private const val UNMETERED_TIMEOUT_MS = 15_000L
         private const val MIN_WAIT_MS = 50L
         private const val MAX_ENTRIES = 80
 
