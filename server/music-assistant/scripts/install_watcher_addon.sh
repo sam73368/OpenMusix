@@ -17,10 +17,10 @@
 set -eu
 
 REPO_OWNER="sam73368"
-REPO_NAME="ArchiveTune"
+REPO_NAME="OpenMusix"
 SOURCE_SUBDIR="server/music-assistant"
 ADDON_SLUG="archivetune_ma_watcher"
-ADDON_FILES="addon/config.yaml addon/build.yaml addon/Dockerfile addon/run.sh addon/watcher_lib.sh addon/translations/en.yaml"
+ADDON_FILES="addon/config.yaml addon/Dockerfile addon/run.sh addon/watcher_lib.sh addon/translations/en.yaml"
 PROVIDER_FILES="__init__.py manifest.json setup_flow.py strings.json icon.svg icon_monochrome.svg"
 
 REF="main"

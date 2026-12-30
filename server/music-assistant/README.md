@@ -33,7 +33,7 @@ Il ne gère pas : bibliothèque personnelle, playlists, podcasts, recommandation
 2. Lance :
 
    ```
-   curl -fsSL https://raw.githubusercontent.com/sam73368/ArchiveTune/main/server/music-assistant/scripts/install_watcher_addon.sh | sh
+   curl -fsSL https://raw.githubusercontent.com/sam73368/OpenMusix/main/server/music-assistant/scripts/install_watcher_addon.sh | sh
    ```
 
    Le script crée l'add-on local **ArchiveTune Provider Watcher**, puis essaie de l'installer, de désactiver son mode protégé et de le démarrer avec la commande `ha`. S'il n'y arrive pas, il affiche les 4 gestes à faire à la main (Boutique d'add-ons → Rechercher les mises à jour → Installer → Mode protégé désactivé → Démarrer).

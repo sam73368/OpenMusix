@@ -17,7 +17,7 @@
 set -eu
 
 REPO_OWNER="sam73368"
-REPO_NAME="ArchiveTune"
+REPO_NAME="OpenMusix"
 PROVIDER_DIR="archivetune"
 SOURCE_SUBDIR="server/music-assistant/archivetune"
 FILES="__init__.py manifest.json setup_flow.py strings.json icon.svg icon_monochrome.svg"
