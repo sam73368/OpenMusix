@@ -5,7 +5,7 @@ FILES="__init__.py manifest.json setup_flow.py strings.json icon.svg icon_monoch
 MA_NAME_RE='^(addon|app)_[0-9a-f]+_music_assistant(_beta|_nightly|_dev)?$'
 
 REPO_OWNER="${REPO_OWNER:-sam73368}"
-REPO_NAME="${REPO_NAME:-ArchiveTune}"
+REPO_NAME="${REPO_NAME:-OpenMusix}"
 REF="${REF:-main}"
 BUNDLED="${BUNDLED:-/provider/archivetune}"
 CACHE="${CACHE:-/data/archivetune}"

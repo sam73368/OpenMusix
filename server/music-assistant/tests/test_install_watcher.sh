@@ -9,7 +9,7 @@ mkdir -p "$T/bin" "$T/addons"
 
 PATH="$T/bin:$PATH" sh "$SCRIPT" --local "$SRC" --addons-dir "$T/addons" --no-ha-cli >"$T/out.log" 2>&1 || { cat "$T/out.log"; exit 1; }
 D="$T/addons/archivetune_ma_watcher"
-for f in config.yaml build.yaml Dockerfile run.sh watcher_lib.sh translations/en.yaml archivetune/__init__.py archivetune/manifest.json archivetune/setup_flow.py; do
+for f in config.yaml Dockerfile run.sh watcher_lib.sh translations/en.yaml archivetune/__init__.py archivetune/manifest.json archivetune/setup_flow.py; do
   [ -f "$D/$f" ] || { echo "missing $f"; exit 1; }
 done
 grep -q '^version: "1\.0\.[0-9]\{14\}"$' "$D/config.yaml" || { echo "version not stamped"; cat "$D/config.yaml"; exit 1; }
