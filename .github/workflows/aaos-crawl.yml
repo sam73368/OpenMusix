@@ -18,11 +18,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  crawl:
+  apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env:
-      ANDROID_AVD_HOME: /home/runner/.android/avd
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,11 +54,32 @@ jobs:
           PULL_REQUEST: "true"
           FORK_OPTIMIZED_BUILD: "true"
 
-      - name: Free disk space
-        run: |
-          ./gradlew --stop || true
-          rm -rf app/build */build build .gradle || true
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk /usr/share/swift || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aaos-crawl-apk
+          path: automotive.apk
+          retention-days: 3
+
+  crawl:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - android: android-33
+            gpu: swiftshader_indirect
+          - android: android-34
+            gpu: swangle_indirect
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: aaos-crawl-apk
 
       - name: Enable KVM
         run: |
@@ -74,19 +93,19 @@ jobs:
           set -euo pipefail
           BIN="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$BIN/sdkmanager" --list 2>/dev/null | grep -o 'system-images;[^ ]*automotive[^ ]*x86_64' | sort -u | tee images.txt
-          IMAGE="$(grep -E 'android-3[2-4]' images.txt | grep -v playstore | sort -V | tail -n 1 || true)"
-          [ -n "$IMAGE" ] || IMAGE="$(sort -V images.txt | tail -n 1)"
+          IMAGE="$(grep -E '${{ matrix.android }}' images.txt | grep -v playstore | sort -V | tail -n 1)"
           echo "::notice::car image $IMAGE (available: $(tr '\n' ' ' < images.txt))"
           mkdir -p "$ANDROID_AVD_HOME"
           (yes || true) | "$BIN/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
           echo no | "$BIN/avdmanager" create avd -n car -k "$IMAGE" --device automotive_1024p_landscape
 
       - name: Crawl
+        timeout-minutes: 20
         shell: bash
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          "$ANDROID_HOME/emulator/emulator" -avd car -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 > emulator.log 2>&1 &
-          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 3; done' || { tail -30 emulator.log; exit 1; }
+          "$ANDROID_HOME/emulator/emulator" -avd car -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot -memory 4096 > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 3; done' || { tail -30 emulator.log; exit 1; }
           sleep 30
           adb install -r -g automotive.apk || adb install -r automotive.apk
           python3 scripts/aaos_crawl.py
@@ -95,7 +114,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: aaos-crawl
+          name: aaos-crawl-${{ matrix.android }}
           path: |
             crawl-out
             emulator.log
@@ -107,11 +126,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          sudo apt-get install -y -qq imagemagick >/dev/null || true
+          pip install -q --break-system-packages pillow || true
           git clone -q --depth 1 -b "$GITHUB_HEAD_REF" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/branch
-          rm -rf /tmp/branch/aaos-shots && mkdir -p /tmp/branch/aaos-shots
-          for f in crawl-out/*.png; do convert "$f" -quality 80 "/tmp/branch/aaos-shots/$(basename "${f%.png}").jpg" || true; done
-          cp crawl-out/*.txt images.txt /tmp/branch/aaos-shots/ || true
-          tail -c 20000 emulator.log > /tmp/branch/aaos-shots/emulator.txt || true
-          tail -c 20000 build.log > /tmp/branch/aaos-shots/build.txt || true
-          cd /tmp/branch && git add -A && git -c user.name=aaos-crawl -c user.email=aaos-crawl@users.noreply.github.com commit -qm "aaos shots" && git push -q
+          D="/tmp/branch/aaos-shots/${{ matrix.android }}"
+          rm -rf "$D" && mkdir -p "$D"
+          python3 -c "import glob,os,sys;from PIL import Image;[Image.open(f).convert('RGB').save(os.path.join(sys.argv[1],os.path.basename(f)[:-4]+'.jpg'),quality=80) for f in sorted(glob.glob('crawl-out/*.png')) if os.path.getsize(f)]" "$D" || true
+          cp crawl-out/*.txt "$D/" || true
+          tail -c 20000 emulator.log > "$D/emulator.txt" || true
+          cd /tmp/branch && git add -A && git -c user.name=aaos-crawl -c user.email=aaos-crawl@users.noreply.github.com commit -qm "aaos shots"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; done

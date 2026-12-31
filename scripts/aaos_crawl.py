@@ -17,9 +17,17 @@ def log(line):
     report.flush()
 
 
+def adb(*args, timeout=40):
+    """A stuck emulator must end the crawl with what it already has, not hang the job."""
+    try:
+        return subprocess.run(["adb", *args], capture_output=True, timeout=timeout).stdout
+    except subprocess.TimeoutExpired:
+        log(f"  TIMEOUT adb {' '.join(args)[:80]}")
+        return b""
+
+
 def sh(*args):
-    r = subprocess.run(["adb", "shell", *args], capture_output=True, text=True, timeout=90)
-    return (r.stdout + r.stderr).strip()
+    return adb("shell", *args, "2>&1").decode(errors="replace").strip()
 
 
 def nodes():
@@ -39,7 +47,7 @@ def snap(name):
     count += 1
     png = os.path.join(OUT, f"{count:02d}_{name}.png")
     with open(png, "wb") as f:
-        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, timeout=60)
+        f.write(adb("exec-out", "screencap", "-p"))
     top = re.search(r"topResumedActivity=.*?u\d+ (\S+)", sh("dumpsys", "activity", "activities"))
     log(f"[{count:02d}_{name}] top={top and top.group(1)} texts={[label(n) for n in nodes() if label(n)][:30]}")
 
@@ -64,6 +72,11 @@ def media_center():
 
 
 log("android=" + sh("getprop", "ro.build.version.release") + " size=" + sh("wm", "size") + " " + sh("wm", "density"))
+sh("settings", "put", "global", "captive_portal_mode", "0")
+sh("svc", "wifi", "disable")
+time.sleep(3)
+sh("svc", "wifi", "enable")
+time.sleep(12)
 media_center()
 snap("media_center")
 for tab in ("Library", "Downloaded", "History", "For You"):
@@ -99,9 +112,9 @@ if tap("settings", "Settings"):
         snap("media_center_driving")
         sh("cmd", "car_service", "emulate-driving-state", "park")
 
-crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
+crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
 open(os.path.join(OUT, "crash.txt"), "w").write(crash)
 log("crashes of the app: " + str(crash.count("Process: " + PKG)))
-logcat = subprocess.run(["adb", "logcat", "-d"], capture_output=True, text=True, errors="replace").stdout
+logcat = adb("logcat", "-d").decode(errors="replace")
 pid_lines = [l for l in logcat.splitlines() if "archivetune" in l.lower() or "SessionLife" in l or "AndroidRuntime" in l]
 open(os.path.join(OUT, "logcat.txt"), "w").write("\n".join(pid_lines[-1500:]))
