@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +69,7 @@ import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
 import moe.rukamori.archivetune.shared.ui.OpenMusixPink
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.Thumbnail
+import kotlin.math.roundToInt
 
 @Composable
 fun ListenTogetherScreen(
@@ -271,6 +275,8 @@ private fun RoomContent(
     val typing by session.typing.collectAsState()
     val avatars by session.avatars.collectAsState()
     val roomName by session.roomName.collectAsState()
+    val myVolume by session.myVolume.collectAsState()
+    val memberVolumes by session.memberVolumes.collectAsState()
     val settings by session.settings.collectAsState()
     val myAvatar = remember(settings.avatar) { settings.avatar?.let(LtCodec::avatarBytes) }
     var selected by remember { mutableStateOf<LtChatEntry?>(null) }
@@ -414,6 +420,35 @@ private fun RoomContent(
                     TextButton(onClick = { session.kick(user.userId) }) { Text("Retirer") }
                 }
             }
+        }
+        item { SettingsSection("Volume de chacun") }
+        item {
+            Text(
+                if (isHost) {
+                    "Baisse le son d'une personne sans toucher à celui des autres. S'ajoute au volume de son téléphone ou de sa voiture."
+                } else {
+                    "Change seulement ce que tu entends, pas les autres. S'ajoute au volume de ton iPhone."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+        val volumeUsers = current.users.filter { it.userId == me } + if (isHost) current.users.filter { it.userId != me && it.isConnected } else emptyList()
+        items(volumeUsers, key = { "volume-" + it.userId }) { user ->
+            val mine = user.userId == me
+            VolumeLine(
+                name = user.username + if (mine) " (toi)" else "",
+                volume = if (mine) myVolume else memberVolumes[user.userId].takeIf { session.chatSupported },
+                unavailable =
+                    if (session.chatSupported) {
+                        "Volume indisponible : cette personne doit installer OpenMusix 28.7 ou plus récent."
+                    } else {
+                        "Ce serveur ne permet pas de changer le volume des autres."
+                    },
+                live = mine,
+                onChange = { session.setMemberVolume(user.userId, it) },
+            )
         }
         if (!isHost) {
             item {
@@ -592,5 +627,57 @@ private fun DecisionRow(
         }
         IconButton(onClick = onReject) { Icon(AppIcons.Close, contentDescription = "Refuser") }
         IconButton(onClick = onAccept) { Icon(AppIcons.Check, contentDescription = "Accepter", tint = OpenMusixCyan) }
+    }
+}
+
+@Composable
+private fun VolumeLine(
+    name: String,
+    volume: Float?,
+    unavailable: String,
+    live: Boolean,
+    onChange: (Float) -> Unit,
+) {
+    // While a finger is on the slider its own position wins over what the room reports.
+    var dragged by remember { mutableStateOf<Float?>(null) }
+    var beforeMute by remember { mutableStateOf(1f) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        if (volume == null) {
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(unavailable, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Column
+        }
+        val shown = dragged ?: volume
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text("${(shown * 100).roundToInt()} %", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = {
+                if (volume > 0f) {
+                    beforeMute = volume
+                    onChange(0f)
+                } else {
+                    onChange(beforeMute)
+                }
+            }) {
+                Icon(
+                    if (shown > 0f) AppIcons.VolumeMax else AppIcons.VolumeMin,
+                    contentDescription = if (volume > 0f) "Couper le son de $name" else "Remettre le son de $name",
+                )
+            }
+            Slider(
+                value = shown,
+                onValueChange = {
+                    dragged = it
+                    if (live) onChange(it)
+                },
+                onValueChangeFinished = {
+                    dragged?.let(onChange)
+                    dragged = null
+                },
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Volume de $name" },
+            )
+        }
     }
 }

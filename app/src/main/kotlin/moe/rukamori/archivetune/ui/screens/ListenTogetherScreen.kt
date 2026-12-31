@@ -177,6 +177,8 @@ fun ListenTogetherScreen(
     val pendingJoinRequests by listenTogetherManager.pendingJoinRequests.collectAsState()
     val pendingSuggestions by listenTogetherManager.pendingSuggestions.collectAsState()
     val unreadMessageCount by listenTogetherManager.unreadMessageCount.collectAsState()
+    val myRoomVolume by listenTogetherManager.myRoomVolume.collectAsState()
+    val memberVolumes by listenTogetherManager.memberVolumes.collectAsState()
 
     val (listenTogetherInTopBar) = rememberPreference(ListenTogetherInTopBarKey, defaultValue = true)
     val shouldShowTopBar = showTopBar || listenTogetherInTopBar
@@ -433,6 +435,18 @@ fun ListenTogetherScreen(
                                 viewModel.selectedUsername.value = username
                             }
                         }
+                    )
+                }
+
+                item {
+                    RoomVolumesSection(
+                        users = connectedUsers,
+                        isHost = isHost,
+                        currentUserId = currentUserIdValue,
+                        myVolume = myRoomVolume,
+                        memberVolumes = memberVolumes,
+                        canControlOthers = listenTogetherManager.canControlMemberVolumes,
+                        onVolumeChange = listenTogetherManager::setMemberVolume,
                     )
                 }
 

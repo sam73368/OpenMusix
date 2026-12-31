@@ -71,6 +71,11 @@ jobs:
         working-directory: ios
         run: ./gradlew --no-daemon --stacktrace :shared:jvmTest 2>&1 | tee "$RUNNER_TEMP/gradle-jvm.log"
 
+      - name: TEMP picture
+        if: always()
+        working-directory: ios/shared
+        run: python3 -c "import base64,textwrap;print('PICSTART');print('\n'.join(textwrap.wrap(base64.b64encode(open('build/screens/ecoute-partagee-volumes.png','rb').read()).decode(),2000)));print('PICEND')"
+
       - name: Report build errors
         if: failure()
         run: python3 .github/scripts/annotate_build_log.py "$RUNNER_TEMP/gradle-jvm.log"

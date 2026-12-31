@@ -8241,3 +8241,18 @@ Work Log:
 
 Stage Summary:
 - Shell tests pass. Image not built on a real Home Assistant. An installed watcher needs the installer rerun once: its config is local and does not self-update.
+
+---
+Task ID: listen-together-volumes-28.7
+Agent: Claude
+Task: Samy plays songs for their mother (connected to the car) in a shared room and wants to lower their own phone without lowering hers: volume control per person.
+
+Work Log:
+- `RoomVolumes` (Android + iPhone twin): host sets anybody's volume, a guest their own; full volume in each new room, kept on reconnection.
+- Sent as chat controls `volume` / `set_volume`: works on the public JSON servers without a server change, ignored by older versions. People on an older version are shown as needing the update instead of a dead slider.
+- `MusicService` applies the room gain on top of the player volume; it is never persisted.
+- "Pause when device volume is 0" is ignored in a room: the host's pause was sent to everybody.
+- Card "Volume de chacun" in the room: slider + mute on phone and iPhone, minus/plus buttons on TV.
+
+Stage Summary:
+- Unit tests on both platforms and a Compose test of the iPhone screen. Not tried with two real devices. The gain has no effect in bit-perfect USB output or while casting.

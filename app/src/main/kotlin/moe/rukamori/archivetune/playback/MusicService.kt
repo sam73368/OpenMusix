@@ -324,6 +324,7 @@ import moe.rukamori.archivetune.localmedia.LocalMediaUriHeals
 import moe.rukamori.archivetune.audiosource.ReplayGainTagParser
 import moe.rukamori.archivetune.tidal.TidalInstanceHealthManager
 import moe.rukamori.archivetune.constants.PlayerVolumeKey
+import moe.rukamori.archivetune.listentogether.RoomPlayback
 import moe.rukamori.archivetune.constants.RepeatModeKey
 import moe.rukamori.archivetune.constants.ScrobbleDelayPercentKey
 import moe.rukamori.archivetune.constants.ScrobbleDelaySecondsKey
@@ -1825,7 +1826,7 @@ class MusicService :
             }
         }
 
-        combine(playerVolume, normalizeFactor, audioFocusVolumeFactor) { playerVolume, normalizeFactor, audioFocusVolumeFactor ->
+        combine(playerVolume, normalizeFactor, audioFocusVolumeFactor, RoomPlayback.gain) { playerVolume, normalizeFactor, audioFocusVolumeFactor, _ ->
             calculateEffectivePlayerVolume(playerVolume, normalizeFactor, audioFocusVolumeFactor)
         }.collectLatest(scope) { finalVolume ->
             updateEffectiveVolume(finalVolume)
@@ -3378,7 +3379,9 @@ class MusicService :
             normalizeFactor.takeIf { it.isFinite() }?.coerceIn(MIN_AUDIO_NORMALIZATION_FACTOR, MAX_AUDIO_NORMALIZATION_FACTOR) ?: 1f
         val safeAudioFocusVolumeFactor =
             audioFocusVolumeFactor.takeIf { it.isFinite() }?.coerceIn(MIN_AUDIO_FOCUS_VOLUME_FACTOR, 1f) ?: 1f
-        val effective = (safePlayerVolume * safeNormalizeFactor * safeAudioFocusVolumeFactor).coerceIn(0f, maxSafeGainFactor)
+        val effective =
+            (safePlayerVolume * safeNormalizeFactor * safeAudioFocusVolumeFactor).coerceIn(0f, maxSafeGainFactor) *
+                RoomPlayback.gain.value
         BitPerfectRuntime.notifyVolume(effective)
         return effective
     }
@@ -5302,7 +5305,7 @@ class MusicService :
     }
 
     private fun handleDeviceMuteStateChanged(playbackRequestedWhileMuted: Boolean = false) {
-        if (!pauseOnDeviceMuteEnabled) {
+        if (!pauseOnDeviceMuteEnabled || RoomPlayback.inRoom.value) {
             wasAutoPausedByDeviceMute = false
             unregisterMuteRecoveryObserver()
             return

@@ -111,6 +111,12 @@ class ListenTogetherTest {
             this.positionMs = positionMs
         }
 
+        var gain = 1f
+
+        override fun setRoomGain(gain: Float) {
+            this.gain = gain
+        }
+
         override fun next() {
             index++
         }
@@ -347,6 +353,38 @@ class ListenTogetherTest {
         assertTrue(!lt.chat.value.first { it.timestamp == 10L }.deleted)
         lt.handle(chat("h", "Samy", LtCodec.control(ChatControlEvent("delete", 11L, "g")), 15L))
         assertTrue(lt.chat.value.first { it.timestamp == 11L }.deleted)
+    }
+
+    @Test
+    fun eachPersonHasTheirOwnVolume() {
+        val player = FakePlayer()
+        val connection = FakeConnection()
+        val lt = session(player, connection)
+        lt.joinRoom("ABCD", "Léa")
+        lt.handle("""{"type":"join_approved","payload":{"room_code":"ABCD","user_id":"g","session_token":"t","state":{"room_code":"ABCD","host_id":"h","users":[],"is_playing":false,"position":0,"last_update":1}}}""")
+
+        fun lastControl() = LtCodec.controlOf(connection.last("chat").payload!!.jsonObject["message"]!!.jsonPrimitive.content)!!
+        assertEquals(1f, lastControl().volume)
+
+        lt.handle(chat("h", "Samy", LtCodec.control(ChatControlEvent("set_volume", targetUserId = "g", volume = 0.5f)), 1L))
+        assertEquals(0.5f, lt.myVolume.value)
+        assertEquals(0.25f, player.gain)
+        assertEquals("volume", lastControl().action)
+        assertEquals(0.5f, lastControl().volume)
+
+        lt.handle(chat("x", "Intrus", LtCodec.control(ChatControlEvent("set_volume", targetUserId = "g", volume = 1f)), 2L))
+        lt.handle(chat("h", "Samy", LtCodec.control(ChatControlEvent("set_volume", targetUserId = "x", volume = 0f)), 3L))
+        lt.handle(chat("h", "Samy", LtCodec.control(ChatControlEvent("volume", volume = 0.1f)), 4L))
+        assertEquals(0.5f, lt.myVolume.value)
+        assertEquals(0.1f, lt.memberVolumes.value["h"])
+
+        lt.setMemberVolume("h", 0f)
+        assertEquals("volume", lastControl().action)
+        assertEquals(0.1f, lt.memberVolumes.value["h"])
+
+        lt.leaveRoom()
+        assertEquals(1f, player.gain)
+        assertEquals(1f, lt.myVolume.value)
     }
 
     @Test

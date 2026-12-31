@@ -69,6 +69,8 @@ class PlayerLtPlayer(
 
     override fun seek(positionMs: Long) = player.seekTo(positionMs)
 
+    override fun setRoomGain(gain: Float) = player.setRoomGain(gain)
+
     override fun next() = player.next()
 
     override fun previous() = player.previous()

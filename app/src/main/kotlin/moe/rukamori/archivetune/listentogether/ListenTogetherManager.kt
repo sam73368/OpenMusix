@@ -156,6 +156,12 @@ class ListenTogetherManager @Inject constructor(
 
     private var pendingRoomName: String? = null
 
+    private val roomVolumes = RoomVolumes()
+    val myRoomVolume = roomVolumes.mine
+    val memberVolumes = roomVolumes.others
+
+    val canControlMemberVolumes: Boolean get() = client.chatControlsSupported
+
     private val _typingUsers = MutableStateFlow<List<TypingUser>>(emptyList())
     val typingUsers: kotlinx.coroutines.flow.StateFlow<List<TypingUser>> = _typingUsers
 
@@ -402,6 +408,15 @@ class ListenTogetherManager @Inject constructor(
         }
 
         scope.launch {
+            combine(client.roomState.map { it?.roomCode }.distinctUntilChanged(), roomVolumes.mine) { code, _ -> code }
+                .collect { code ->
+                    roomVolumes.onRoom(code)
+                    RoomPlayback.inRoom.value = code != null
+                    RoomPlayback.gain.value = if (code != null) RoomVolumes.gain(roomVolumes.mine.value) else 1f
+                }
+        }
+
+        scope.launch {
             role.collect { newRole ->
                 try {
                     val previousRole = lastRole
@@ -493,6 +508,8 @@ class ListenTogetherManager @Inject constructor(
                     startHeartbeat()
                     startVolumeSyncObservation()
                     broadcastCustomAvatar()
+                    roomVolumes.onRoom(event.roomCode)
+                    broadcastRoomVolume()
 
                     pendingRoomName?.let { name ->
                         _roomName.value = name
@@ -522,6 +539,8 @@ class ListenTogetherManager @Inject constructor(
 
                 saveMuteStateOnJoin()
                 broadcastCustomAvatar()
+                roomVolumes.onRoom(event.roomCode)
+                broadcastRoomVolume()
                 restorePersistedChatHistory(
                     otherMembers = event.state.users.filterNot { it.userId == userId.value },
                 )
@@ -554,6 +573,7 @@ class ListenTogetherManager @Inject constructor(
                 Timber.tag(TAG).d("[SYNC] User joined: ${event.username}")
 
                 broadcastCustomAvatar()
+                broadcastRoomVolume()
 
                 if (isHost) {
                     _roomName.value?.let { client.sendRoomName(it) }
@@ -624,6 +644,8 @@ class ListenTogetherManager @Inject constructor(
 
             is ListenTogetherEvent.Reconnected -> {
                 Timber.tag(TAG).d("Reconnected to room: ${event.roomCode}, isHost: ${event.isHost}")
+                roomVolumes.onRoom(event.roomCode)
+                broadcastRoomVolume()
                 restorePersistedChatHistory(
                     otherMembers = event.state.users.filterNot { it.userId == userId.value },
                 )
@@ -694,6 +716,7 @@ class ListenTogetherManager @Inject constructor(
 
             is ListenTogetherEvent.UserLeft -> {
                 Timber.tag(TAG).d("User left: ${event.username}")
+                roomVolumes.onLeft(event.userId)
                 if (event.userId != userId.value) {
                     addSystemEvent(ChatSystemEventKind.USER_LEFT, event.username)
                 }
@@ -701,6 +724,7 @@ class ListenTogetherManager @Inject constructor(
 
             is ListenTogetherEvent.UserReconnected -> {
                 Timber.tag(TAG).d("User reconnected: ${event.username}")
+                broadcastRoomVolume()
 
                 if (event.userId != userId.value) {
                     addSystemEvent(ChatSystemEventKind.USER_RECONNECTED, event.username)
@@ -1684,6 +1708,30 @@ class ListenTogetherManager @Inject constructor(
         }
     }
 
+    private fun broadcastRoomVolume() {
+        client.sendChatControl(
+            ChatControlEvent(action = ChatControlEvent.ACTION_VOLUME, volume = roomVolumes.mine.value),
+        )
+    }
+
+    /** Volume of one person of the room, without touching anybody else's. */
+    fun setMemberVolume(targetUserId: String, volume: Float) {
+        if (!isInRoom) return
+        if (targetUserId == userId.value) {
+            roomVolumes.setMine(volume)
+            broadcastRoomVolume()
+        } else if (isHost) {
+            roomVolumes.setOther(targetUserId, volume)
+            client.sendChatControl(
+                ChatControlEvent(
+                    action = ChatControlEvent.ACTION_SET_VOLUME,
+                    targetUserId = targetUserId,
+                    volume = volume.coerceIn(0f, 1f),
+                ),
+            )
+        }
+    }
+
     val customAvatars: kotlinx.coroutines.flow.StateFlow<Map<String, ByteArray>> get() = client.customAvatars
 
     fun customAvatarFor(userId: String?): ByteArray? {
@@ -1882,6 +1930,22 @@ class ListenTogetherManager @Inject constructor(
                 _typingUsers.value =
                     _typingUsers.value.filter { it.userId != fromUserId } +
                         TypingUser(userId = fromUserId, username = fromUsername, expiresAt = now + TYPING_TTL_MS)
+            }
+
+            ChatControlEvent.ACTION_VOLUME -> {
+                if (fromUserId != userId.value) roomVolumes.setOther(fromUserId, control.volume)
+            }
+
+            ChatControlEvent.ACTION_SET_VOLUME -> {
+                val changed =
+                    roomVolumes.onRequest(
+                        fromUserId = fromUserId,
+                        targetUserId = control.targetUserId,
+                        volume = control.volume,
+                        myUserId = userId.value,
+                        hostId = roomState.value?.hostId,
+                    )
+                if (changed) broadcastRoomVolume()
             }
 
             ChatControlEvent.ACTION_REACT,

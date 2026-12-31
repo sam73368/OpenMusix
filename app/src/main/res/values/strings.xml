@@ -1934,6 +1934,17 @@
     <string name="comments">Chat</string>
     <string name="connect">Connect</string>
     <string name="connected_users">Connected users</string>
+    <string name="room_volume_title">Volume for each person</string>
+    <string name="room_volume_desc_host">Turn one person down without changing the others. This is on top of the volume of their phone or car.</string>
+    <string name="room_volume_desc_guest">Only changes what you hear, not the others. This is on top of the volume of your phone.</string>
+    <string name="room_volume_me">%1$s (you)</string>
+    <string name="room_volume_of">Volume of %1$s</string>
+    <string name="room_volume_lower">Turn down %1$s</string>
+    <string name="room_volume_raise">Turn up %1$s</string>
+    <string name="room_volume_mute">Mute %1$s</string>
+    <string name="room_volume_unmute">Unmute %1$s</string>
+    <string name="room_volume_needs_update">Volume not available: this person needs OpenMusix 28.7 or later.</string>
+    <string name="room_volume_server_unsupported">This server cannot change the volume of the others.</string>
     <string name="copy_code">Copy code</string>
     <string name="create">Create</string>
     <string name="create_room">Create</string>

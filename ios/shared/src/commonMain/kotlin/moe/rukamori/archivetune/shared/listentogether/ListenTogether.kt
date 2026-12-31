@@ -108,6 +108,8 @@ interface LtPlayer {
 
     fun seek(positionMs: Long)
 
+    fun setRoomGain(gain: Float)
+
     fun next()
 
     fun previous()
@@ -194,6 +196,10 @@ class ListenTogether(
 
     private val _roomName = MutableStateFlow<String?>(null)
     val roomName: StateFlow<String?> = _roomName.asStateFlow()
+
+    private val volumes = RoomVolumes()
+    val myVolume: StateFlow<Float> = volumes.mine
+    val memberVolumes: StateFlow<Map<String, Float>> = volumes.others
 
     private val _bufferingUsers = MutableStateFlow<List<String>>(emptyList())
     val bufferingUsers: StateFlow<List<String>> = _bufferingUsers.asStateFlow()
@@ -439,6 +445,30 @@ class ListenTogether(
         sendControl(ChatControlEvent(ChatControlEvent.ROOM_NAME, text = trimmed))
     }
 
+    private fun enterRoom(code: String?) {
+        volumes.onRoom(code)
+        player.setRoomGain(RoomVolumes.gain(volumes.mine.value))
+        if (code != null) broadcastVolume()
+    }
+
+    private fun broadcastVolume() = sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.VOLUME, volume = volumes.mine.value)))
+
+    /** Volume of one person of the room, without touching anybody else's. */
+    fun setMemberVolume(
+        targetUserId: String,
+        volume: Float,
+    ) {
+        if (!inRoom) return
+        if (targetUserId == _userId.value) {
+            volumes.setMine(volume)
+            player.setRoomGain(RoomVolumes.gain(volumes.mine.value))
+            broadcastVolume()
+        } else if (_role.value == LtRole.HOST) {
+            volumes.setOther(targetUserId, volume)
+            sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.SET_VOLUME, targetUserId = targetUserId, volume = volume.coerceIn(0f, 1f))))
+        }
+    }
+
     fun notifyTyping() {
         val at = now()
         if (at - lastTypingSentAt < TYPING_THROTTLE_MS) return
@@ -486,6 +516,12 @@ class ListenTogether(
             ChatControlEvent.DELETE ->
                 if (targetUserId == fromUserId || _room.value?.hostId == fromUserId) {
                     updateEntry(event) { it.copy(deleted = true, pinned = false, text = "", sharedTrack = null, gifUrl = null, reactions = emptyMap()) }
+                }
+            ChatControlEvent.VOLUME -> if (fromUserId != _userId.value) volumes.setOther(fromUserId, event.volume)
+            ChatControlEvent.SET_VOLUME ->
+                if (volumes.onRequest(fromUserId, targetUserId, event.volume, _userId.value, _room.value?.hostId)) {
+                    player.setRoomGain(RoomVolumes.gain(volumes.mine.value))
+                    broadcastVolume()
                 }
             ChatControlEvent.PIN -> updateEntry(event) { it.copy(pinned = !it.deleted) }
             ChatControlEvent.UNPIN -> updateEntry(event) { it.copy(pinned = false) }
@@ -613,6 +649,7 @@ class ListenTogether(
         _typing.value = emptyList()
         _avatars.value = emptyMap()
         _roomName.value = null
+        enterRoom(null)
         sentTrackId = null
         sentPlaying = null
         sentQueueIds = emptyList()
@@ -650,6 +687,7 @@ class ListenTogether(
                     )
                 sentTrackId = null
                 sentPlaying = null
+                enterRoom(payload.roomCode)
                 system("Salon ${payload.roomCode} créé. Partage ce code avec tes amis.")
             }
             LtTypes.JOIN_REQUEST -> {
@@ -671,6 +709,7 @@ class ListenTogether(
                 _room.value = payload.state
                 system("Tu as rejoint le salon ${payload.roomCode}.")
                 broadcastAvatar()
+                enterRoom(payload.roomCode)
                 applyRoomState(payload.state)
             }
             LtTypes.JOIN_REJECTED -> {
@@ -689,6 +728,7 @@ class ListenTogether(
                 if (payload.userId != _userId.value) {
                     system("${payload.username} a rejoint le salon.")
                     broadcastAvatar()
+                    broadcastVolume()
                 }
                 if (_role.value == LtRole.HOST) {
                     _roomName.value?.let { sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.ROOM_NAME, text = it))) }
@@ -700,6 +740,7 @@ class ListenTogether(
                 val payload = LtCodec.payload(message, UserEventPayload.serializer()) ?: return
                 val name = payload.username.ifBlank { nameOf(payload.userId) }
                 _room.value = _room.value?.let { room -> room.copy(users = room.users.filterNot { it.userId == payload.userId }) }
+                volumes.onLeft(payload.userId)
                 system("$name a quitté le salon.")
             }
             LtTypes.USER_DISCONNECTED, LtTypes.USER_RECONNECTED -> {
@@ -709,6 +750,7 @@ class ListenTogether(
                     _room.value?.let { room ->
                         room.copy(users = room.users.map { if (it.userId == payload.userId) it.copy(isConnected = connected) else it })
                     }
+                if (connected) broadcastVolume()
             }
             LtTypes.HOST_CHANGED -> {
                 val payload = LtCodec.payload(message, HostChangedPayload.serializer()) ?: return
@@ -760,6 +802,7 @@ class ListenTogether(
                 _userId.value = payload.userId
                 _role.value = if (payload.isHost) LtRole.HOST else LtRole.GUEST
                 _room.value = payload.state
+                enterRoom(payload.roomCode)
                 if (payload.isHost) {
                     sentTrackId = null
                     sentPlaying = null

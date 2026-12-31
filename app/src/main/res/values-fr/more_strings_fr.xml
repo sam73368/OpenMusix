@@ -486,6 +486,17 @@
     <string name="comments">Chat</string>
     <string name="connect">Se connecter</string>
     <string name="connected_users">Utilisateurs connectés</string>
+    <string name="room_volume_title">Volume de chacun</string>
+    <string name="room_volume_desc_host">Baisse le son d\'une personne sans toucher à celui des autres. S\'ajoute au volume de son téléphone ou de sa voiture.</string>
+    <string name="room_volume_desc_guest">Change seulement ce que tu entends, pas les autres. S\'ajoute au volume de ton téléphone.</string>
+    <string name="room_volume_me">%1$s (toi)</string>
+    <string name="room_volume_of">Volume de %1$s</string>
+    <string name="room_volume_lower">Baisser le son de %1$s</string>
+    <string name="room_volume_raise">Monter le son de %1$s</string>
+    <string name="room_volume_mute">Couper le son de %1$s</string>
+    <string name="room_volume_unmute">Remettre le son de %1$s</string>
+    <string name="room_volume_needs_update">Volume indisponible : cette personne doit installer OpenMusix 28.7 ou plus récent.</string>
+    <string name="room_volume_server_unsupported">Ce serveur ne permet pas de changer le volume des autres.</string>
     <string name="copy_code">Copier le code</string>
     <string name="create_room">Créer</string>
     <string name="creating_room">Création du salon…</string>

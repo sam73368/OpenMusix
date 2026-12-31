@@ -255,6 +255,7 @@ data class ChatControlEvent(
     @SerialName("target_user_id") val targetUserId: String? = null,
     val emoji: String? = null,
     val text: String? = null,
+    val volume: Float? = null,
 ) {
     companion object {
         const val TYPING = "typing"
@@ -265,6 +266,8 @@ data class ChatControlEvent(
         const val PIN = "pin"
         const val UNPIN = "unpin"
         const val ROOM_NAME = "room_name"
+        const val VOLUME = "volume"
+        const val SET_VOLUME = "set_volume"
     }
 }
 
