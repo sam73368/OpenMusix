@@ -21,6 +21,8 @@ jobs:
   crawl:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,7 +34,15 @@ jobs:
           variant-key: gms-automotive-universal-debug
           cache-read-only: "true"
 
+      - name: TEMPORARY reuse the APK while only the crawl changes
+        id: apk
+        uses: actions/cache@v4
+        with:
+          path: automotive.apk
+          key: aaos-apk-${{ hashFiles('app/src/**', 'app/build.gradle.kts') }}
+
       - name: Build the automotive APK
+        if: steps.apk.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -o pipefail
@@ -67,6 +77,7 @@ jobs:
           IMAGE="$(grep -E 'android-3[2-4]' images.txt | grep -v playstore | sort -V | tail -n 1 || true)"
           [ -n "$IMAGE" ] || IMAGE="$(sort -V images.txt | tail -n 1)"
           echo "::notice::car image $IMAGE (available: $(tr '\n' ' ' < images.txt))"
+          mkdir -p "$ANDROID_AVD_HOME"
           (yes || true) | "$BIN/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
           echo no | "$BIN/avdmanager" create avd -n car -k "$IMAGE" --device automotive_1024p_landscape
 
