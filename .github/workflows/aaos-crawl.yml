@@ -11,7 +11,7 @@ on:
       - ".github/workflows/aaos-crawl.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: aaos-crawl-${{ github.ref }}
@@ -32,15 +32,7 @@ jobs:
           variant-key: gms-automotive-universal-debug
           cache-read-only: "true"
 
-      - name: TEMPORARY reuse the APK while only the crawl changes
-        id: apk
-        uses: actions/cache@v4
-        with:
-          path: automotive.apk
-          key: aaos-apk-${{ hashFiles('app/src/**', 'app/build.gradle.kts') }}
-
       - name: Build the automotive APK
-        if: steps.apk.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -o pipefail
@@ -69,7 +61,7 @@ jobs:
       matrix:
         include:
           - android: android-33
-            gpu: swiftshader_indirect
+            gpu: swangle_indirect
           - android: android-34
             gpu: swangle_indirect
     env:
@@ -119,19 +111,3 @@ jobs:
             crawl-out
             emulator.log
           retention-days: 7
-
-      - name: TEMPORARY hand the screenshots to the branch
-        if: always()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          pip install -q --break-system-packages pillow || true
-          git clone -q --depth 1 -b "$GITHUB_HEAD_REF" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/branch
-          D="/tmp/branch/aaos-shots/${{ matrix.android }}"
-          rm -rf "$D" && mkdir -p "$D"
-          python3 -c "import glob,os,sys;from PIL import Image;[Image.open(f).convert('RGB').save(os.path.join(sys.argv[1],os.path.basename(f)[:-4]+'.jpg'),quality=80) for f in sorted(glob.glob('crawl-out/*.png')) if os.path.getsize(f)]" "$D" || true
-          cp crawl-out/*.txt "$D/" || true
-          tail -c 20000 emulator.log > "$D/emulator.txt" || true
-          cd /tmp/branch && git add -A && git -c user.name=aaos-crawl -c user.email=aaos-crawl@users.noreply.github.com commit -qm "aaos shots"
-          for i in 1 2 3; do git pull -q --rebase && git push -q && break; done
