@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.BuildConfig
 import moe.rukamori.archivetune.search.YouTubeSearch
 import android.content.ContentResolver
 import moe.rukamori.archivetune.podcast.isPodcastMediaId
@@ -213,7 +214,7 @@ class MediaLibrarySessionCallback
                 .add(MediaSessionConstants.CommandToggleShuffle)
                 .add(MediaSessionConstants.CommandToggleRepeatMode)
                 .build()
-            return if (session.isAutoCompanionController(controller) || session.isAutomotiveController(controller)) {
+            return if (isCarController(session, controller)) {
                 val carButtons = carMediaButtonPreferences(androidAutoSettings.currentConfiguration())
                 MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                     .setAvailableSessionCommands(availableSessionCommands)
@@ -230,7 +231,9 @@ class MediaLibrarySessionCallback
         }
 
         fun isCarController(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean =
-            session.isAutoCompanionController(controller) || session.isAutomotiveController(controller)
+            session.isAutoCompanionController(controller) ||
+                session.isAutomotiveController(controller) ||
+                (BuildConfig.DEVICE == "automotive" && controller.packageName != context.packageName)
 
         fun release() {
             pendingSearchJob?.cancel()

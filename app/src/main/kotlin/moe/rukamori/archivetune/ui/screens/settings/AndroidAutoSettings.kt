@@ -107,6 +107,9 @@ fun AndroidAutoSettingsRoute(
     onBackLongClick: () -> Unit,
     viewModel: AndroidAutoSettingsViewModel = hiltViewModel(),
     scrollTo: String? = null,
+    @StringRes titleRes: Int = R.string.android_auto,
+    onOpenFullApp: (() -> Unit)? = null,
+    onOpenAccounts: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -143,6 +146,9 @@ fun AndroidAutoSettingsRoute(
         onBack = onBack,
         onBackLongClick = onBackLongClick,
         scrollTo = scrollTo,
+        titleRes = titleRes,
+        onOpenFullApp = onOpenFullApp,
+        onOpenAccounts = onOpenAccounts,
     )
 }
 
@@ -152,6 +158,9 @@ private fun AndroidAutoSettingsContent(
     onAction: (AndroidAutoSettingsAction) -> Unit,
     onBack: () -> Unit,
     onBackLongClick: () -> Unit,
+    @StringRes titleRes: Int,
+    onOpenFullApp: (() -> Unit)?,
+    onOpenAccounts: (() -> Unit)?,
     scrollTo: String? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -180,6 +189,8 @@ private fun AndroidAutoSettingsContent(
                     AndroidAutoSettingsBody(
                         model = state.model,
                         onAction = onAction,
+                        onOpenFullApp = onOpenFullApp,
+                        onOpenAccounts = onOpenAccounts,
                         scrollTo = scrollTo,
                         bottomBarPadding = playerAwareBottomPadding,
                         modifier =
@@ -213,7 +224,7 @@ private fun AndroidAutoSettingsContent(
             if (backdrop != null) {
                 GlassScreenHeaderOverlay(
                     header = glassHeader,
-                    title = stringResource(R.string.android_auto),
+                    title = stringResource(titleRes),
                     onBack = onBack,
                     onBackLongClick = onBackLongClick,
                 )
@@ -231,7 +242,7 @@ private fun AndroidAutoSettingsContent(
                             .height(AppBarHeight),
                 ) {
                     Text(
-                        text = stringResource(R.string.android_auto),
+                        text = stringResource(titleRes),
                         color = MaterialTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleLarge,
@@ -262,6 +273,8 @@ private fun AndroidAutoSettingsContent(
 private fun AndroidAutoSettingsBody(
     model: AndroidAutoSettingsUiModel,
     onAction: (AndroidAutoSettingsAction) -> Unit,
+    onOpenFullApp: (() -> Unit)?,
+    onOpenAccounts: (() -> Unit)?,
     scrollTo: String? = null,
     bottomBarPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
@@ -280,6 +293,27 @@ private fun AndroidAutoSettingsBody(
                 .padding(bottom = bottomBarPadding + SettingsDimensions.ScreenBottomPadding),
     ) {
         Spacer(Modifier.height(systemBarsTopPadding + AppBarHeight + 8.dp))
+
+        if (onOpenFullApp != null && onOpenAccounts != null) {
+            PreferenceGroup(title = stringResource(R.string.app_name)) {
+                item {
+                    PreferenceEntry(
+                        title = { Text(stringResource(R.string.automotive_open_app)) },
+                        description = stringResource(R.string.automotive_open_app_desc),
+                        icon = { Icon(painterResource(R.drawable.library_music), null) },
+                        onClick = onOpenFullApp,
+                    )
+                }
+                item {
+                    PreferenceEntry(
+                        title = { Text(stringResource(R.string.automotive_accounts)) },
+                        description = stringResource(R.string.automotive_accounts_desc),
+                        icon = { Icon(painterResource(R.drawable.account), null) },
+                        onClick = onOpenAccounts,
+                    )
+                }
+            }
+        }
 
         AndroidAutoConnectionPreferences(snapshot = model.snapshot, onAction = onAction)
 

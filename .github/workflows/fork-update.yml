@@ -8,6 +8,7 @@ name: Fork update build
 #                                                     installs next to the regular app as ...archivetune.lite)
 #            app-gms-tv-armeabi-nightly.apk         (Android TV / Fire TV / Mi Box: 32-bit ARM, which every TV
 #                                                     box runs, so the TV app's updater finds its own APK too)
+#            app-gms-automotive-universal-nightly.apk (cars running Android Automotive, Google built-in)
 #            OpenMusix-<version>-ios.ipa            (iPhone/iPad, unsigned: SideStore/AltStore sign it on the device;
 #                                                     optional, a failed iOS build never blocks the Android release)
 #            openmusix-sidestore.json               (SideStore/AltStore source: add
@@ -51,6 +52,10 @@ jobs:
             task: assembleGmsLiteArmeabiDebug
             variant: gms-lite-armeabi-debug
             artifact: app-gms-lite-armeabi-nightly.apk
+          - label: Automotive Universal
+            task: assembleGmsAutomotiveUniversalDebug
+            variant: gms-automotive-universal-debug
+            artifact: app-gms-automotive-universal-nightly.apk
     env:
       IS_NIGHTLY_BUILD: "true"
       NIGHTLY_BUILD_HASH: ${{ github.sha }}
@@ -183,7 +188,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -la dist
-          for f in app-gms-mobile-universal-nightly.apk app-gms-tv-armeabi-nightly.apk app-gms-lite-armeabi-nightly.apk; do
+          for f in app-gms-mobile-universal-nightly.apk app-gms-tv-armeabi-nightly.apk app-gms-lite-armeabi-nightly.apk app-gms-automotive-universal-nightly.apk; do
             if [ ! -f "dist/$f" ]; then
               echo "::error::Missing $f"
               exit 1
@@ -221,6 +226,7 @@ jobs:
             echo "- Téléphone : \`app-gms-mobile-universal-nightly.apk\`"
             echo "- Télé (Android TV, Fire TV, Mi Box, Google TV) : \`app-gms-tv-armeabi-nightly.apk\`"
             echo "- Lite (vieux appareils ou peu de mémoire, Android 9+) : \`app-gms-lite-armeabi-nightly.apk\`"
+            echo "- Auto avec Google intégré (Android Automotive, pas Android Auto) : \`app-gms-automotive-universal-nightly.apk\`"
             if [ -f dist/OpenMusix-ios.ipa ]; then
               echo "- iPhone / iPad (aperçu) : \`OpenMusix-${APP_VERSION_NAME}-ios.ipa\` — à installer avec SideStore ou AltStore."
               echo "  Mises à jour automatiques : ajoute la source https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/openmusix-sidestore.json dans SideStore."
@@ -232,7 +238,7 @@ jobs:
             echo "<!-- at-build:${VERSION_CODE_OVERRIDE} -->"
           } > release-notes.md
 
-          ASSETS=(dist/app-gms-mobile-universal-nightly.apk dist/app-gms-tv-armeabi-nightly.apk dist/app-gms-lite-armeabi-nightly.apk)
+          ASSETS=(dist/app-gms-mobile-universal-nightly.apk dist/app-gms-tv-armeabi-nightly.apk dist/app-gms-lite-armeabi-nightly.apk dist/app-gms-automotive-universal-nightly.apk)
           if [ -f dist/OpenMusix-ios.ipa ]; then
             IPA="OpenMusix-${APP_VERSION_NAME}-ios.ipa"
             mv dist/OpenMusix-ios.ipa "dist/$IPA"

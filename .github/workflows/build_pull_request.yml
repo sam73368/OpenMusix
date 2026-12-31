@@ -82,3 +82,23 @@ jobs:
             app/build/outputs/apk/gmsMobileUniversal/debug/*.apk
             app/build/outputs/apk/mobile/universal/debug/*.apk
             app/build/outputs/apk/mobileUniversal/debug/*.apk
+
+  # On its own runner: two flavors compiled side by side run out of memory.
+  automotive:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Set up build environment
+        uses: ./.github/actions/setup-build
+        with:
+          variant-key: gms-automotive-universal-debug
+          cache-read-only: "true"
+
+      - name: Compile the Android Automotive build
+        run: ./gradlew --console=plain :app:compileGmsAutomotiveUniversalDebugKotlin :app:processGmsAutomotiveUniversalDebugMainManifest --warning-mode summary
+        env:
+          PULL_REQUEST: "true"
