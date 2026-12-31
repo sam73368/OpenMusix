@@ -1,0 +1,11 @@
+android=14 size=Physical size: 1024x768 Physical density: 160
+  Starting: Intent { act=android.car.intent.action.MEDIA_TEMPLATE (has extras) }
+[01_media_center] top=com.android.car.media/.MediaActivity texts=['com.android.car.ui.utils.ROTARY_CONTAINER', 'Quick picks', 'Forgotten favorites', 'Keep listening', 'Scroll up', 'Scroll down', 'com.android.car.ui.utils.ROTARY_CONTAINER', 'For You', 'Library', 'Downloaded songs', 'History', 'Search', 'Settings', 'Switch apps']
+[02_tab_library] top=com.android.car.media/.MediaActivity texts=['com.android.car.ui.utils.ROTARY_CONTAINER', 'Liked songs', 'Songs', 'Artists', 'Scroll up', 'Scroll down', 'com.android.car.ui.utils.ROTARY_CONTAINER', 'For You', 'Library', 'Downloaded songs', 'History', 'Search', 'Settings', 'Switch apps']
+[03_tab_downloaded] top=com.android.car.media/.MediaActivity texts=["Media isn't available for this list", 'com.android.car.ui.utils.ROTARY_CONTAINER', 'For You', 'Library', 'Downloaded songs', 'History', 'Search', 'Settings', 'Switch apps']
+[04_tab_history] top=com.android.car.media/.MediaActivity texts=["Media isn't available for this list", 'com.android.car.ui.utils.ROTARY_CONTAINER', 'For You', 'Library', 'Downloaded songs', 'History', 'Search', 'Settings', 'Switch apps']
+[05_tab_for_you] top=com.android.car.media/.MediaActivity texts=['com.android.car.ui.utils.ROTARY_CONTAINER', 'Quick picks', 'Forgotten favorites', 'Keep listening', 'Scroll up', 'Scroll down', 'com.android.car.ui.utils.ROTARY_CONTAINER', 'For You', 'Library', 'Downloaded songs', 'History', 'Search', 'Settings', 'Switch apps']
+  not found: ('Suggested songs',)
+  Starting: Intent { act=android.car.intent.action.MEDIA_TEMPLATE (has extras) }
+[06_car_settings] top=None texts=[]
+  not found: ('Open the full app',)

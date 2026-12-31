@@ -1,0 +1,204 @@
+/res/values-in-rID/archivetune_strings.xml:185: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-jv/archivetune_strings.xml:185: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-arz/archivetune_strings.xml:200: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">تعتيم الخلفية</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-iw/archivetune_strings.xml:200: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">רקע עמום</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ja/archivetune_strings.xml:200: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">背景を暗く</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-de-rDE/archivetune_strings.xml:201: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">Hintergrund abgedunkelt</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-arz/archivetune_strings.xml:201: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-iw/archivetune_strings.xml:201: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ja/archivetune_strings.xml:201: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-pt-rBR/archivetune_strings.xml:202: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">Escurecimento do fundo</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-pt-rBR/archivetune_strings.xml:203: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-arz/archivetune_strings.xml:204: Error: "lyrics_share_style_album_tint" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_style_album_tint">لون الألبوم</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-iw/archivetune_strings.xml:204: Error: "lyrics_share_style_album_tint" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_style_album_tint">גוון האלבום</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ja/archivetune_strings.xml:204: Error: "lyrics_share_style_album_tint" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_style_album_tint">アルバム色</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-pt-rBR/archivetune_strings.xml:206: Error: "lyrics_share_style_album_tint" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_style_album_tint">Tom do álbum</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-vi/archivetune_strings.xml:227: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">Tối nền</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-vi/archivetune_strings.xml:228: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-es/archivetune_strings.xml:233: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">Fondo tenue</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-fr/archivetune_strings.xml:233: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">Arrière-plan sombre</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-es/archivetune_strings.xml:234: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-fr/archivetune_strings.xml:234: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-uk/archivetune_strings.xml:236: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">Затемнення фону</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-uk/archivetune_strings.xml:237: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-it/archivetune_strings.xml:238: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">Attenuazione sfondo</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ru/archivetune_strings.xml:265: Error: "lyrics_share_background_dim" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim">Фоновое затемнение</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ru/archivetune_strings.xml:266: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-it/archivetune_strings.xml:278: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-de-rDE/archivetune_strings.xml:308: Error: "lyrics_share_background_dim_value" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_background_dim_value">%1$d%%</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-es/archivetune_strings.xml:456: Error: "lyrics_share_style_album_tint" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_style_album_tint">Tono del álbum</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-fr/archivetune_strings.xml:506: Error: "lyrics_share_style_album_tint" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_style_album_tint">Teinte de l\'album</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ko/archivetune_strings.xml:510: Error: "lyrics_share_style_album_tint" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_style_album_tint">앨범 색조</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-vi/archivetune_strings.xml:529: Error: "lyrics_share_style_album_tint" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_share_style_album_tint">Màu album</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-fr/settings_strings_fr.xml:646: Error: "hide_search_chrome_while_scrolling" is translated here but not found in default locale [ExtraTranslation]
+    <string name="hide_search_chrome_while_scrolling">Masquer la barre de recherche et les filtres au défilement</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-fr/settings_strings_fr.xml:647: Error: "hide_search_chrome_while_scrolling_desc" is translated here but not found in default locale [ExtraTranslation]
+    <string name="hide_search_chrome_while_scrolling_desc">Fait glisser la barre de recherche et les filtres hors de l\'écran pendant le défilement des résultats, et les ramène quand la liste s\'arrête</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-iw/strings.xml:140: Error: "pitch" is translated here but not found in default locale [ExtraTranslation]
+    <string name="pitch">גובה צליל</string>
+            ~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ru/strings.xml:154: Error: "tempo" is translated here but not found in default locale [ExtraTranslation]
+    <string name="tempo">Темп</string>
+            ~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ru/strings.xml:155: Error: "pitch" is translated here but not found in default locale [ExtraTranslation]
+    <string name="pitch">Тональность</string>
+            ~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ru/strings.xml:156: Error: "pitch_mode_semitones_short" is translated here but not found in default locale [ExtraTranslation]
+    <string name="pitch_mode_semitones_short">пт</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ru/strings.xml:157: Error: "pitch_mode_multiplier_short" is translated here but not found in default locale [ExtraTranslation]
+    <string name="pitch_mode_multiplier_short">x</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-iw/strings.xml:227: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">זמין רק בגרסה ״2 מדור קודם״ במצב מילות השיר</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ko/strings.xml:292: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">이전 버전(V2) 가사 모드에서만 사용할 수 있는 효과입니다.</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-in-rID/strings.xml:295: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">Hanya tersedia dalam mode lirik V2</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-jv/strings.xml:295: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">Hanya tersedia dalam mode lirik V2</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-zh-rTW/strings.xml:409: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">僅在 V2 歌詞模式下可用</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-de-rDE/strings.xml:414: Error: "tempo" is translated here but not found in default locale [ExtraTranslation]
+    <string name="tempo">Tempo</string>
+            ~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-de-rDE/strings.xml:415: Error: "pitch" is translated here but not found in default locale [ExtraTranslation]
+    <string name="pitch">Tonhöhe</string>
+            ~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-de-rDE/strings.xml:416: Error: "pitch_mode_semitones_short" is translated here but not found in default locale [ExtraTranslation]
+    <string name="pitch_mode_semitones_short">st</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-de-rDE/strings.xml:417: Error: "pitch_mode_multiplier_short" is translated here but not found in default locale [ExtraTranslation]
+    <string name="pitch_mode_multiplier_short">x</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ur/strings.xml:419: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">صرف V2 بول اسلوب میں دستیاب ہے</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-pt-rBR/strings.xml:428: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">Disponível apenas no modo de letras V2</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-ja/strings.xml:437: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">V2歌詞モードでのみ利用可</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-arz/strings.xml:454: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">متاح فقط في وضع الكلمات V2</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-de-rDE/strings.xml:519: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">Nur verfügbar in V2 Songtextmodus</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-fr/strings.xml:683: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">Disponible uniquement en mode paroles V2</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-es/strings.xml:692: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">Solo disponible en modo letra V2</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/OpenMusix/OpenMusix/app/src/main/res/values-vi/strings.xml:701: Error: "lyrics_animation_style_v2_only" is translated here but not found in default locale [ExtraTranslation]
+    <string name="lyrics_animation_style_v2_only">Chỉ khả dụng trong chế độ lời bài hát V2</string>
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "ExtraTranslation":
+   If a string appears in a specific language translation file, but there is
+   no corresponding string in the default locale, then this string is probably
+   unused. (It's technically possible that your application is only intended
+   to run in a specific locale, but it's still a good idea to provide a
+   fallback.)
+
+   Note that these strings can lead to crashes if the string is looked up on
+   any locale not providing a translation, so it's important to clean them
+   up.
+
+60 errors
+
+
+> Task :app:convertShrunkResourcesToBinaryGmsAutomotiveUniversalDebug
+> Task :app:optimizeGmsAutomotiveUniversalDebugResources
+> Task :app:mergeGmsAutomotiveUniversalDebugComposeMapping
+> Task :app:l8DexDesugarLibGmsAutomotiveUniversalDebug
+> Task :app:compileGmsAutomotiveUniversalDebugArtProfile
+> Task :app:packageGmsAutomotiveUniversalDebug
+> Task :app:assembleGmsAutomotiveUniversalDebug
+> Task :app:createGmsAutomotiveUniversalDebugApkListingFileRedirect
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798748724300.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/OpenMusix/OpenMusix/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 17m 43s
+221 actionable tasks: 158 executed, 63 from cache
+Configuration cache entry stored.

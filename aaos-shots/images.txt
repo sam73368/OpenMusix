@@ -1,0 +1,8 @@
+system-images;android-33;android-automotive-distant-display-playstore;x86_64
+system-images;android-33;android-automotive;x86_64
+system-images;android-34-ext9;android-automotive-playstore;x86_64
+system-images;android-34-ext9;android-automotive;x86_64
+system-images;android-35-ext15;android-automotive-playstore;x86_64
+system-images;android-35-ext15;android-automotive;x86_64
+system-images;android-36.1;android-automotive-playstore;x86_64
+system-images;android-36.1;android-automotive;x86_64
