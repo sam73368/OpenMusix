@@ -92,10 +92,20 @@ jobs:
         # Compile errors are also reported as annotations: the raw job log is not always reachable.
         run: |
           set -o pipefail
-          ./gradlew --console=plain ${{ matrix.task }} --warning-mode summary 2>&1 | tee build.log || {
-            grep -E "^e: |What went wrong" -A2 build.log | head -40 | while IFS= read -r line; do echo "::error::${line}"; done
-            exit 1
-          }
+          # A dependency server that is briefly overloaded (429, 5xx, time-out) must not cancel
+          # the release: only those failures are retried, a real build error stops at once.
+          for attempt in 1 2 3; do
+            if ./gradlew --console=plain ${{ matrix.task }} --warning-mode summary 2>&1 | tee build.log; then
+              exit 0
+            fi
+            if [ "$attempt" = 3 ] || ! grep -qE "Received status code (429|5[0-9][0-9])|Read timed out|Connect timed out|Connection reset" build.log; then
+              break
+            fi
+            echo "::warning::Dependency download failed (attempt $attempt), retrying"
+            sleep $((attempt * 60))
+          done
+          grep -E "^e: |What went wrong" -A2 build.log | head -40 | while IFS= read -r line; do echo "::error::${line}"; done
+          exit 1
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           PULL_REQUEST: "true"
