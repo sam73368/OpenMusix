@@ -1916,6 +1916,8 @@ class ListenTogetherClient @Inject constructor(
         sendChatControl(ChatControlEvent(action = ChatControlEvent.ACTION_ROOM_NAME, text = trimmed.take(64)))
     }
 
+    val chatControlsSupported: Boolean get() = codec.format != MessageFormat.PROTOBUF
+
     fun sendChatControl(event: ChatControlEvent) {
         if (!isInRoom) return
         if (codec.format == MessageFormat.PROTOBUF) {

@@ -97,6 +97,7 @@ class PlayerController(
 
     private val _volume = MutableStateFlow(1f)
     val volume: StateFlow<Float> = _volume.asStateFlow()
+    private var roomGain = 1f
 
     private val _outputName = MutableStateFlow<String?>(null)
     val outputName: StateFlow<String?> = _outputName.asStateFlow()
@@ -309,8 +310,16 @@ class PlayerController(
 
     fun setVolume(value: Float) {
         _volume.value = value.coerceIn(0f, 1f)
-        engine.setVolume(_volume.value)
+        applyVolume()
     }
+
+    /** Gain of this device in a listen-together room, on top of the volume of the player. */
+    fun setRoomGain(gain: Float) {
+        roomGain = gain.coerceIn(0f, 1f)
+        applyVolume()
+    }
+
+    private fun applyVolume() = engine.setVolume(_volume.value * roomGain)
 
     fun setContinueWithRadio(enabled: Boolean) {
         val current = currentSong ?: return

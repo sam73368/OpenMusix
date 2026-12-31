@@ -21,12 +21,14 @@
 package moe.rukamori.archivetune.listentogether
 
 import android.content.Context
+import android.widget.Toast
 import androidx.datastore.preferences.core.edit
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.models.WatchEndpoint
 import moe.rukamori.archivetune.constants.ListenTogetherAvatarIndexKey
@@ -79,6 +81,10 @@ class ListenTogetherManager @Inject constructor(
 
         private const val TYPING_TTL_MS = 4500L
 
+        private const val QUEUE_WAIT_MS = 2_500L
+
+        private const val MAX_ADDED_SONGS = 100
+
         private const val TYPING_THROTTLE_MS = 2500L
 
         private const val MAX_PERSISTED_CHAT_MESSAGES = 150
@@ -89,6 +95,10 @@ class ListenTogetherManager @Inject constructor(
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    // Before init: its coroutines read them.
+    private val roomVolumes = RoomVolumes()
+    private val coHosts = RoomCoHosts()
 
     init {
         initialize()
@@ -156,6 +166,23 @@ class ListenTogetherManager @Inject constructor(
 
     private var pendingRoomName: String? = null
 
+    val myRoomVolume = roomVolumes.mine
+    val memberVolumes = roomVolumes.others
+
+    val coHostIds = coHosts.members
+
+    private val _sharedJoinRequests = MutableStateFlow<List<JoinRequestPayload>>(emptyList())
+
+    /** Requests waiting for the host, as told to a co-host. */
+    val sharedJoinRequests: kotlinx.coroutines.flow.StateFlow<List<JoinRequestPayload>> = _sharedJoinRequests
+
+    private val _sharedSuggestions = MutableStateFlow<List<SuggestionReceivedPayload>>(emptyList())
+    val sharedSuggestions: kotlinx.coroutines.flow.StateFlow<List<SuggestionReceivedPayload>> = _sharedSuggestions
+
+    val isCoHost: Boolean get() = !isHost && userId.value in coHosts
+
+    val canControlMemberVolumes: Boolean get() = client.chatControlsSupported
+
     private val _typingUsers = MutableStateFlow<List<TypingUser>>(emptyList())
     val typingUsers: kotlinx.coroutines.flow.StateFlow<List<TypingUser>> = _typingUsers
 
@@ -197,6 +224,10 @@ class ListenTogetherManager @Inject constructor(
     private val playerListener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             try {
+                if (!isSyncing && isCoHost) {
+                    if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) commandPlayState(playWhenReady)
+                    return
+                }
                 if (isSyncing || !isHost || !isInRoom) return
 
                 val connection = playerConnection ?: return
@@ -259,7 +290,9 @@ class ListenTogetherManager @Inject constructor(
                 val trackId = mediaItem.mediaId
 
                 if (!isHost) {
-                    suggestLocalTrackChange(trackId, player)
+                    // The end of a song: the host moves everybody to the next one.
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+                    if (isCoHost) commandTrack(trackId) else suggestLocalTrackChange(trackId, player)
                     return
                 }
 
@@ -296,6 +329,10 @@ class ListenTogetherManager @Inject constructor(
             reason: Int
         ) {
             try {
+                if (!isSyncing && isCoHost) {
+                    if (reason == Player.DISCONTINUITY_REASON_SEEK) commandSeek(oldPosition, newPosition)
+                    return
+                }
                 if (isSyncing || !isHost || !isInRoom) return
 
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) {
@@ -323,6 +360,8 @@ class ListenTogetherManager @Inject constructor(
             }
 
             playerConnection = connection
+            oldConnection?.onQueueAddition = null
+            connection?.onQueueAddition = ::commandQueueAddition
 
             if (connection != null && isInRoom) {
                 try {
@@ -399,6 +438,20 @@ class ListenTogetherManager @Inject constructor(
                     }
                 }
             }
+        }
+
+        scope.launch {
+            combine(client.roomState.map { it?.roomCode }.distinctUntilChanged(), roomVolumes.mine) { code, _ -> code }
+                .collect { code ->
+                    enterRoom(code)
+                    RoomPlayback.inRoom.value = code != null
+                    RoomPlayback.gain.value = if (code != null) RoomVolumes.gain(roomVolumes.mine.value) else 1f
+                }
+        }
+
+        scope.launch {
+            combine(client.pendingJoinRequests, client.pendingSuggestions, coHosts.members) { _, _, _ -> }
+                .collect { broadcastInbox() }
         }
 
         scope.launch {
@@ -493,6 +546,8 @@ class ListenTogetherManager @Inject constructor(
                     startHeartbeat()
                     startVolumeSyncObservation()
                     broadcastCustomAvatar()
+                    enterRoom(event.roomCode)
+                    broadcastRoomVolume()
 
                     pendingRoomName?.let { name ->
                         _roomName.value = name
@@ -522,6 +577,8 @@ class ListenTogetherManager @Inject constructor(
 
                 saveMuteStateOnJoin()
                 broadcastCustomAvatar()
+                enterRoom(event.roomCode)
+                broadcastRoomVolume()
                 restorePersistedChatHistory(
                     otherMembers = event.state.users.filterNot { it.userId == userId.value },
                 )
@@ -554,6 +611,8 @@ class ListenTogetherManager @Inject constructor(
                 Timber.tag(TAG).d("[SYNC] User joined: ${event.username}")
 
                 broadcastCustomAvatar()
+                broadcastRoomVolume()
+                broadcastCoHosts()
 
                 if (isHost) {
                     _roomName.value?.let { client.sendRoomName(it) }
@@ -624,6 +683,9 @@ class ListenTogetherManager @Inject constructor(
 
             is ListenTogetherEvent.Reconnected -> {
                 Timber.tag(TAG).d("Reconnected to room: ${event.roomCode}, isHost: ${event.isHost}")
+                enterRoom(event.roomCode)
+                broadcastRoomVolume()
+                broadcastCoHosts()
                 restorePersistedChatHistory(
                     otherMembers = event.state.users.filterNot { it.userId == userId.value },
                 )
@@ -694,6 +756,8 @@ class ListenTogetherManager @Inject constructor(
 
             is ListenTogetherEvent.UserLeft -> {
                 Timber.tag(TAG).d("User left: ${event.username}")
+                roomVolumes.onLeft(event.userId)
+                coHosts.remove(event.userId)
                 if (event.userId != userId.value) {
                     addSystemEvent(ChatSystemEventKind.USER_LEFT, event.username)
                 }
@@ -701,6 +765,8 @@ class ListenTogetherManager @Inject constructor(
 
             is ListenTogetherEvent.UserReconnected -> {
                 Timber.tag(TAG).d("User reconnected: ${event.username}")
+                broadcastRoomVolume()
+                broadcastCoHosts()
 
                 if (event.userId != userId.value) {
                     addSystemEvent(ChatSystemEventKind.USER_RECONNECTED, event.username)
@@ -719,6 +785,10 @@ class ListenTogetherManager @Inject constructor(
                 addSystemEvent(ChatSystemEventKind.HOST_CHANGED, event.newHostName)
                 val wasHost = isHost
                 val nowIsHost = event.newHostId == userId.value
+                coHosts.remove(event.newHostId)
+                _sharedJoinRequests.value = emptyList()
+                _sharedSuggestions.value = emptyList()
+                if (nowIsHost) broadcastCoHosts()
 
                 if (wasHost && !nowIsHost) {
                     Timber.tag(TAG).d("Local user lost host role")
@@ -1173,9 +1243,9 @@ class ListenTogetherManager @Inject constructor(
                                 if (mediaItem != null) {
                                     launch(Dispatchers.Main) {
                                         if (action.insertNext == true) {
-                                            connection.playNext(mediaItem)
+                                            connection.service.playNext(listOf(mediaItem), false)
                                         } else {
-                                            connection.addToQueue(mediaItem)
+                                            connection.service.addToQueue(listOf(mediaItem), false)
                                         }
                                     }
                                 } else {
@@ -1556,11 +1626,26 @@ class ListenTogetherManager @Inject constructor(
         client.leaveRoom()
     }
 
-    fun approveJoin(userId: String) = client.approveJoin(userId)
+    fun approveJoin(userId: String) {
+        if (isCoHost) sendHostCommand(RoomCoHosts.ACCEPT_JOIN, targetUserId = userId) else client.approveJoin(userId)
+    }
 
-    fun rejectJoin(userId: String, reason: String? = null) = client.rejectJoin(userId, reason)
+    fun rejectJoin(userId: String, reason: String? = null) {
+        if (isCoHost) sendHostCommand(RoomCoHosts.REFUSE_JOIN, targetUserId = userId) else client.rejectJoin(userId, reason)
+    }
 
-    fun kickUser(userId: String, reason: String? = null) = client.kickUser(userId, reason)
+    fun kickUser(userId: String, reason: String? = null) {
+        if (isCoHost) sendHostCommand(RoomCoHosts.KICK, targetUserId = userId) else client.kickUser(userId, reason)
+    }
+
+    fun kickAndBlockUser(userId: String, username: String, reason: String) {
+        if (isCoHost) {
+            sendHostCommand(RoomCoHosts.BLOCK, targetUserId = userId)
+        } else {
+            client.blockUser(username)
+            client.kickUser(userId, reason)
+        }
+    }
 
     fun blockUser(username: String) = client.blockUser(username)
 
@@ -1684,6 +1769,228 @@ class ListenTogetherManager @Inject constructor(
         }
     }
 
+    private fun enterRoom(code: String?) {
+        roomVolumes.onRoom(code)
+        coHosts.onRoom(code)
+        if (code == null) {
+            _sharedJoinRequests.value = emptyList()
+            _sharedSuggestions.value = emptyList()
+        }
+    }
+
+    /** Lends the host's powers to a guest, or takes them back. */
+    fun setCoHost(targetUserId: String, coHost: Boolean) {
+        if (!isHost || targetUserId == userId.value) return
+        coHosts.set(targetUserId, coHost)
+        broadcastCoHosts()
+    }
+
+    fun canRemoveMember(targetUserId: String): Boolean =
+        coHosts.canRemove(userId.value, targetUserId, roomState.value?.hostId)
+
+    private fun broadcastCoHosts() {
+        if (!isHost) return
+        client.sendChatControl(
+            ChatControlEvent(action = ChatControlEvent.ACTION_CO_HOSTS, users = coHosts.members.value.toList()),
+        )
+        broadcastInbox()
+    }
+
+    /** The server tells only the host who is waiting: pass it on to the co-hosts. */
+    private fun broadcastInbox() {
+        if (!isHost || coHosts.members.value.isEmpty()) return
+        client.sendChatControl(
+            ChatControlEvent(
+                action = ChatControlEvent.ACTION_CO_HOST_INBOX,
+                requests = client.pendingJoinRequests.value,
+                suggestions = client.pendingSuggestions.value,
+            ),
+        )
+    }
+
+    private fun onCoHostList(fromUserId: String, userIds: List<String>?) {
+        if (isHost) return
+        val before = isCoHost
+        coHosts.onList(fromUserId, roomState.value?.hostId, userIds)
+        val now = isCoHost
+        if (before == now) return
+        if (!now) {
+            _sharedJoinRequests.value = emptyList()
+            _sharedSuggestions.value = emptyList()
+        }
+        toast(context.getString(if (now) R.string.co_host_granted else R.string.co_host_removed))
+    }
+
+    private fun onSharedInbox(fromUserId: String, control: ChatControlEvent) {
+        if (!isCoHost || fromUserId != roomState.value?.hostId) return
+        val known = _sharedJoinRequests.value.map { it.userId }
+        val requests = control.requests.orEmpty()
+        requests.filter { it.userId !in known }.forEach {
+            toast(context.getString(R.string.co_host_join_request, it.username))
+        }
+        _sharedJoinRequests.value = requests
+        _sharedSuggestions.value = control.suggestions.orEmpty()
+    }
+
+    private fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+
+    private fun sendHostCommand(
+        command: String,
+        targetUserId: String? = null,
+        id: String? = null,
+        position: Long? = null,
+        track: TrackInfo? = null,
+        queue: List<TrackInfo>? = null,
+    ) {
+        client.sendChatControl(
+            ChatControlEvent(
+                action = ChatControlEvent.ACTION_HOST_COMMAND,
+                emoji = id,
+                text = command,
+                targetUserId = targetUserId,
+                position = position,
+                track = track,
+                queue = queue,
+            ),
+        )
+    }
+
+    private fun commandPlayState(playWhenReady: Boolean) {
+        val room = roomState.value ?: return
+        val connection = playerConnection ?: return
+        if (bufferingTrackId != null || room.isPlaying == playWhenReady) return
+        if (connection.player.currentMediaItem?.mediaId != room.currentTrack?.id) return
+        // A phone call on the co-host's side is not a wish to stop everybody.
+        if (!playWhenReady && !connection.service.hasAudioFocusForPlayback()) return
+        sendHostCommand(
+            if (playWhenReady) RoomCoHosts.PLAY else RoomCoHosts.PAUSE,
+            position = connection.player.currentPosition,
+        )
+    }
+
+    private fun commandSeek(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo) {
+        if (bufferingTrackId != null || oldPosition.mediaItemIndex != newPosition.mediaItemIndex) return
+        if (newPosition.mediaItem?.mediaId != roomState.value?.currentTrack?.id) return
+        // Playback recovery seeks to where it already is.
+        if (kotlin.math.abs(newPosition.positionMs - oldPosition.positionMs) < POSITION_TOLERANCE_MS) return
+        sendHostCommand(RoomCoHosts.SEEK, position = newPosition.positionMs)
+    }
+
+    private fun commandTrack(trackId: String) {
+        if (trackId == lastSuggestedTrackId || trackId == roomState.value?.currentTrack?.id) return
+        lastSuggestedTrackId = trackId
+        val connection = playerConnection ?: return
+        scope.launch {
+            // An album or a playlist first shows its first song alone, then the rest.
+            withTimeoutOrNull(QUEUE_WAIT_MS) {
+                connection.queueWindows.first { windows ->
+                    windows.size > 1 && windows.any { it.mediaItem.mediaId == trackId }
+                }
+            }
+            if (!isCoHost || connection.player.currentMediaItem?.mediaId != trackId) return@launch
+            val tracks = connection.queueWindows.value.map { it.toTrackInfo() }
+            val index = tracks.indexOfFirst { it.id == trackId }
+            val track = tracks.getOrNull(index) ?: connection.player.currentMetadata?.toTrackInfo() ?: return@launch
+            sendHostCommand(
+                RoomCoHosts.TRACK,
+                track = track,
+                queue = RoomCoHosts.window(tracks, index).takeIf { it.size > 1 && index >= 0 },
+            )
+        }
+    }
+
+    private fun commandQueueAddition(items: List<MediaItem>, next: Boolean) {
+        if (!isCoHost) return
+        val tracks = items.take(MAX_ADDED_SONGS).mapNotNull { it.metadata?.toTrackInfo() }
+        if (tracks.isEmpty()) return
+        sendHostCommand(if (next) RoomCoHosts.QUEUE_NEXT else RoomCoHosts.QUEUE_END, queue = tracks)
+    }
+
+    private fun MediaMetadata.toTrackInfo() =
+        TrackInfo(
+            id = id,
+            title = title,
+            artist = artists.joinToString(", ") { it.name },
+            album = album?.title,
+            duration = if (duration > 0) duration * 1000L else 180_000L,
+            thumbnail = thumbnailUrl,
+        )
+
+    /** Carries out what a co-host asked: this player then tells the whole room, as if the host had done it. */
+    private fun runHostCommand(fromUserId: String, control: ChatControlEvent) {
+        val target = control.targetUserId
+        when (control.text) {
+            RoomCoHosts.ACCEPT_JOIN, RoomCoHosts.REFUSE_JOIN -> {
+                if (client.pendingJoinRequests.value.none { it.userId == target }) return
+                if (control.text == RoomCoHosts.ACCEPT_JOIN) client.approveJoin(target!!) else client.rejectJoin(target!!)
+            }
+            RoomCoHosts.ACCEPT_SONG -> control.emoji?.let { client.approveSuggestion(it) }
+            RoomCoHosts.REFUSE_SONG -> control.emoji?.let { client.rejectSuggestion(it) }
+            RoomCoHosts.KICK, RoomCoHosts.BLOCK -> {
+                val user = roomState.value?.users?.firstOrNull { it.userId == target } ?: return
+                if (!coHosts.canRemove(fromUserId, user.userId, roomState.value?.hostId)) return
+                if (control.text == RoomCoHosts.BLOCK) client.blockUser(user.username)
+                client.kickUser(user.userId, "Removed by co-host")
+            }
+            else -> runPlaybackCommand(control)
+        }
+    }
+
+    private fun runPlaybackCommand(control: ChatControlEvent) {
+        val connection = playerConnection ?: return
+        val player = connection.player
+        when (control.text) {
+            RoomCoHosts.PLAY -> player.playForSync()
+            RoomCoHosts.PAUSE -> player.pause()
+            RoomCoHosts.SEEK -> control.position?.let { player.seekTo(it.coerceAtLeast(0L)) }
+            RoomCoHosts.QUEUE_NEXT -> connection.playNext(control.queue.orEmpty().map { it.toMediaMetadata().toMediaItem() })
+            RoomCoHosts.QUEUE_END -> connection.addToQueue(control.queue.orEmpty().map { it.toMediaMetadata().toMediaItem() })
+            RoomCoHosts.TRACK -> {
+                val track = control.track ?: return
+                val queue = control.queue.orEmpty()
+                val position = queue.indexOfFirst { it.id == track.id }
+                if (position < 0) {
+                    applyApprovedSuggestion(track, playImmediately = true)
+                    return
+                }
+                val windows = connection.queueWindows.value
+                val start = RoomCoHosts.locate(windows.map { it.mediaItem.mediaId }, queue.map { it.id })
+                runCatching { connection.service.prepareForManualSkip() }
+                if (start >= 0) {
+                    player.seekToDefaultPosition(windows[start + position].firstPeriodIndex)
+                } else {
+                    player.setMediaItems(queue.map { it.toMediaMetadata().toMediaItem() }, position, 0L)
+                }
+                player.prepare()
+                player.playWhenReady = true
+            }
+        }
+    }
+
+    private fun broadcastRoomVolume() {
+        client.sendChatControl(
+            ChatControlEvent(action = ChatControlEvent.ACTION_VOLUME, volume = roomVolumes.mine.value),
+        )
+    }
+
+    /** Volume of one person of the room, without touching anybody else's. */
+    fun setMemberVolume(targetUserId: String, volume: Float) {
+        if (!isInRoom) return
+        if (targetUserId == userId.value) {
+            roomVolumes.setMine(volume)
+            broadcastRoomVolume()
+        } else if (isHost || isCoHost) {
+            roomVolumes.setOther(targetUserId, volume)
+            client.sendChatControl(
+                ChatControlEvent(
+                    action = ChatControlEvent.ACTION_SET_VOLUME,
+                    targetUserId = targetUserId,
+                    volume = volume.coerceIn(0f, 1f),
+                ),
+            )
+        }
+    }
+
     val customAvatars: kotlinx.coroutines.flow.StateFlow<Map<String, ByteArray>> get() = client.customAvatars
 
     fun customAvatarFor(userId: String?): ByteArray? {
@@ -1780,12 +2087,15 @@ class ListenTogetherManager @Inject constructor(
     }
 
     fun approveSuggestion(suggestionId: String) {
+        if (isCoHost) sendHostCommand(RoomCoHosts.ACCEPT_SONG, id = suggestionId)
         if (!isHost) return
 
         client.approveSuggestion(suggestionId)
     }
 
-    fun rejectSuggestion(suggestionId: String, reason: String? = null) = client.rejectSuggestion(suggestionId, reason)
+    fun rejectSuggestion(suggestionId: String, reason: String? = null) {
+        if (isCoHost) sendHostCommand(RoomCoHosts.REFUSE_SONG, id = suggestionId) else client.rejectSuggestion(suggestionId, reason)
+    }
 
     fun forceReconnect() {
         Timber.tag(TAG).d("Forcing reconnection")
@@ -1869,6 +2179,8 @@ class ListenTogetherManager @Inject constructor(
         if (!isInRoom) return
         if (isHost) {
             applyApprovedSuggestion(track, playImmediately = true)
+        } else if (isCoHost) {
+            sendHostCommand(RoomCoHosts.TRACK, track = track)
         } else {
             suggestTrack(track)
         }
@@ -1883,6 +2195,28 @@ class ListenTogetherManager @Inject constructor(
                     _typingUsers.value.filter { it.userId != fromUserId } +
                         TypingUser(userId = fromUserId, username = fromUsername, expiresAt = now + TYPING_TTL_MS)
             }
+
+            ChatControlEvent.ACTION_VOLUME -> {
+                if (fromUserId != userId.value) roomVolumes.setOther(fromUserId, control.volume)
+            }
+
+            ChatControlEvent.ACTION_SET_VOLUME -> {
+                val changed =
+                    roomVolumes.onRequest(
+                        allowed = fromUserId == roomState.value?.hostId || fromUserId in coHosts,
+                        targetUserId = control.targetUserId,
+                        volume = control.volume,
+                        myUserId = userId.value,
+                    )
+                if (changed) broadcastRoomVolume()
+            }
+
+            ChatControlEvent.ACTION_CO_HOSTS -> onCoHostList(fromUserId, control.users)
+
+            ChatControlEvent.ACTION_CO_HOST_INBOX -> onSharedInbox(fromUserId, control)
+
+            ChatControlEvent.ACTION_HOST_COMMAND ->
+                if (isHost && fromUserId in coHosts) runHostCommand(fromUserId, control)
 
             ChatControlEvent.ACTION_REACT,
             ChatControlEvent.ACTION_UNREACT -> {
@@ -1918,7 +2252,7 @@ class ListenTogetherManager @Inject constructor(
                 val targetTimestamp = control.targetTimestamp ?: return
                 val targetUserId = control.targetUserId ?: return
 
-                val senderIsRoomHost = roomState.value?.hostId == fromUserId
+                val senderIsRoomHost = roomState.value?.hostId == fromUserId || fromUserId in coHosts
                 if (targetUserId != fromUserId && !senderIsRoomHost) return
 
                 updateChatMessage(targetUserId, targetTimestamp) { message ->

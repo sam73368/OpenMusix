@@ -8241,3 +8241,32 @@ Work Log:
 
 Stage Summary:
 - Shell tests pass. Image not built on a real Home Assistant. An installed watcher needs the installer rerun once: its config is local and does not self-update.
+
+---
+Task ID: listen-together-volumes-28.7
+Agent: Claude
+Task: Samy plays songs for their mother (connected to the car) in a shared room and wants to lower their own phone without lowering hers: volume control per person.
+
+Work Log:
+- `RoomVolumes` (Android + iPhone twin): host sets anybody's volume, a guest their own; full volume in each new room, kept on reconnection.
+- Sent as chat controls `volume` / `set_volume`: works on the public JSON servers without a server change, ignored by older versions. People on an older version are shown as needing the update instead of a dead slider.
+- `MusicService` applies the room gain on top of the player volume; it is never persisted.
+- "Pause when device volume is 0" is ignored in a room: the host's pause was sent to everybody.
+- Card "Volume de chacun" in the room: slider + mute on phone and iPhone, minus/plus buttons on TV.
+
+Stage Summary:
+- Unit tests on both platforms and a Compose test of the iPhone screen. Not tried with two real devices. The gain has no effect in bit-perfect USB output or while casting.
+
+---
+Task ID: listen-together-co-hosts-28.7
+Agent: Claude
+Task: Samy: let the host give guests the same powers, and take them back.
+
+Work Log:
+- `RoomCoHosts` on both platforms; controls `co_hosts` (list from the host), `co_host_inbox` (join requests and suggestions, which the server only tells the host), `host_command` (play, pause, seek, song, queue, requests, kick, block).
+- Co-hosts cannot name co-hosts, transfer the room, or remove the host or another co-host.
+- A guest reaching the end of a song first no longer suggests the next one to the host.
+- iPhone: member actions moved from two buttons into one dialog.
+
+Stage Summary:
+- Two iPhone sessions are wired together in a test. Not tried on real devices. Needs the host's device online. On iPhone, a phone call at a co-host pauses the room, as it does for a host (Android filters it).
