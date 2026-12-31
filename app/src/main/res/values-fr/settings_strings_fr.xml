@@ -212,6 +212,11 @@
     <string name="android_auto_action_repeat">Répéter</string>
     <string name="android_auto_action_none">Aucune</string>
     <string name="android_auto_app_permissions">Autorisations de l\'application</string>
+    <string name="automotive_settings">OpenMusix dans l\'auto</string>
+    <string name="automotive_open_app">Ouvrir l\'application complète</string>
+    <string name="automotive_open_app_desc">Bibliothèque, recherche et tous les réglages. À l\'arrêt seulement</string>
+    <string name="automotive_accounts">Comptes</string>
+    <string name="automotive_accounts_desc">Connecte-toi pour retrouver tes playlists dans l\'auto</string>
     <string name="android_auto_settings_load_failed">Impossible de charger les réglages d\'Android Auto</string>
     <string name="output_mix_rate">Fréquence de mixage Android</string>
     <string name="search_settings">Rechercher dans les paramètres</string>

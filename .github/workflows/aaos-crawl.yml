@@ -1,0 +1,106 @@
+name: AAOS crawl
+
+# Installs the Android Automotive build on a car emulator, opens it in the car's media center and
+# keeps screenshots and a report (scripts/aaos_crawl.py) as an artifact.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app/src/automotive/**"
+      - "scripts/aaos_crawl.py"
+      - ".github/workflows/aaos-crawl.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aaos-crawl-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Set up build environment
+        uses: ./.github/actions/setup-build
+        with:
+          variant-key: gms-automotive-universal-debug
+          cache-read-only: "true"
+
+      - name: Build the automotive APK
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --console=plain assembleGmsAutomotiveUniversalDebug --warning-mode summary 2>&1 | tee build.log || {
+            grep -E "^e: |What went wrong|Error:" -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::${line}"; done
+            exit 1
+          }
+          cp "$(find app/build/outputs/apk -name '*.apk' -path '*utomotive*' | head -n 1)" automotive.apk
+          ls -la automotive.apk
+        env:
+          PULL_REQUEST: "true"
+          FORK_OPTIMIZED_BUILD: "true"
+
+      - name: Free disk space
+        run: |
+          ./gradlew --stop || true
+          rm -rf app/build */build build .gradle || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/ndk /usr/share/swift || true
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Create the car emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$BIN/sdkmanager" --list 2>/dev/null | grep -o 'system-images;[^ ]*automotive[^ ]*x86_64' | sort -u | tee images.txt
+          IMAGE="$(grep -E 'android-3[2-4]' images.txt | grep -v playstore | sort -V | tail -n 1 || true)"
+          [ -n "$IMAGE" ] || IMAGE="$(sort -V images.txt | tail -n 1)"
+          echo "::notice::car image $IMAGE (available: $(tr '\n' ' ' < images.txt))"
+          (yes || true) | "$BIN/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | "$BIN/avdmanager" create avd -n car -k "$IMAGE" --device automotive_1024p_landscape
+
+      - name: Crawl
+        shell: bash
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$ANDROID_HOME/emulator/emulator" -avd car -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 4096 > emulator.log 2>&1 &
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 3; done' || { tail -30 emulator.log; exit 1; }
+          sleep 30
+          adb install -r -g automotive.apk || adb install -r automotive.apk
+          python3 scripts/aaos_crawl.py
+          while IFS= read -r line; do echo "::notice::${line:0:900}"; done < <(head -n 9 crawl-out/report.txt)
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aaos-crawl
+          path: |
+            crawl-out
+            emulator.log
+          retention-days: 7
+
+      - name: TEMPORARY hand the screenshots to the branch
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null || true
+          git clone -q --depth 1 -b "$GITHUB_HEAD_REF" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/branch
+          rm -rf /tmp/branch/aaos-shots && mkdir -p /tmp/branch/aaos-shots
+          for f in crawl-out/*.png; do convert "$f" -quality 80 "/tmp/branch/aaos-shots/$(basename "${f%.png}").jpg" || true; done
+          cp crawl-out/*.txt images.txt /tmp/branch/aaos-shots/ || true
+          tail -c 20000 emulator.log > /tmp/branch/aaos-shots/emulator.txt || true
+          tail -c 20000 build.log > /tmp/branch/aaos-shots/build.txt || true
+          cd /tmp/branch && git add -A && git -c user.name=aaos-crawl -c user.email=aaos-crawl@users.noreply.github.com commit -qm "aaos shots" && git push -q

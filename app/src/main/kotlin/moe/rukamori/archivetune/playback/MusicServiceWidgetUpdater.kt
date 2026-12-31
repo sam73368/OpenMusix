@@ -58,11 +58,14 @@ internal class MusicServiceWidgetUpdater(
         get() = service.player
 
     private val widgetManager = GlanceAppWidgetManager(service)
+    private val widgetsAvailable =
+        !moe.rukamori.archivetune.utils.TvPerformance.isTelevision &&
+            moe.rukamori.archivetune.BuildConfig.DEVICE != "automotive"
     private var stateJob: Job? = null
     private var progressJob: Job? = null
 
     fun update() {
-        if (moe.rukamori.archivetune.utils.TvPerformance.isTelevision) return
+        if (!widgetsAvailable) return
         stateJob?.cancel()
         stateJob =
             scope.launch(SilentHandler) {
@@ -71,7 +74,7 @@ internal class MusicServiceWidgetUpdater(
     }
 
     fun updateProgressTracking() {
-        if (moe.rukamori.archivetune.utils.TvPerformance.isTelevision) return
+        if (!widgetsAvailable) return
         progressJob?.cancel()
         if (player.isPlaying && player.duration > 0) {
             progressJob =

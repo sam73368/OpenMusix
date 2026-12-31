@@ -8241,3 +8241,17 @@ Work Log:
 
 Stage Summary:
 - Shell tests pass. Image not built on a real Home Assistant. An installed watcher needs the installer rerun once: its config is local and does not self-update.
+
+---
+Task ID: automotive-28.8
+Agent: Claude
+Task: Samy: prepare OpenMusix for a 2024 Chevrolet Equinox EV (Android Automotive), as an APK to install in the car.
+
+Work Log:
+- The `automotive` flavor inherited from upstream was never built here and no longer compiled (`onBackLongClick` missing), and its settings screen had no window insets provided.
+- Settings screen of the car opens the full app and the accounts; without it there was no way to sign in.
+- Every outside controller counts as a car in this flavor; home-screen widgets are not updated there.
+- APK added to the releases; PR builds compile the flavor; `aaos-crawl.yml` runs it on a car emulator.
+
+Stage Summary:
+- Not tested in a real car. Owners report that GM may refuse APKs from unknown sources.

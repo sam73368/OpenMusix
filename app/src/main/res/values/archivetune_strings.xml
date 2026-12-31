@@ -1061,6 +1061,11 @@
     <string name="android_auto_settings_update_failed">Could not update Android Auto settings</string>
     <string name="android_auto_for_you">For You</string>
     <string name="android_auto_library">Library</string>
+    <string name="automotive_settings">OpenMusix in the car</string>
+    <string name="automotive_open_app">Open the full app</string>
+    <string name="automotive_open_app_desc">Library, search and every setting. Only while parked</string>
+    <string name="automotive_accounts">Accounts</string>
+    <string name="automotive_accounts_desc">Sign in to find your playlists in the car</string>
 
 
     <!-- QQ Music settings. Playback exists through Tencent's partner programme only, so the screen

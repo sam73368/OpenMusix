@@ -23,6 +23,7 @@ Every push to `main` builds and publishes a release on the [Releases page](https
 | `app-gms-mobile-universal-nightly.apk` | Android phones and tablets |
 | `app-gms-tv-armeabi-nightly.apk` | Android TV, Fire TV, TV boxes |
 | `app-gms-lite-armeabi-nightly.apk` | Old, low-RAM devices (Android 9+) |
+| `app-gms-automotive-universal-nightly.apk` | Cars running Android Automotive (Google built-in), not Android Auto |
 
 Once installed, the app updates itself from this repository.
 
