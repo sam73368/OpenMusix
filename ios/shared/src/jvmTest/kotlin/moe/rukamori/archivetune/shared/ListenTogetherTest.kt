@@ -113,6 +113,14 @@ class ListenTogetherTest {
 
         var gain = 1f
 
+        override fun queueNext(tracks: List<TrackInfo>) {
+            queue = queue.take(index + 1) + tracks + queue.drop(index + 1)
+        }
+
+        override fun queueLast(tracks: List<TrackInfo>) {
+            queue = queue + tracks
+        }
+
         override fun setRoomGain(gain: Float) {
             this.gain = gain
         }
@@ -385,6 +393,85 @@ class ListenTogetherTest {
         lt.leaveRoom()
         assertEquals(1f, player.gain)
         assertEquals(1f, lt.myVolume.value)
+    }
+
+    private fun controls(connection: FakeConnection) =
+        connection.sent.mapNotNull { LtCodec.decode(it) }.filter { it.type == "chat" }
+            .mapNotNull { LtCodec.controlOf(it.payload!!.jsonObject["message"]!!.jsonPrimitive.content) }
+
+    @Test
+    fun coHostControlsTheHostPlayerUntilRemoved() {
+        // Two real sessions: what one sends is handed to the other, as the server does.
+        val hostPlayer = FakePlayer()
+        val hostLine = FakeConnection()
+        val host = session(hostPlayer, hostLine)
+        host.createRoom("Samy")
+        host.handle("""{"type":"room_created","payload":{"room_code":"ABCD","user_id":"h","session_token":"t"}}""")
+        host.handle("""{"type":"user_joined","payload":{"user_id":"g","username":"Léa"}}""")
+        val guestPlayer = FakePlayer()
+        val guestLine = FakeConnection()
+        val guest = session(guestPlayer, guestLine)
+        guest.joinRoom("ABCD", "Léa")
+        guest.handle("""{"type":"join_approved","payload":{"room_code":"ABCD","user_id":"g","session_token":"t","state":{"room_code":"ABCD","host_id":"h","users":[],"is_playing":false,"position":0,"last_update":1}}}""")
+
+        fun tellGuest() = guest.handle(chat("h", "Samy", LtCodec.control(controls(hostLine).last { it.action == "co_hosts" }), 1L))
+
+        fun lastCommand() = controls(guestLine).last { it.action == "host_command" }
+
+        fun tellHost() = host.handle(chat("g", "Léa", LtCodec.control(lastCommand()), 2L))
+
+        fun tick() {
+            clock += 500L
+            if (guestPlayer.isPlaying) guestPlayer.positionMs += 500L
+            guest.tick()
+        }
+
+        val queue = listOf(track("a"), track("b"), track("c"))
+        hostPlayer.load(queue, 0, "Album")
+        hostPlayer.isBuffering = false
+        hostPlayer.play()
+        guest.handle(LtCodec.encode(LtTypes.SYNC_PLAYBACK, PlaybackActionPayload.serializer(), PlaybackActionPayload("change_track", trackInfo = track("a"), queue = queue)))
+        guestPlayer.isBuffering = false
+        guest.handle("""{"type":"buffer_complete","payload":{"track_id":"a"}}""")
+        guest.handle(LtCodec.encode(LtTypes.SYNC_PLAYBACK, PlaybackActionPayload.serializer(), PlaybackActionPayload("play", position = 0L)))
+        assertTrue(guestPlayer.isPlaying)
+        repeat(4) { tick() }
+
+        // An ordinary guest commands nothing.
+        guestPlayer.pause()
+        repeat(2) { tick() }
+        assertTrue(controls(guestLine).none { it.action == "host_command" })
+        host.handle(chat("g", "Léa", LtCodec.control(ChatControlEvent("host_command", text = "pause")), 3L))
+        assertTrue(hostPlayer.isPlaying)
+        guestPlayer.play()
+
+        host.setCoHost("g", true)
+        tellGuest()
+        assertTrue(guest.isCoHost)
+        repeat(2) { tick() }
+        assertTrue(controls(guestLine).none { it.action == "host_command" })
+
+        guestPlayer.pause()
+        tick()
+        assertEquals("pause", lastCommand().text)
+        tellHost()
+        assertTrue(!hostPlayer.isPlaying)
+        guest.handle(LtCodec.encode(LtTypes.SYNC_PLAYBACK, PlaybackActionPayload.serializer(), PlaybackActionPayload("pause", position = guestPlayer.positionMs)))
+        repeat(2) { tick() }
+
+        guestPlayer.index = 2
+        guestPlayer.positionMs = 0L
+        tick()
+        assertEquals("track", lastCommand().text)
+        tellHost()
+        assertEquals("c", hostPlayer.trackId)
+        assertTrue(hostPlayer.isPlaying)
+
+        host.setCoHost("g", false)
+        tellGuest()
+        assertTrue(!guest.isCoHost)
+        host.handle(chat("g", "Léa", LtCodec.control(ChatControlEvent("host_command", text = "pause")), 4L))
+        assertTrue(hostPlayer.isPlaying)
     }
 
     @Test

@@ -307,7 +307,13 @@ data class ChatControlEvent(
     @SerialName("target_user_id") val targetUserId: String? = null,
     val emoji: String? = null,
     val text: String? = null,
-    val volume: Float? = null
+    val volume: Float? = null,
+    val position: Long? = null,
+    val track: TrackInfo? = null,
+    val queue: List<TrackInfo>? = null,
+    val users: List<String>? = null,
+    val requests: List<JoinRequestPayload>? = null,
+    val suggestions: List<SuggestionReceivedPayload>? = null,
 ) {
     companion object {
         const val ACTION_TYPING = "typing"
@@ -323,6 +329,12 @@ data class ChatControlEvent(
         const val ACTION_VOLUME = "volume"
 
         const val ACTION_SET_VOLUME = "set_volume"
+
+        const val ACTION_CO_HOSTS = "co_hosts"
+
+        const val ACTION_CO_HOST_INBOX = "co_host_inbox"
+
+        const val ACTION_HOST_COMMAND = "host_command"
     }
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
@@ -74,6 +75,10 @@ class ListenTogetherVolumeScreenTest {
 
         override fun seek(positionMs: Long) = Unit
 
+        override fun queueNext(tracks: List<TrackInfo>) = Unit
+
+        override fun queueLast(tracks: List<TrackInfo>) = Unit
+
         override fun setRoomGain(gain: Float) {
             this.gain = gain
         }
@@ -118,6 +123,10 @@ class ListenTogetherVolumeScreenTest {
                     Surface { ListenTogetherScreen(Navigator(), NoPlatformServices, PaddingValues()) }
                 }
             }
+            onNodeWithContentDescription("Gérer Maman").performClick()
+            onNodeWithText("Nommer co-hôte").performClick()
+            waitForIdle()
+            assertEquals(setOf("m"), session.coHostIds.value)
             onNodeWithContentDescription("Couper le son de Samy (toi)").performClick()
             waitForIdle()
             assertEquals(0f, speaker.gain)

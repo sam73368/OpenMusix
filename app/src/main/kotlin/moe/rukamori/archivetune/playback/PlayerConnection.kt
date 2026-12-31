@@ -507,6 +507,9 @@ class PlayerConnection(
         }
     }
 
+    /** Songs the user just queued (true: right after the current one), for a shared room. */
+    var onQueueAddition: ((List<MediaItem>, Boolean) -> Unit)? = null
+
     fun playNext(item: MediaItem) = playNext(listOf(item))
 
     fun playNext(
@@ -514,6 +517,7 @@ class PlayerConnection(
         keepMusicVideos: Boolean = false,
     ) {
         service.playNext(items, keepMusicVideos)
+        onQueueAddition?.invoke(items, true)
     }
 
     fun moveQueueItemToNext(mediaItemIndex: Int) {
@@ -527,6 +531,7 @@ class PlayerConnection(
         keepMusicVideos: Boolean = false,
     ) {
         service.addToQueue(items, keepMusicVideos)
+        onQueueAddition?.invoke(items, false)
     }
 
     fun addAfterQueueIndex(index: Int, items: List<MediaItem>) {

@@ -8256,3 +8256,17 @@ Work Log:
 
 Stage Summary:
 - Unit tests on both platforms and a Compose test of the iPhone screen. Not tried with two real devices. The gain has no effect in bit-perfect USB output or while casting.
+
+---
+Task ID: listen-together-co-hosts-28.7
+Agent: Claude
+Task: Samy: let the host give guests the same powers, and take them back.
+
+Work Log:
+- `RoomCoHosts` on both platforms; controls `co_hosts` (list from the host), `co_host_inbox` (join requests and suggestions, which the server only tells the host), `host_command` (play, pause, seek, song, queue, requests, kick, block).
+- Co-hosts cannot name co-hosts, transfer the room, or remove the host or another co-host.
+- A guest reaching the end of a song first no longer suggests the next one to the host.
+- iPhone: member actions moved from two buttons into one dialog.
+
+Stage Summary:
+- Two iPhone sessions are wired together in a test. Not tried on real devices. Needs the host's device online. On iPhone, a phone call at a co-host pauses the room, as it does for a host (Android filters it).

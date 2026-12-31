@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * How loud each person of a room hears the music. A volume belongs to one device: changing it never
- * touches the others. The host may change anybody's, a guest only their own.
+ * touches the others. The host and co-hosts may change anybody's, a guest only their own.
  *
  * The Android and iPhone copies only differ by their package: change both together.
  */
@@ -39,7 +39,7 @@ class RoomVolumes {
         clean(volume)?.let { _mine.value = it }
     }
 
-    /** Volume of somebody else, told by their device or just asked for by the host. */
+    /** Volume of somebody else, told by their device or just asked for from here. */
     fun setOther(
         userId: String,
         volume: Float?,
@@ -54,15 +54,14 @@ class RoomVolumes {
 
     /** Applies a request received from the room. True when it changed this device. */
     fun onRequest(
-        fromUserId: String,
+        allowed: Boolean,
         targetUserId: String?,
         volume: Float?,
         myUserId: String?,
-        hostId: String?,
     ): Boolean {
         val value = clean(volume) ?: return false
         if (myUserId == null || targetUserId != myUserId) return false
-        if (fromUserId != hostId) return false
+        if (!allowed) return false
         _mine.value = value
         return true
     }

@@ -179,6 +179,9 @@ fun ListenTogetherScreen(
     val unreadMessageCount by listenTogetherManager.unreadMessageCount.collectAsState()
     val myRoomVolume by listenTogetherManager.myRoomVolume.collectAsState()
     val memberVolumes by listenTogetherManager.memberVolumes.collectAsState()
+    val coHostIds by listenTogetherManager.coHostIds.collectAsState()
+    val sharedJoinRequests by listenTogetherManager.sharedJoinRequests.collectAsState()
+    val sharedSuggestions by listenTogetherManager.sharedSuggestions.collectAsState()
 
     val (listenTogetherInTopBar) = rememberPreference(ListenTogetherInTopBarKey, defaultValue = true)
     val shouldShowTopBar = showTopBar || listenTogetherInTopBar
@@ -221,10 +224,22 @@ fun ListenTogetherScreen(
 
     val isInRoom = listenTogetherManager.isInRoom
     val isHost = roomState?.hostId == userId
+    val hasHostPowers = isHost || userId in coHostIds
+    val shownJoinRequests = if (isHost) pendingJoinRequests else sharedJoinRequests
+    val shownSuggestions = if (isHost) pendingSuggestions else sharedSuggestions
 
     if (selectedUserForMenu != null && selectedUsername != null) {
         UserActionDialog(
             username = selectedUsername ?: "",
+            isHost = isHost,
+            isCoHost = selectedUserForMenu in coHostIds,
+            // Announcing a volume is what tells that the other app knows co-hosts too.
+            canBeCoHost = listenTogetherManager.canControlMemberVolumes && selectedUserForMenu in memberVolumes,
+            onCoHostChange = { coHost ->
+                selectedUserForMenu?.let { listenTogetherManager.setCoHost(it, coHost) }
+                viewModel.selectedUserForMenu.value = null
+                viewModel.selectedUsername.value = null
+            },
             onKick = {
                 selectedUserForMenu?.let {
                     listenTogetherManager.kickUser(it, "Removed by host")
@@ -235,8 +250,7 @@ fun ListenTogetherScreen(
             onPermanentKick = {
                 selectedUserForMenu?.let { userId ->
                     selectedUsername?.let { username ->
-                        listenTogetherManager.blockUser(username)
-                        listenTogetherManager.kickUser(userId, R.string.user_blocked_by_host.toString())
+                        listenTogetherManager.kickAndBlockUser(userId, username, context.getString(R.string.user_blocked_by_host))
                     }
                 }
                 viewModel.selectedUserForMenu.value = null
@@ -427,10 +441,11 @@ fun ListenTogetherScreen(
                 item {
                     ConnectedUsersSection(
                         users = connectedUsers,
-                        isHost = isHost,
+                        coHostIds = coHostIds,
+                        canManage = listenTogetherManager::canRemoveMember,
                         currentUserId = currentUserIdValue,
                         onUserClick = { clickedUserId, username ->
-                            if (isHost && clickedUserId != currentUserIdValue) {
+                            if (listenTogetherManager.canRemoveMember(clickedUserId)) {
                                 viewModel.selectedUserForMenu.value = clickedUserId
                                 viewModel.selectedUsername.value = username
                             }
@@ -441,7 +456,7 @@ fun ListenTogetherScreen(
                 item {
                     RoomVolumesSection(
                         users = connectedUsers,
-                        isHost = isHost,
+                        isHost = hasHostPowers,
                         currentUserId = currentUserIdValue,
                         myVolume = myRoomVolume,
                         memberVolumes = memberVolumes,
@@ -450,20 +465,20 @@ fun ListenTogetherScreen(
                     )
                 }
 
-                if (isHost && pendingJoinRequests.isNotEmpty()) {
+                if (hasHostPowers && shownJoinRequests.isNotEmpty()) {
                     item {
                         PendingJoinRequestsSection(
-                            requests = pendingJoinRequests,
+                            requests = shownJoinRequests,
                             onApprove = { listenTogetherManager.approveJoin(it) },
                             onReject = { listenTogetherManager.rejectJoin(it, "Rejected by host") }
                         )
                     }
                 }
 
-                if (isHost && pendingSuggestions.isNotEmpty()) {
+                if (hasHostPowers && shownSuggestions.isNotEmpty()) {
                     item {
                         PendingSuggestionsSection(
-                            suggestions = pendingSuggestions,
+                            suggestions = shownSuggestions,
                             onApprove = { listenTogetherManager.approveSuggestion(it) },
                             onReject = { listenTogetherManager.rejectSuggestion(it, "Rejected by host") }
                         )
@@ -477,7 +492,7 @@ fun ListenTogetherScreen(
                     )
                 }
 
-                if (!isHost) {
+                if (!hasHostPowers) {
                     item {
                         SuggestSongCard(
                             onOpenSearch = { showSuggestSearch = true }
@@ -946,7 +961,8 @@ private fun RoomStatusCard(
 @Composable
 private fun ConnectedUsersSection(
     users: List<UserInfo>,
-    isHost: Boolean,
+    coHostIds: Set<String>,
+    canManage: (String) -> Boolean,
     currentUserId: String,
     onUserClick: (String, String) -> Unit
 ) {
@@ -978,7 +994,8 @@ private fun ConnectedUsersSection(
                     UserAvatar(
                         user = user,
                         isCurrentUser = user.userId == currentUserId,
-                        isClickable = isHost && user.userId != currentUserId,
+                        isCoHost = user.userId in coHostIds,
+                        isClickable = canManage(user.userId),
                         onClick = { onUserClick(user.userId, user.cleanUsername) }
                     )
                 }
@@ -992,6 +1009,7 @@ private fun ConnectedUsersSection(
 private fun UserAvatar(
     user: UserInfo,
     isCurrentUser: Boolean,
+    isCoHost: Boolean,
     isClickable: Boolean,
     onClick: () -> Unit
 ) {
@@ -1095,6 +1113,12 @@ private fun UserAvatar(
         if (user.isHost) {
             Text(
                 text = stringResource(R.string.host_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+            )
+        } else if (isCoHost) {
+            Text(
+                text = stringResource(R.string.co_host_label),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
             )
@@ -1762,6 +1786,10 @@ private fun JoinCreateRoomSection(
 @Composable
 private fun UserActionDialog(
     username: String,
+    isHost: Boolean,
+    isCoHost: Boolean,
+    canBeCoHost: Boolean,
+    onCoHostChange: (Boolean) -> Unit,
     onKick: () -> Unit,
     onPermanentKick: () -> Unit,
     onTransferOwnership: () -> Unit,
@@ -1798,6 +1826,48 @@ private fun UserActionDialog(
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (isHost) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = isCoHost || canBeCoHost) { onCoHostChange(!isCoHost) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.crown),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(if (isCoHost) R.string.co_host_remove else R.string.co_host_add),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = stringResource(
+                                    when {
+                                        isCoHost -> R.string.co_host_remove_desc
+                                        canBeCoHost -> R.string.co_host_add_desc
+                                        else -> R.string.co_host_unavailable
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1865,36 +1935,38 @@ private fun UserActionDialog(
                 }
             }
 
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onTransferOwnership),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(16.dp)
+            if (isHost) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onTransferOwnership),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.crown),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.transfer_ownership),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.crown),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
                         )
-                        Text(
-                            text = stringResource(R.string.transfer_ownership_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.transfer_ownership),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = stringResource(R.string.transfer_ownership_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

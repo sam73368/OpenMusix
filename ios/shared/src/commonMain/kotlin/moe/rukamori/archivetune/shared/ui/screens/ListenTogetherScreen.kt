@@ -61,6 +61,7 @@ import moe.rukamori.archivetune.shared.listentogether.LtRole
 import moe.rukamori.archivetune.shared.listentogether.LtServers
 import moe.rukamori.archivetune.shared.listentogether.RepliedMessage
 import moe.rukamori.archivetune.shared.listentogether.TrackInfo
+import moe.rukamori.archivetune.shared.listentogether.UserInfo
 import moe.rukamori.archivetune.shared.platform.AvatarCallback
 import moe.rukamori.archivetune.shared.platform.PlatformServices
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -283,11 +284,16 @@ private fun RoomContent(
     var editing by remember { mutableStateOf<LtChatEntry?>(null) }
     var pickingGif by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
+    var managed by remember { mutableStateOf<UserInfo?>(null) }
     var draft by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<RepliedMessage?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
     val current = room ?: return
-    val isHost = role == LtRole.HOST
+    val coHostIds by session.coHostIds.collectAsState()
+    val isRoomHost = role == LtRole.HOST
+
+    // A co-host has the host's powers, except naming co-hosts and giving the room away.
+    val isHost = isRoomHost || me in coHostIds
 
     fun avatarOf(userId: String): ByteArray? = if (userId == me) myAvatar else avatars[userId]
 
@@ -335,6 +341,19 @@ private fun RoomContent(
             dismissButton = { TextButton(onClick = { renaming = null }) { Text("Annuler") } },
         )
     }
+    managed?.let { user ->
+        ManageMemberDialog(
+            name = user.username,
+            isRoomHost = isRoomHost,
+            isCoHost = user.userId in coHostIds,
+            // Announcing a volume is what tells that the other app knows co-hosts too.
+            canBeCoHost = session.chatSupported && user.userId in memberVolumes,
+            onCoHost = { session.setCoHost(user.userId, it) },
+            onTransfer = { session.transferHost(user.userId) },
+            onKick = { session.kick(user.userId) },
+            onDismiss = { managed = null },
+        )
+    }
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = "Écoute partagée", onBack = navigator::back) }
         notice?.let { message -> item { NoticeRow(message, session::dismissNotice) } }
@@ -355,7 +374,7 @@ private fun RoomContent(
                 }
                 Text(
                     listOf(
-                        if (isHost) "Tu es l'hôte" else "Tu es invité",
+                        if (isRoomHost) "Tu es l'hôte" else if (isHost) "Tu es co-hôte" else "Tu es invité",
                         "${current.users.size} personne" + if (current.users.size > 1) "s" else "",
                         when (connection) {
                             LtConnectionState.CONNECTED -> "connecté"
@@ -410,14 +429,13 @@ private fun RoomContent(
                 Column(Modifier.weight(1f)) {
                     Text(user.username + if (user.userId == me) " (toi)" else "", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        listOfNotNull("Hôte".takeIf { user.isHost }, "déconnecté".takeIf { !user.isConnected }).joinToString(" · ").ifEmpty { "Invité" },
+                        listOfNotNull("Hôte".takeIf { user.isHost }, "Co-hôte".takeIf { user.userId in coHostIds }, "déconnecté".takeIf { !user.isConnected }).joinToString(" · ").ifEmpty { "Invité" },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (isHost && user.userId != me) {
-                    TextButton(onClick = { session.transferHost(user.userId) }) { Text("Rendre hôte") }
-                    TextButton(onClick = { session.kick(user.userId) }) { Text("Retirer") }
+                if (session.canRemove(user.userId)) {
+                    IconButton(onClick = { managed = user }) { Icon(AppIcons.More, contentDescription = "Gérer ${user.username}") }
                 }
             }
         }
@@ -581,7 +599,7 @@ private fun RoomContent(
             OutlinedButton(
                 onClick = session::leaveRoom,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-            ) { Text(if (isHost) "Fermer le salon et quitter" else "Quitter le salon") }
+            ) { Text(if (isRoomHost) "Fermer le salon et quitter" else "Quitter le salon") }
         }
     }
 }
@@ -680,4 +698,45 @@ private fun VolumeLine(
             )
         }
     }
+}
+
+@Composable
+private fun ManageMemberDialog(
+    name: String,
+    isRoomHost: Boolean,
+    isCoHost: Boolean,
+    canBeCoHost: Boolean,
+    onCoHost: (Boolean) -> Unit,
+    onTransfer: () -> Unit,
+    onKick: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    fun done(action: () -> Unit) {
+        action()
+        onDismiss()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(name) },
+        text = {
+            Column {
+                if (isRoomHost) {
+                    Text(
+                        when {
+                            isCoHost -> "Cette personne a les mêmes pouvoirs que toi : musique, demandes, volumes."
+                            canBeCoHost -> "Un co-hôte a les mêmes pouvoirs que toi : musique, demandes, volumes. Tu peux les lui retirer quand tu veux."
+                            else -> "Co-hôte indisponible : cette personne doit avoir OpenMusix 28.7 ou plus récent, sur un serveur avec discussion."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = { done { onCoHost(!isCoHost) } }, enabled = isCoHost || canBeCoHost) {
+                        Text(if (isCoHost) "Retirer les pouvoirs de co-hôte" else "Nommer co-hôte")
+                    }
+                    TextButton(onClick = { done(onTransfer) }) { Text("Rendre hôte à ma place") }
+                }
+                TextButton(onClick = { done(onKick) }) { Text("Retirer du salon", color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
+    )
 }

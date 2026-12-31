@@ -1934,6 +1934,15 @@
     <string name="comments">Chat</string>
     <string name="connect">Connect</string>
     <string name="connected_users">Connected users</string>
+    <string name="co_host_label">Co-host</string>
+    <string name="co_host_add">Make co-host</string>
+    <string name="co_host_add_desc">Gives them the same powers as you: music, requests, volumes. You can take them back at any time.</string>
+    <string name="co_host_remove">Remove co-host powers</string>
+    <string name="co_host_remove_desc">They become a regular guest again</string>
+    <string name="co_host_unavailable">Not available: this person needs OpenMusix 28.7 or later, on a server with chat.</string>
+    <string name="co_host_granted">You are now a co-host: you can control the music of the room</string>
+    <string name="co_host_removed">You are no longer a co-host</string>
+    <string name="co_host_join_request">%1$s wants to join the room</string>
     <string name="room_volume_title">Volume for each person</string>
     <string name="room_volume_desc_host">Turn one person down without changing the others. This is on top of the volume of their phone or car.</string>
     <string name="room_volume_desc_guest">Only changes what you hear, not the others. This is on top of the volume of your phone.</string>

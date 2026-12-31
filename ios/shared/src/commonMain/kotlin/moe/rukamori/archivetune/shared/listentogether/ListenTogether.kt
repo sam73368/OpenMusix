@@ -110,6 +110,10 @@ interface LtPlayer {
 
     fun setRoomGain(gain: Float)
 
+    fun queueNext(tracks: List<TrackInfo>)
+
+    fun queueLast(tracks: List<TrackInfo>)
+
     fun next()
 
     fun previous()
@@ -200,6 +204,19 @@ class ListenTogether(
     private val volumes = RoomVolumes()
     val myVolume: StateFlow<Float> = volumes.mine
     val memberVolumes: StateFlow<Map<String, Float>> = volumes.others
+
+    private val coHosts = RoomCoHosts()
+    val coHostIds: StateFlow<Set<String>> = coHosts.members
+
+    val isCoHost: Boolean
+        get() = _role.value == LtRole.GUEST && _userId.value in coHosts
+
+    // What the player and the room last agreed on: a co-host's own moves are told from the room's.
+    private var agreedTrackId: String? = null
+    private var agreedPlaying: Boolean? = null
+    private var agreedQueueIds: List<String> = emptyList()
+    private var roomPositionAt = 0L
+    private var sharedInbox: ChatControlEvent? = null
 
     private val _bufferingUsers = MutableStateFlow<List<String>>(emptyList())
     val bufferingUsers: StateFlow<List<String>> = _bufferingUsers.asStateFlow()
@@ -347,18 +364,138 @@ class ListenTogether(
     }
 
     fun approveJoin(userId: String) {
+        if (isCoHost) sendCommand(RoomCoHosts.ACCEPT_JOIN, targetUserId = userId)
         _joinRequests.value = _joinRequests.value.filterNot { it.userId == userId }
         notifier?.cancel(LtNotifications.joinId(userId))
-        send(LtCodec.encode(LtTypes.APPROVE_JOIN, UserIdPayload.serializer(), UserIdPayload(userId)))
+        if (_role.value == LtRole.HOST) send(LtCodec.encode(LtTypes.APPROVE_JOIN, UserIdPayload.serializer(), UserIdPayload(userId)))
     }
 
     fun rejectJoin(userId: String) {
+        if (isCoHost) sendCommand(RoomCoHosts.REFUSE_JOIN, targetUserId = userId)
         _joinRequests.value = _joinRequests.value.filterNot { it.userId == userId }
         notifier?.cancel(LtNotifications.joinId(userId))
-        send(LtCodec.encode(LtTypes.REJECT_JOIN, UserIdPayload.serializer(), UserIdPayload(userId, "Refusé par l'hôte")))
+        if (_role.value == LtRole.HOST) send(LtCodec.encode(LtTypes.REJECT_JOIN, UserIdPayload.serializer(), UserIdPayload(userId, "Refusé par l'hôte")))
     }
 
-    fun kick(userId: String) = send(LtCodec.encode(LtTypes.KICK_USER, UserIdPayload.serializer(), UserIdPayload(userId)))
+    fun kick(userId: String) {
+        if (!canRemove(userId)) return
+        if (isCoHost) sendCommand(RoomCoHosts.KICK, targetUserId = userId) else send(LtCodec.encode(LtTypes.KICK_USER, UserIdPayload.serializer(), UserIdPayload(userId)))
+    }
+
+    fun canRemove(userId: String): Boolean = coHosts.canRemove(_userId.value, userId, _room.value?.hostId)
+
+    /** Lends the host's powers to a guest, or takes them back. */
+    fun setCoHost(
+        userId: String,
+        coHost: Boolean,
+    ) {
+        if (_role.value != LtRole.HOST || userId == _userId.value) return
+        coHosts.set(userId, coHost)
+        broadcastCoHosts()
+    }
+
+    private fun broadcastCoHosts() {
+        if (_role.value != LtRole.HOST) return
+        sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.CO_HOSTS, users = coHosts.members.value.toList())))
+        sharedInbox = null
+        shareInbox()
+    }
+
+    /** The server tells only the host who is waiting: pass it on to the co-hosts. */
+    private fun shareInbox() {
+        if (_role.value != LtRole.HOST || coHosts.members.value.isEmpty()) return
+        val inbox = ChatControlEvent(ChatControlEvent.CO_HOST_INBOX, requests = _joinRequests.value, suggestions = _suggestions.value)
+        if (inbox == sharedInbox) return
+        sharedInbox = inbox
+        sendChatRaw(LtCodec.control(inbox))
+    }
+
+    private fun sendCommand(
+        command: String,
+        targetUserId: String? = null,
+        id: String? = null,
+        position: Long? = null,
+        track: TrackInfo? = null,
+        queue: List<TrackInfo>? = null,
+    ) = sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.HOST_COMMAND, targetUserId = targetUserId, emoji = id, text = command, position = position, track = track, queue = queue)))
+
+    /** Carries out what a co-host asked: the next tick tells the whole room, as if the host had done it. */
+    private fun runCommand(
+        fromUserId: String,
+        event: ChatControlEvent,
+    ) {
+        val target = event.targetUserId
+        when (event.text) {
+            RoomCoHosts.PLAY -> player.play()
+            RoomCoHosts.PAUSE -> player.pause()
+            RoomCoHosts.SEEK -> event.position?.let { player.seek(it.coerceAtLeast(0L)) }
+            RoomCoHosts.QUEUE_NEXT -> player.queueNext(event.queue.orEmpty())
+            RoomCoHosts.QUEUE_END -> player.queueLast(event.queue.orEmpty())
+            RoomCoHosts.TRACK -> {
+                val track = event.track ?: return
+                val part = event.queue.orEmpty()
+                val position = part.indexOfFirst { it.id == track.id }
+                if (position < 0) {
+                    player.playNow(track)
+                } else {
+                    val mine = player.currentQueue()
+                    val start = RoomCoHosts.locate(mine.map { it.id }, part.map { it.id })
+                    if (start >= 0) player.load(mine, start + position, player.queueTitle()) else player.load(part, position, "Écoute partagée")
+                }
+                player.play()
+            }
+            RoomCoHosts.ACCEPT_JOIN -> if (_joinRequests.value.any { it.userId == target }) approveJoin(target!!)
+            RoomCoHosts.REFUSE_JOIN -> if (_joinRequests.value.any { it.userId == target }) rejectJoin(target!!)
+            RoomCoHosts.ACCEPT_SONG -> _suggestions.value.firstOrNull { it.suggestionId == event.emoji }?.let(::approveSuggestion)
+            RoomCoHosts.REFUSE_SONG -> _suggestions.value.firstOrNull { it.suggestionId == event.emoji }?.let(::rejectSuggestion)
+            RoomCoHosts.KICK, RoomCoHosts.BLOCK ->
+                if (target != null && coHosts.canRemove(fromUserId, target, _room.value?.hostId)) kick(target)
+        }
+    }
+
+    /** Sends the co-host's own play, pause, seek, song and queue moves to the host. */
+    private fun coHostTick(at: Long) {
+        val room = _room.value ?: return
+        if (bufferingTrackId != null || pending != null || player.isBuffering) return
+        val roomTrackId = room.currentTrack?.id
+        val trackId = player.trackId ?: return
+        val queue = player.currentQueue()
+        val queueIds = queue.map { it.id }
+        if (trackId == roomTrackId) {
+            val sameTrack = agreedTrackId == trackId
+            agreedTrackId = trackId
+            val added = if (sameTrack && agreedQueueIds.isNotEmpty()) queue.filter { it.id !in agreedQueueIds } else emptyList()
+            agreedQueueIds = queueIds
+            if (added.isNotEmpty()) {
+                val next = queueIds.indexOf(added.first().id) == queueIds.indexOf(trackId) + 1 && queueIds.last() != added.last().id
+                sendCommand(if (next) RoomCoHosts.QUEUE_NEXT else RoomCoHosts.QUEUE_END, queue = added.take(MAX_ADDED))
+            }
+        } else {
+            // Same song in the room as before: it is this player that moved.
+            if (roomTrackId == null || agreedTrackId != roomTrackId) return
+            agreedTrackId = null
+            val duration = room.currentTrack?.duration ?: 0L
+            val songEnded = duration > 0 && lastTickPosition > duration - END_OF_SONG_MS
+            if (songEnded) return
+            val track = player.currentTrack() ?: return
+            sendCommand(RoomCoHosts.TRACK, track = track, queue = RoomCoHosts.window(queue, queueIds.indexOf(trackId)).takeIf { it.size > 1 })
+            return
+        }
+        val playing = player.isPlaying
+        if (playing == room.isPlaying) {
+            agreedPlaying = playing
+        } else if (agreedPlaying == room.isPlaying) {
+            agreedPlaying = null
+            sendCommand(if (playing) RoomCoHosts.PLAY else RoomCoHosts.PAUSE, position = player.positionMs)
+            return
+        }
+        val position = player.positionMs
+        val moved = abs(position - lastTickPosition - if (playing) at - lastTickAt else 0L) > SEEK_DETECT_MS
+        val roomPosition = room.position + if (room.isPlaying) at - roomPositionAt else 0L
+        if (lastTickAt > 0 && roomPositionAt > 0 && moved && abs(position - roomPosition) > SEEK_DETECT_MS) {
+            sendCommand(RoomCoHosts.SEEK, position = position)
+        }
+    }
 
     fun transferHost(userId: String) = send(LtCodec.encode(LtTypes.TRANSFER_HOST, TransferHostPayload.serializer(), TransferHostPayload(userId)))
 
@@ -371,6 +508,11 @@ class ListenTogether(
     }
 
     fun approveSuggestion(suggestion: SuggestionReceivedPayload) {
+        if (isCoHost) {
+            _suggestions.value = _suggestions.value.filterNot { it.suggestionId == suggestion.suggestionId }
+            sendCommand(RoomCoHosts.ACCEPT_SONG, id = suggestion.suggestionId)
+            return
+        }
         _suggestions.value = _suggestions.value.filterNot { it.suggestionId == suggestion.suggestionId }
         notifier?.cancel(LtNotifications.suggestionId(suggestion.suggestionId))
         send(LtCodec.encode(LtTypes.APPROVE_SUGGESTION, SuggestionIdPayload.serializer(), SuggestionIdPayload(suggestion.suggestionId)))
@@ -378,6 +520,11 @@ class ListenTogether(
     }
 
     fun rejectSuggestion(suggestion: SuggestionReceivedPayload) {
+        if (isCoHost) {
+            _suggestions.value = _suggestions.value.filterNot { it.suggestionId == suggestion.suggestionId }
+            sendCommand(RoomCoHosts.REFUSE_SONG, id = suggestion.suggestionId)
+            return
+        }
         _suggestions.value = _suggestions.value.filterNot { it.suggestionId == suggestion.suggestionId }
         notifier?.cancel(LtNotifications.suggestionId(suggestion.suggestionId))
         send(LtCodec.encode(LtTypes.REJECT_SUGGESTION, SuggestionIdPayload.serializer(), SuggestionIdPayload(suggestion.suggestionId)))
@@ -435,20 +582,29 @@ class ListenTogether(
     }
 
     fun deleteMessage(entry: LtChatEntry) {
-        if (!entry.mine && _role.value != LtRole.HOST) return
+        if (!entry.mine && _role.value != LtRole.HOST && !isCoHost) return
         sendControl(ChatControlEvent(ChatControlEvent.DELETE, entry.timestamp, entry.userId))
     }
 
     fun renameRoom(name: String) {
         val trimmed = name.trim().take(64)
-        if (trimmed.isEmpty() || _role.value != LtRole.HOST) return
+        if (trimmed.isEmpty() || (_role.value != LtRole.HOST && !isCoHost)) return
         sendControl(ChatControlEvent(ChatControlEvent.ROOM_NAME, text = trimmed))
     }
 
     private fun enterRoom(code: String?) {
         volumes.onRoom(code)
+        coHosts.onRoom(code)
+        agreedTrackId = null
+        agreedPlaying = null
+        agreedQueueIds = emptyList()
+        roomPositionAt = 0L
+        sharedInbox = null
         player.setRoomGain(RoomVolumes.gain(volumes.mine.value))
-        if (code != null) broadcastVolume()
+        if (code != null) {
+            broadcastVolume()
+            broadcastCoHosts()
+        }
     }
 
     private fun broadcastVolume() = sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.VOLUME, volume = volumes.mine.value)))
@@ -463,7 +619,7 @@ class ListenTogether(
             volumes.setMine(volume)
             player.setRoomGain(RoomVolumes.gain(volumes.mine.value))
             broadcastVolume()
-        } else if (_role.value == LtRole.HOST) {
+        } else if (_role.value == LtRole.HOST || isCoHost) {
             volumes.setOther(targetUserId, volume)
             sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.SET_VOLUME, targetUserId = targetUserId, volume = volume.coerceIn(0f, 1f))))
         }
@@ -514,15 +670,34 @@ class ListenTogether(
                 if (targetUserId == fromUserId) updateEntry(event) { if (it.deleted) it else it.copy(text = text, edited = true) }
             }
             ChatControlEvent.DELETE ->
-                if (targetUserId == fromUserId || _room.value?.hostId == fromUserId) {
+                if (targetUserId == fromUserId || _room.value?.hostId == fromUserId || fromUserId in coHosts) {
                     updateEntry(event) { it.copy(deleted = true, pinned = false, text = "", sharedTrack = null, gifUrl = null, reactions = emptyMap()) }
                 }
             ChatControlEvent.VOLUME -> if (fromUserId != _userId.value) volumes.setOther(fromUserId, event.volume)
             ChatControlEvent.SET_VOLUME ->
-                if (volumes.onRequest(fromUserId, targetUserId, event.volume, _userId.value, _room.value?.hostId)) {
+                if (volumes.onRequest(fromUserId == _room.value?.hostId || fromUserId in coHosts, targetUserId, event.volume, _userId.value)) {
                     player.setRoomGain(RoomVolumes.gain(volumes.mine.value))
                     broadcastVolume()
                 }
+            ChatControlEvent.CO_HOSTS -> {
+                if (_role.value != LtRole.GUEST) return
+                val before = isCoHost
+                coHosts.onList(fromUserId, _room.value?.hostId, event.users)
+                if (before == isCoHost) return
+                if (!isCoHost) {
+                    _joinRequests.value = emptyList()
+                    _suggestions.value = emptyList()
+                }
+                system(if (isCoHost) "Tu es maintenant co-hôte : tu peux contrôler la musique du salon." else "Tu n'es plus co-hôte.")
+            }
+            ChatControlEvent.CO_HOST_INBOX -> {
+                if (!isCoHost || fromUserId != _room.value?.hostId) return
+                val known = _joinRequests.value.map { it.userId }
+                _joinRequests.value = event.requests.orEmpty()
+                _suggestions.value = event.suggestions.orEmpty()
+                _joinRequests.value.filter { it.userId !in known }.forEach { notify(LtNotifications.forJoin(it)) }
+            }
+            ChatControlEvent.HOST_COMMAND -> if (_role.value == LtRole.HOST && fromUserId in coHosts) runCommand(fromUserId, event)
             ChatControlEvent.PIN -> updateEntry(event) { it.copy(pinned = !it.deleted) }
             ChatControlEvent.UNPIN -> updateEntry(event) { it.copy(pinned = false) }
             ChatControlEvent.ROOM_NAME -> {
@@ -547,7 +722,12 @@ class ListenTogether(
     fun playShared(track: TrackInfo) {
         when (_role.value) {
             LtRole.HOST -> player.playNow(track)
-            LtRole.GUEST -> send(LtCodec.encode(LtTypes.SUGGEST_TRACK, SuggestTrackPayload.serializer(), SuggestTrackPayload(track)))
+            LtRole.GUEST ->
+                if (isCoHost) {
+                    sendCommand(RoomCoHosts.TRACK, track = track)
+                } else {
+                    send(LtCodec.encode(LtTypes.SUGGEST_TRACK, SuggestTrackPayload.serializer(), SuggestTrackPayload(track)))
+                }
             LtRole.NONE -> Unit
         }
     }
@@ -729,6 +909,7 @@ class ListenTogether(
                     system("${payload.username} a rejoint le salon.")
                     broadcastAvatar()
                     broadcastVolume()
+                    broadcastCoHosts()
                 }
                 if (_role.value == LtRole.HOST) {
                     _roomName.value?.let { sendChatRaw(LtCodec.control(ChatControlEvent(ChatControlEvent.ROOM_NAME, text = it))) }
@@ -741,6 +922,7 @@ class ListenTogether(
                 val name = payload.username.ifBlank { nameOf(payload.userId) }
                 _room.value = _room.value?.let { room -> room.copy(users = room.users.filterNot { it.userId == payload.userId }) }
                 volumes.onLeft(payload.userId)
+                coHosts.remove(payload.userId)
                 system("$name a quitté le salon.")
             }
             LtTypes.USER_DISCONNECTED, LtTypes.USER_RECONNECTED -> {
@@ -750,7 +932,10 @@ class ListenTogether(
                     _room.value?.let { room ->
                         room.copy(users = room.users.map { if (it.userId == payload.userId) it.copy(isConnected = connected) else it })
                     }
-                if (connected) broadcastVolume()
+                if (connected) {
+                    broadcastVolume()
+                    broadcastCoHosts()
+                }
             }
             LtTypes.HOST_CHANGED -> {
                 val payload = LtCodec.payload(message, HostChangedPayload.serializer()) ?: return
@@ -760,6 +945,10 @@ class ListenTogether(
                     }
                 val wasHost = _role.value == LtRole.HOST
                 _role.value = if (payload.newHostId == _userId.value) LtRole.HOST else LtRole.GUEST
+                coHosts.remove(payload.newHostId)
+                _joinRequests.value = emptyList()
+                _suggestions.value = emptyList()
+                broadcastCoHosts()
                 if (_role.value == LtRole.HOST && !wasHost) {
                     sentTrackId = null
                     sentPlaying = null
@@ -793,6 +982,8 @@ class ListenTogether(
             LtTypes.SYNC_STATE -> {
                 val payload = LtCodec.payload(message, SyncStatePayload.serializer()) ?: return
                 if (_role.value == LtRole.GUEST) {
+                    _room.value = _room.value?.copy(currentTrack = payload.currentTrack, isPlaying = payload.isPlaying, position = payload.position)
+                    roomPositionAt = now()
                     _room.value?.let { room -> applyRoomState(room.copy(currentTrack = payload.currentTrack, isPlaying = payload.isPlaying, position = payload.position, queue = payload.queue ?: room.queue)) }
                 }
             }
@@ -876,6 +1067,7 @@ class ListenTogether(
 
     private fun updateRoomFrom(action: PlaybackActionPayload) {
         val room = _room.value ?: return
+        if (action.position != null || action.action == LtActions.CHANGE_TRACK) roomPositionAt = now()
         _room.value =
             when (action.action) {
                 LtActions.PLAY -> room.copy(isPlaying = true, position = action.position ?: room.position)
@@ -983,8 +1175,14 @@ class ListenTogether(
             send(LtCodec.encode(LtTypes.PING))
         }
         when (_role.value) {
-            LtRole.HOST -> hostTick(at)
-            LtRole.GUEST -> guestTick(at)
+            LtRole.HOST -> {
+                shareInbox()
+                hostTick(at)
+            }
+            LtRole.GUEST -> {
+                guestTick(at)
+                if (isCoHost) coHostTick(at)
+            }
             LtRole.NONE -> Unit
         }
         lastTickAt = at
@@ -1060,6 +1258,8 @@ class ListenTogether(
         const val BUFFER_TIMEOUT_MS = 8_000L
         const val PENDING_TIMEOUT_MS = 6_000L
         const val MAX_QUEUE = 200
+        const val MAX_ADDED = 100
+        const val END_OF_SONG_MS = 5_000L
         const val MAX_ATTEMPTS = 8
         const val MAX_CHAT = 200
 

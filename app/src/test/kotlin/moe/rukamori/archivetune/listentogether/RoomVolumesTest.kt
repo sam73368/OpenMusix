@@ -17,7 +17,7 @@ class RoomVolumesTest {
         from: String,
         target: String?,
         volume: Float?,
-    ) = onRequest(from, target, volume, myUserId = "mom", hostId = "samy")
+    ) = onRequest(allowed = from == "samy", target, volume, myUserId = "mom")
 
     @Test
     fun onlyTheHostChangesThisDevice() {
