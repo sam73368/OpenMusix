@@ -8228,3 +8228,16 @@ Work Log:
 
 Stage Summary:
 - The TV's own layout is inferred from the timing of its log, not read from it. Not tested on a real TV.
+
+---
+Task ID: watcher-addon-deprecated-arch
+Agent: Claude
+Task: Samy: Supervisor warning, 'ArchiveTune Provider Watcher' uses deprecated 'arch' values (armhf, armv7, i386).
+
+Work Log:
+- `addon/config.yaml` lists only aarch64 and amd64.
+- `addon/build.yaml` removed (also deprecated by the Supervisor); the Dockerfile carries the default base image `ghcr.io/home-assistant/base:latest` (amd64 + arm64).
+- The installers, the watcher's provider updates and the README now point to sam73368/OpenMusix instead of the legacy ArchiveTune repo.
+
+Stage Summary:
+- Shell tests pass. Image not built on a real Home Assistant. An installed watcher needs the installer rerun once: its config is local and does not self-update.
