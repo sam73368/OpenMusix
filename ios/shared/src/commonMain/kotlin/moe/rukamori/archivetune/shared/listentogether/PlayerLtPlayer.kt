@@ -69,6 +69,14 @@ class PlayerLtPlayer(
 
     override fun seek(positionMs: Long) = player.seekTo(positionMs)
 
+    override fun queueNext(tracks: List<TrackInfo>) = tracks.asReversed().forEach { player.playNext(it.toSongItem()) }
+
+    override fun queueLast(tracks: List<TrackInfo>) {
+        if (tracks.isNotEmpty()) player.addToQueue(tracks.map { it.toSongItem() })
+    }
+
+    override fun setRoomGain(gain: Float) = player.setRoomGain(gain)
+
     override fun next() = player.next()
 
     override fun previous() = player.previous()
