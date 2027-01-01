@@ -58,7 +58,7 @@ jobs:
           java -jar bundletool.jar dump manifest --bundle=openmusix-car.aab > manifest.xml
           grep -oE 'package="[^"]*"|versionCode="[^"]*"|versionName="[^"]*"|(min|target)SdkVersion="[^"]*"|android.permission.[A-Z_]+' manifest.xml | sort -u
           grep -q 'package="app.openmusix.car"' manifest.xml
-          if grep -E 'REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT|EXACT_ALARM|FULL_SCREEN_INTENT|debuggable="true"' manifest.xml; then
+          if grep -E 'android.permission.(REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION|USE_EXACT_ALARM|SCHEDULE_EXACT_ALARM|USE_FULL_SCREEN_INTENT|FOREGROUND_SERVICE_MEDIA_PROJECTION)|debuggable="true"' manifest.xml; then
             echo "::error::Something Google Play refuses is still in the manifest"; exit 1
           fi
           # Google Play wants 64-bit libraries aligned for 16 KB memory pages.
