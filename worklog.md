@@ -8296,3 +8296,16 @@ Work Log:
 
 Stage Summary:
 - Cause found by reading the code against the screenshot, not reproduced on devices. Unit tests on both platforms.
+
+---
+Task ID: play-car-bundle
+Agent: Claude
+Task: Samy's Equinox EV does not offer to install unknown apps: prepare the files for a Google Play internal test, without publishing anything.
+
+Work Log:
+- The automotive flavor in release mode is the Play build: package `app.openmusix.car`, no in-app updater, no installer, exact alarm or full-screen permissions.
+- `play-bundle.yml` builds and checks the bundle, runs it on car emulators in both orientations and, started by hand, leaves it signed in a draft release.
+- The crawl reads pictures behind the warning Android 14 prints when the car has several displays.
+
+Stage Summary:
+- Nothing was sent to Google Play. The package name is permanent from the first upload.

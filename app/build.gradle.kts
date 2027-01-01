@@ -632,6 +632,15 @@ dependencies {
 }
 
 androidComponents {
+    // The car build in release mode is the one meant for Google Play: its own package name, and no
+    // in-app updater because Play only allows its own updates.
+    onVariants(selector().withBuildType("release").withFlavor("device" to "automotive")) { variant ->
+        variant.applicationId.set("app.openmusix.car")
+        variant.buildConfigFields?.put(
+            "UPDATER_AVAILABLE",
+            com.android.build.api.variant.BuildConfigField("boolean", "false", null),
+        )
+    }
     onVariants(selector().all()) { variant ->
         if ("automotive" in variant.name) return@onVariants
         val capitalizedVariantName =

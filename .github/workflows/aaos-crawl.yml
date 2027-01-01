@@ -4,6 +4,18 @@ name: AAOS crawl
 # keeps screenshots and a report (scripts/aaos_crawl.py) as an artifact.
 on:
   workflow_dispatch:
+  # play-bundle.yml tests its own APK with this workflow.
+  workflow_call:
+    inputs:
+      apk-artifact:
+        type: string
+        required: true
+      package:
+        type: string
+        required: true
+      device:
+        type: string
+        required: true
   pull_request:
     paths:
       - "app/src/automotive/**"
@@ -14,11 +26,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: aaos-crawl-${{ github.ref }}
+  group: aaos-crawl-${{ inputs.device }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   apk:
+    if: ${{ !inputs.apk-artifact }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -54,6 +67,7 @@ jobs:
 
   crawl:
     needs: apk
+    if: ${{ !cancelled() && needs.apk.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -65,13 +79,14 @@ jobs:
           - android: android-34
             gpu: swangle_indirect
     env:
+      CRAWL_PKG: ${{ inputs.package || 'moe.rukamori.archivetune.debug' }}
       ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v4
         with:
-          name: aaos-crawl-apk
+          name: ${{ inputs.apk-artifact || 'aaos-crawl-apk' }}
 
       - name: Enable KVM
         run: |
@@ -89,7 +104,7 @@ jobs:
           echo "::notice::car image $IMAGE (available: $(tr '\n' ' ' < images.txt))"
           mkdir -p "$ANDROID_AVD_HOME"
           (yes || true) | "$BIN/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
-          echo no | "$BIN/avdmanager" create avd -n car -k "$IMAGE" --device automotive_1024p_landscape
+          echo no | "$BIN/avdmanager" create avd -n car -k "$IMAGE" --device ${{ inputs.device || 'automotive_1024p_landscape' }}
 
       - name: Crawl
         timeout-minutes: 20
@@ -106,7 +121,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: aaos-crawl-${{ matrix.android }}
+          name: aaos-crawl-${{ inputs.device || 'pr' }}-${{ matrix.android }}
           path: |
             crawl-out
             emulator.log
