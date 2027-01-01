@@ -1,0 +1,139 @@
+name: Google Play bundle for cars
+
+# Prepares what Google Play asks for to test OpenMusix in a car (Android Automotive): the app bundle
+# and screenshots in both orientations. It never talks to Google Play: started by hand, it signs the
+# bundle and keeps everything in a draft release, which only the owner of the repository sees.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app/src/gmsAutomotiveUniversalRelease/**"
+      - ".github/workflows/play-bundle.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Set up build environment
+        uses: ./.github/actions/setup-build
+        with:
+          variant-key: gms-automotive-universal-release
+          cache-read-only: "true"
+
+      - name: Build the bundle
+        shell: bash
+        run: |
+          set -o pipefail
+          export VERSION_CODE_OVERRIDE=$((400000 + GITHUB_RUN_NUMBER))
+          ./gradlew --console=plain :app:bundleGmsAutomotiveUniversalRelease --warning-mode summary 2>&1 | tee build.log || {
+            grep -E "^e: |What went wrong|Error:|ERROR:" -A3 build.log | head -40 | while IFS= read -r line; do echo "::error::${line}"; done
+            exit 1
+          }
+          cp "$(find app/build/outputs/bundle -name '*.aab' | head -n 1)" openmusix-car.aab
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          EXTRACTOR_BEARER: ${{ secrets.EXTRACTOR_BEARER }}
+          SOURCE_PROVIDER_URL: ${{ vars.SOURCE_PROVIDER_URL || secrets.SOURCE_PROVIDER_URL }}
+          SOURCE_PROVIDER_KEY: ${{ secrets.SOURCE_PROVIDER_KEY }}
+
+      - name: Check the bundle and make an APK to test
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          java -jar bundletool.jar validate --bundle=openmusix-car.aab > /dev/null
+          java -jar bundletool.jar dump manifest --bundle=openmusix-car.aab > manifest.xml
+          grep -oE 'package="[^"]*"|versionCode="[^"]*"|versionName="[^"]*"|(min|target)SdkVersion="[^"]*"|android.permission.[A-Z_]+' manifest.xml | sort -u
+          grep -q 'package="app.openmusix.car"' manifest.xml
+          if grep -E 'REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT|EXACT_ALARM|FULL_SCREEN_INTENT|debuggable="true"' manifest.xml; then
+            echo "::error::Something Google Play refuses is still in the manifest"; exit 1
+          fi
+          # Google Play wants 64-bit libraries aligned for 16 KB memory pages.
+          unzip -q openmusix-car.aab 'base/lib/*' -d libs
+          find libs -name '*.so' \( -path '*arm64-v8a*' -o -path '*x86_64*' \) | sort | while read -r so; do
+            if readelf -lW "$so" | grep -qE '^ *LOAD .* 0x(1000|2000)$'; then echo "::warning::Not aligned for 16 KB pages: $so"; fi
+          done
+          java -jar bundletool.jar build-apks --mode=universal --bundle=openmusix-car.aab --output=car.apks \
+            --ks=app/persistent-debug.keystore --ks-pass=pass:android --ks-key-alias=androiddebugkey --key-pass=pass:android
+          unzip -p car.apks universal.apk > automotive.apk
+          ls -la openmusix-car.aab automotive.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-car-apk
+          path: automotive.apk
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-car-bundle
+          path: openmusix-car.aab
+          retention-days: 3
+
+  landscape:
+    needs: bundle
+    uses: ./.github/workflows/aaos-crawl.yml
+    with:
+      apk-artifact: play-car-apk
+      package: app.openmusix.car
+      device: automotive_1024p_landscape
+
+  portrait:
+    needs: bundle
+    uses: ./.github/workflows/aaos-crawl.yml
+    with:
+      apk-artifact: play-car-apk
+      package: app.openmusix.car
+      device: automotive_portrait
+
+  draft:
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.bundle.result == 'success' }}
+    needs: [bundle, landscape, portrait]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: in
+
+      # Google signs what the cars receive. This signature only proves who uploads the bundle.
+      - name: Sign the bundle
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY="$(mktemp)"
+          trap 'rm -f "$KEY"' EXIT
+          base64 -d <<< "$RELEASE_KEYSTORE_BASE64" > "$KEY"
+          cp in/play-car-bundle/openmusix-car.aab .
+          jarsigner -keystore "$KEY" -storetype PKCS12 -storepass:env RELEASE_KEYSTORE_PASSWORD \
+            -sigalg SHA256withRSA -digestalg SHA-256 openmusix-car.aab openmusix > /dev/null
+          jarsigner -verify openmusix-car.aab | grep -q "jar verified"
+
+      - name: Keep everything in a draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          (cd in && zip -qr ../captures.zip aaos-crawl-*)
+          gh release create "play-car-${GITHUB_RUN_NUMBER}" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
+            --title "Google Play, auto (brouillon ${GITHUB_RUN_NUMBER})" \
+            --notes "Fichiers pour le test interne Google Play. Rien n'est envoyé à Google." \
+            openmusix-car.aab captures.zip
