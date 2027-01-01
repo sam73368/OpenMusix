@@ -25,7 +25,6 @@ import android.widget.Toast
 import androidx.datastore.preferences.core.edit
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import moe.rukamori.archivetune.R
@@ -36,6 +35,7 @@ import moe.rukamori.archivetune.constants.ListenTogetherChatHistoryKey
 import moe.rukamori.archivetune.constants.ListenTogetherRoomNamesKey
 import moe.rukamori.archivetune.constants.ListenTogetherSyncVolumeKey
 import moe.rukamori.archivetune.extensions.currentMetadata
+import moe.rukamori.archivetune.extensions.getQueueWindows
 import moe.rukamori.archivetune.extensions.metadata
 import moe.rukamori.archivetune.extensions.toMediaItem
 import moe.rukamori.archivetune.models.MediaMetadata
@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,6 +83,7 @@ class ListenTogetherManager @Inject constructor(
         private const val TYPING_TTL_MS = 4500L
 
         private const val QUEUE_WAIT_MS = 2_500L
+        private const val QUEUE_POLL_MS = 100L
 
         private const val MAX_ADDED_SONGS = 100
 
@@ -441,10 +443,11 @@ class ListenTogetherManager @Inject constructor(
         }
 
         scope.launch {
-            combine(client.roomState.map { it?.roomCode }.distinctUntilChanged(), roomVolumes.mine) { code, _ -> code }
-                .collect { code ->
+            combine(client.roomState.map { it?.roomCode }.distinctUntilChanged(), roomVolumes.mine, role) { code, _, myRole -> code to myRole }
+                .collect { (code, myRole) ->
                     enterRoom(code)
                     RoomPlayback.inRoom.value = code != null
+                    RoomPlayback.followsHost.value = code != null && myRole == RoomRole.GUEST
                     RoomPlayback.gain.value = if (code != null) RoomVolumes.gain(roomVolumes.mine.value) else 1f
                 }
         }
@@ -1067,7 +1070,7 @@ class ListenTogetherManager @Inject constructor(
 
         Timber.tag(TAG).d("Handling playback sync: ${action.action}, position: ${action.position}")
 
-        isSyncing = true
+        isSyncing = !isHost
 
         try {
             when (action.action) {
@@ -1242,6 +1245,8 @@ class ListenTogetherManager @Inject constructor(
                                 )?.toMediaItem()
                                 if (mediaItem != null) {
                                     launch(Dispatchers.Main) {
+                                        // The host already put an accepted suggestion in the queue itself.
+                                        if (player.indexInQueue(track) >= 0) return@launch
                                         if (action.insertNext == true) {
                                             connection.service.playNext(listOf(mediaItem), false)
                                         } else {
@@ -1317,6 +1322,7 @@ class ListenTogetherManager @Inject constructor(
 
                             val currentPos = player.currentPosition
                             val wasPlaying = player.isPlaying
+                            connection.service.prepareForRoomQueue()
 
                             if (newIndex != -1) {
                                 player.setMediaItems(mediaItems, newIndex, currentPos)
@@ -1395,6 +1401,7 @@ class ListenTogetherManager @Inject constructor(
 
                 if (playerConnection !== connection) return@launch
                 isSyncing = true
+                connection.service.prepareForRoomQueue()
                 if (queue != null && queue.isNotEmpty()) {
                     val mediaItems = queue.map { it.toMediaMetadata().toMediaItem() }
                     player.setMediaItems(mediaItems)
@@ -1429,6 +1436,7 @@ class ListenTogetherManager @Inject constructor(
                     Timber.tag(TAG).d("Stale generation detected before setMediaItems: $generation vs $currentTrackGeneration")
                     return@launch
                 }
+                connection.service.prepareForRoomQueue()
 
                 if (queue != null && queue.isNotEmpty()) {
                     val mediaItems = queue.map { it.toMediaMetadata().toMediaItem() }
@@ -1678,7 +1686,7 @@ class ListenTogetherManager @Inject constructor(
         Timber.tag(TAG).d("Sending track change: ${trackInfo.title}, duration: $durationMs")
 
         val currentQueue = try {
-            playerConnection?.queueWindows?.value?.map { it.toTrackInfo() }
+            playerConnection?.player?.getQueueWindows()?.map { it.toTrackInfo() }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to get current queue")
             null
@@ -1709,7 +1717,7 @@ class ListenTogetherManager @Inject constructor(
                 }
                 ?.distinctUntilChanged()
                 ?.collectLatest { tracks ->
-                    if (!isHost || !isInRoom || isSyncing) return@collectLatest
+                    if (!isHost || !isInRoom) return@collectLatest
 
                     delay(500)
 
@@ -1883,12 +1891,10 @@ class ListenTogetherManager @Inject constructor(
         scope.launch {
             // An album or a playlist first shows its first song alone, then the rest.
             withTimeoutOrNull(QUEUE_WAIT_MS) {
-                connection.queueWindows.first { windows ->
-                    windows.size > 1 && windows.any { it.mediaItem.mediaId == trackId }
-                }
+                while (connection.player.mediaItemCount <= 1) delay(QUEUE_POLL_MS)
             }
             if (!isCoHost || connection.player.currentMediaItem?.mediaId != trackId) return@launch
-            val tracks = connection.queueWindows.value.map { it.toTrackInfo() }
+            val tracks = connection.player.getQueueWindows().map { it.toTrackInfo() }
             val index = tracks.indexOfFirst { it.id == trackId }
             val track = tracks.getOrNull(index) ?: connection.player.currentMetadata?.toTrackInfo() ?: return@launch
             sendHostCommand(
@@ -1953,12 +1959,13 @@ class ListenTogetherManager @Inject constructor(
                     applyApprovedSuggestion(track, playImmediately = true)
                     return
                 }
-                val windows = connection.queueWindows.value
+                val windows = player.getQueueWindows()
                 val start = RoomCoHosts.locate(windows.map { it.mediaItem.mediaId }, queue.map { it.id })
                 runCatching { connection.service.prepareForManualSkip() }
                 if (start >= 0) {
                     player.seekToDefaultPosition(windows[start + position].firstPeriodIndex)
                 } else {
+                    connection.service.prepareForRoomQueue()
                     player.setMediaItems(queue.map { it.toMediaMetadata().toMediaItem() }, position, 0L)
                 }
                 player.prepare()
@@ -2131,11 +2138,40 @@ class ListenTogetherManager @Inject constructor(
         Timber.tag(TAG).d("Host heartbeat stopped")
     }
 
+    private fun Player.indexInQueue(track: TrackInfo): Int {
+        val window = androidx.media3.common.Timeline.Window()
+        val songs = (0 until mediaItemCount).map { currentTimeline.getWindow(it, window).toTrackInfo() }
+        return RoomQueue.find(songs, track, currentMediaItemIndex)
+    }
+
+    private fun goToQueued(
+        connection: PlayerConnection,
+        index: Int,
+        playImmediately: Boolean,
+    ) {
+        val player = connection.player
+        if (!playImmediately) {
+            connection.service.moveQueueItemToNext(index)
+            return
+        }
+        if (index != player.currentMediaItemIndex) {
+            runCatching { connection.service.prepareForManualSkip() }
+            player.seekToDefaultPosition(index)
+        }
+        player.prepare()
+        player.playWhenReady = true
+    }
+
     private fun applyApprovedSuggestion(trackInfo: TrackInfo, playImmediately: Boolean) {
         try {
             val connection = playerConnection
             if (connection == null) {
                 Timber.tag(TAG).w("Cannot apply approved suggestion - no player connection")
+                return
+            }
+            val queued = connection.player.indexInQueue(trackInfo)
+            if (queued >= 0) {
+                goToQueued(connection, queued, playImmediately)
                 return
             }
             val mediaMetadata = trackInfo.toMediaMetadata()

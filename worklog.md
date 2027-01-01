@@ -8284,3 +8284,15 @@ Work Log:
 
 Stage Summary:
 - Not tested in a real car. Owners report that GM may refuse APKs from unknown sources.
+
+---
+Task ID: listen-together-queue-29.3
+Agent: Claude
+Task: Samy: in a shared room, the album queue showed songs twice and out of order (17 entries for Mezmerize).
+
+Work Log:
+- Every song change of a guest reaches the host as a suggestion, accepted by default and inserted after the current song even when the album already holds it; the server's `queue_add` echo could insert it once more.
+- `RoomQueue.find` on both platforms; the host now jumps to the queued song. Room queues cancel local loading, guests do not extend their queue, queues are read from the player when sent.
+
+Stage Summary:
+- Cause found by reading the code against the screenshot, not reproduced on devices. Unit tests on both platforms.

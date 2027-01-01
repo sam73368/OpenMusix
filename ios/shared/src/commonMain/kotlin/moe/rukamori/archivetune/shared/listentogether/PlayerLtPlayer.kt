@@ -85,4 +85,11 @@ class PlayerLtPlayer(
         player.playNext(track.toSongItem())
         if (player.queue.value.size > 1) player.next()
     }
+
+    override fun playQueued(trackId: String) {
+        val ids = player.queue.value.map { it.id }
+        val current = player.currentIndex.value
+        val index = ids.indices.firstOrNull { it > current && ids[it] == trackId } ?: ids.lastIndexOf(trackId)
+        if (index >= 0) player.playIndex(index)
+    }
 }
