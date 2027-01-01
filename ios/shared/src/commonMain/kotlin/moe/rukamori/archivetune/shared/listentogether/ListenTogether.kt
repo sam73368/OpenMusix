@@ -119,6 +119,9 @@ interface LtPlayer {
     fun previous()
 
     fun playNow(track: TrackInfo)
+
+    /** Goes to a song that is already in the queue. */
+    fun playQueued(trackId: String)
 }
 
 enum class LtConnectionState { DISCONNECTED, CONNECTING, CONNECTED, ERROR }
@@ -436,7 +439,7 @@ class ListenTogether(
                 val part = event.queue.orEmpty()
                 val position = part.indexOfFirst { it.id == track.id }
                 if (position < 0) {
-                    player.playNow(track)
+                    playNow(track)
                 } else {
                     val mine = player.currentQueue()
                     val start = RoomCoHosts.locate(mine.map { it.id }, part.map { it.id })
@@ -516,7 +519,17 @@ class ListenTogether(
         _suggestions.value = _suggestions.value.filterNot { it.suggestionId == suggestion.suggestionId }
         notifier?.cancel(LtNotifications.suggestionId(suggestion.suggestionId))
         send(LtCodec.encode(LtTypes.APPROVE_SUGGESTION, SuggestionIdPayload.serializer(), SuggestionIdPayload(suggestion.suggestionId)))
-        player.playNow(suggestion.trackInfo.copy(suggestedBy = suggestion.fromUsername))
+        playNow(suggestion.trackInfo.copy(suggestedBy = suggestion.fromUsername))
+    }
+
+    private fun playNow(track: TrackInfo) {
+        val queue = player.currentQueue()
+        val queued = RoomQueue.find(queue, track, queue.indexOfFirst { it.id == player.trackId })
+        when {
+            queued < 0 -> player.playNow(track)
+            queue[queued].id == player.trackId -> player.play()
+            else -> player.playQueued(queue[queued].id)
+        }
     }
 
     fun rejectSuggestion(suggestion: SuggestionReceivedPayload) {
@@ -721,7 +734,7 @@ class ListenTogether(
 
     fun playShared(track: TrackInfo) {
         when (_role.value) {
-            LtRole.HOST -> player.playNow(track)
+            LtRole.HOST -> playNow(track)
             LtRole.GUEST ->
                 if (isCoHost) {
                     sendCommand(RoomCoHosts.TRACK, track = track)

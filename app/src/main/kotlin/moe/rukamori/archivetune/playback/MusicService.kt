@@ -6412,6 +6412,7 @@ class MusicService :
     }
 
     fun onInfiniteQueueEnabled(seedMediaId: String? = null) {
+        if (RoomPlayback.followsHost.value) return
         val currentMeta = player.currentMetadata
         val resolvedSeedMediaId =
             seedMediaId?.trim()?.takeIf { it.isNotBlank() }
@@ -6696,6 +6697,15 @@ class MusicService :
     }
 
     fun dropQueueContinuation() {
+        currentQueue = EmptyQueue
+    }
+
+    /** The songs of a shared room replace the queue: what this player was still loading must not be added to them. */
+    fun prepareForRoomQueue() {
+        cancelRestoredQueueHydration()
+        cancelInfiniteQueueBootstrap()
+        initialQueueLoadGeneration++
+        initialQueueLoadInProgress = false
         currentQueue = EmptyQueue
     }
 
@@ -8012,6 +8022,7 @@ class MusicService :
             dataStore.get(AutoLoadMoreKey, true) &&
             reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
             player.mediaItemCount - player.currentMediaItemIndex <= 5 &&
+            !RoomPlayback.followsHost.value &&
             currentQueue.hasNextPage() &&
             player.repeatMode == REPEAT_MODE_OFF
         ) {

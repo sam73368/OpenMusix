@@ -19,4 +19,7 @@ object RoomPlayback {
 
     /** In a room, a device turned down to zero keeps playing: a pause of the host pauses everybody. */
     val inRoom = MutableStateFlow(false)
+
+    /** A guest plays the host's queue: this device must not add songs of its own to it. */
+    val followsHost = MutableStateFlow(false)
 }

@@ -33,6 +33,7 @@ import moe.rukamori.archivetune.shared.listentogether.LtTypes
 import moe.rukamori.archivetune.shared.listentogether.PlaybackActionPayload
 import moe.rukamori.archivetune.shared.listentogether.RepliedMessage
 import moe.rukamori.archivetune.shared.listentogether.SharedGif
+import moe.rukamori.archivetune.shared.listentogether.SuggestionReceivedPayload
 import moe.rukamori.archivetune.shared.listentogether.TrackInfo
 import moe.rukamori.archivetune.shared.util.Inflate
 import kotlin.test.AfterTest
@@ -136,6 +137,10 @@ class ListenTogetherTest {
         override fun playNow(track: TrackInfo) {
             queue = queue + track
             index = queue.lastIndex
+        }
+
+        override fun playQueued(trackId: String) {
+            index = queue.indexOfFirst { it.id == trackId }
         }
     }
 
@@ -398,6 +403,30 @@ class ListenTogetherTest {
     private fun controls(connection: FakeConnection) =
         connection.sent.mapNotNull { LtCodec.decode(it) }.filter { it.type == "chat" }
             .mapNotNull { LtCodec.controlOf(it.payload!!.jsonObject["message"]!!.jsonPrimitive.content) }
+
+    @Test
+    fun aSongOfTheAlbumPickedByAGuestIsNotAddedTwice() {
+        val player = FakePlayer()
+        val host = session(player, FakeConnection())
+        host.createRoom("Samy")
+        host.handle("""{"type":"room_created","payload":{"room_code":"ABCD","user_id":"h","session_token":"t"}}""")
+        val album = listOf(track("a"), track("b"), track("c"))
+        player.load(album, 0, "Album")
+
+        fun suggest(track: TrackInfo) =
+            host.handle(LtCodec.encode(LtTypes.SUGGESTION_RECEIVED, SuggestionReceivedPayload.serializer(), SuggestionReceivedPayload("s", "g", "Maman", track)))
+
+        suggest(track("c"))
+        assertEquals(album, player.queue)
+        assertEquals("c", player.trackId)
+        suggest(track("b").copy(id = "b-clean"))
+        suggest(track("b"))
+        assertEquals(album, player.queue)
+        assertEquals("b", player.trackId)
+        suggest(track("z"))
+        assertEquals(4, player.queue.size)
+        assertEquals("z", player.trackId)
+    }
 
     @Test
     fun coHostControlsTheHostPlayerUntilRemoved() {

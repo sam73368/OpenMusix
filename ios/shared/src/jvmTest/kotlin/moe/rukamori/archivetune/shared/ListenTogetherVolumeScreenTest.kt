@@ -88,6 +88,8 @@ class ListenTogetherVolumeScreenTest {
         override fun previous() = Unit
 
         override fun playNow(track: TrackInfo) = Unit
+
+        override fun playQueued(trackId: String) = Unit
     }
 
     private object Silent : LtConnector {
