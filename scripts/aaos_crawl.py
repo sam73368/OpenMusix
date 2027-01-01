@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Drives the Android Automotive build on a car emulator and saves screenshots and a report."""
-import os, re, subprocess, time
+import os, re, struct, subprocess, time
 import xml.etree.ElementTree as ET
 
 PKG = os.environ.get("CRAWL_PKG", "moe.rukamori.archivetune.debug")
@@ -45,11 +45,17 @@ def label(node):
 def snap(name):
     global count
     count += 1
-    png = os.path.join(OUT, f"{count:02d}_{name}.png")
-    with open(png, "wb") as f:
-        f.write(adb("exec-out", "screencap", "-p"))
+    raw = adb("exec-out", "screencap", "-p")
+    # A car has several displays: Android 14 then prints a warning in front of the picture.
+    start = raw.find(b"\x89PNG")
+    if start >= 0:
+        with open(os.path.join(OUT, f"{count:02d}_{name}.png"), "wb") as f:
+            f.write(raw[start:])
+        size = "x".join(map(str, struct.unpack(">II", raw[start + 16:start + 24])))
+    else:
+        size = f"none ({raw[:120]!r})"
     top = re.search(r"topResumedActivity=.*?u\d+ (\S+)", sh("dumpsys", "activity", "activities"))
-    log(f"[{count:02d}_{name}] top={top and top.group(1)} texts={[label(n) for n in nodes() if label(n)][:30]}")
+    log(f"[{count:02d}_{name}] picture={size} top={top and top.group(1)} texts={[label(n) for n in nodes() if label(n)][:30]}")
 
 
 def tap(*words, wait=5):
