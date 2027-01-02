@@ -341,4 +341,17 @@ class PlayerControllerTest {
         player.onError("format")
         assertEquals("load plex:2", engine.calls.last())
     }
+
+    @Test
+    fun aSongPickedInTheSearchKeepsTheQueue() {
+        var keep = true
+        val player = PlayerController(engine, CoroutineScope(Dispatchers.Unconfined), radioWhenQueueEnds = { false }, options = { PlayerOptions(playSongKeepsQueue = keep) })
+        player.playQueue(songs("a", "b"))
+        player.playKeepingQueue(songs("x").first()) { error("the queue must stay") }
+        assertEquals(listOf("a", "x", "b"), player.queue.value.map { it.id })
+        assertEquals("x", player.currentSong?.id)
+        keep = false
+        player.playKeepingQueue(songs("y").first()) { player.playQueue(songs("y")) }
+        assertEquals(listOf("y"), player.queue.value.map { it.id })
+    }
 }

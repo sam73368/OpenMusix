@@ -7,6 +7,19 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.innertube.models.YTItem
+import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.libraryAll
+import moe.rukamori.archivetune.innertube.LIBRARY_PLAYLISTS_BROWSE_ID
+import moe.rukamori.archivetune.shared.recommendation.RecommendationShelves
+import moe.rukamori.archivetune.shared.recommendation.Recommendations
+import moe.rukamori.archivetune.shared.download.LocalDownloads
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
 import moe.rukamori.archivetune.shared.settings.ContentPreferences
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,15 +80,30 @@ fun HomeScreen(
             }.onFailure { error = it.message ?: it.toString() }
     }
 
-    val minimal = LocalSettings.current.settings.collectAsState().value.minimalHome
+    val settings by LocalSettings.current.settings.collectAsState()
+    val minimal = settings.minimalHome
     val account by LocalAccount.current.state.collectAsState()
     val name = (account as? AccountState.SignedIn)?.info?.name?.substringBefore(' ')
     val libraryData by LocalLibrary.current.data.collectAsState()
     val pins = remember(libraryData.pins) { libraryData.pins.mapNotNull { it.toItem() } }
     val statsData by LocalStats.current.data.collectAsState()
     val currentId = player.currentSongIdState()
+    var accountPlaylists by remember { mutableStateOf<List<YTItem>>(emptyList()) }
+    LaunchedEffect(account, reloadKey) {
+        accountPlaylists = if (account is AccountState.SignedIn) YouTube.libraryAll(LIBRARY_PLAYLISTS_BROWSE_ID).getOrNull().orEmpty().filterIsInstance<PlaylistItem>() else emptyList()
+    }
     val recent = remember(libraryData.history) { libraryData.history.filterNot { it.id.isRadioMediaId() }.take(RECENT_COUNT).map { it.toSongItem() } }
     val keep = remember(statsData) { keepListening(StatsStore.summarize(statsData, StatsPeriod.MONTH, Clock.System.now().epochSeconds, 8)) }
+
+    val downloaded by LocalDownloads.current.songs.collectAsState()
+    var shelves by remember { mutableStateOf(RecommendationShelves()) }
+    LaunchedEffect(settings.recommendations, settings.recommendationRecency, libraryData, statsData, currentId) {
+        if (!settings.recommendations) return@LaunchedEffect
+        shelves =
+            withContext(Dispatchers.Default) {
+                Recommendations.build(libraryData, statsData, downloaded, player.currentSong, settings.recommendationRecency)
+            }
+    }
 
     Box(Modifier.fillMaxSize()) {
         HomeAtmosphere()
@@ -84,8 +112,26 @@ fun HomeScreen(
             item(key = "welcome") { HomeWelcome(name) }
             if (recent.isNotEmpty()) item(key = "recent") { RecentShelf(recent, currentId) { player.playRadio(it) } }
             if (keep.isNotEmpty()) item(key = "keep") { HomeShelf("Continuez à écouter", keep, currentId) { navigator.open(it) } }
+            if (settings.recommendations) {
+                listOf("Recommandé pour vous" to shelves.forYou, "Découvrir de nouveaux titres" to shelves.discover, "Dans le même style" to shelves.similar)
+                    .filter { it.second.isNotEmpty() }
+                    .forEach { (title, songs) -> item(key = "rec-$title") { RecommendationShelf(title, songs, currentId, player) } }
+                if (shelves.coldStart && shelves.forYou.isEmpty() && shelves.discover.isEmpty()) {
+                    item(key = "rec-hint") {
+                        Text(
+                            "Écoutez et aimez quelques titres pour obtenir des recommandations personnalisées",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 26.dp),
+                        )
+                    }
+                }
+            }
             if (pins.isNotEmpty()) {
                 item(key = "quick") { HomeShelf("Accès rapide", pins, currentId) { item -> if (!navigator.open(item)) player.playItem(item, pins) } }
+            }
+            if (!minimal && accountPlaylists.isNotEmpty()) {
+                item(key = "account-playlists") { HomeShelf("Vos playlists YouTube", accountPlaylists, currentId) { navigator.open(it) } }
             }
             when {
                 error != null -> item { ErrorBox(error!!, onRetry = { reloadKey++ }) }

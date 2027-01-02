@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.settings
 
+import moe.rukamori.archivetune.shared.lyrics.LyricsScript
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ data class AppSettings(
     val pureBlack: Boolean = true,
     val randomThemeOnStartup: Boolean = false,
     val lyricsRomanize: Boolean = false,
+    val lyricsNotRomanized: Set<LyricsScript> = emptySet(),
     val lyricsTranslate: Boolean = false,
     val lyricsWordByWord: Boolean = true,
     val lyricsTextScale: Float = 1f,
@@ -60,6 +62,7 @@ data class AppSettings(
     val smartShuffle: Boolean = false,
     val smartShuffleEvery: Int = 3,
     val keepQueue: Boolean = true,
+    val playSongKeepsQueue: Boolean = true,
     val lowDataMode: Boolean = true,
     val plexReportPlays: Boolean = true,
     val swipeToQueue: Boolean = true,
@@ -85,6 +88,8 @@ data class AppSettings(
     val lyricsSpacing: Float = 1f,
     val lyricsFirstSource: String = "",
     val lyricsOffSources: Set<String> = emptySet(),
+    val recommendations: Boolean = true,
+    val recommendationRecency: Float = 0.5f,
     val appLock: Boolean = false,
     val appLockDelaySeconds: Int = 0,
 )

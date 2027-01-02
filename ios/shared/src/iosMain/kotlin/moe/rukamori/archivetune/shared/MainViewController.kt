@@ -160,6 +160,7 @@ fun MainViewController(
                     autoMix = current.autoMix && !guest,
                     smartShuffleEvery = if (current.smartShuffle && !guest) current.smartShuffleEvery else 0,
                     noFadeInAlbums = current.noFadeInAlbums,
+                    playSongKeepsQueue = current.playSongKeepsQueue,
                 )
             },
             mixPlan = autoMix::plan,

@@ -578,7 +578,7 @@ internal fun LazyListScope.librarySongs(
         val menu = LocalSongMenuWith.current
         SongRow(
             song = song.toSongItem(),
-            onMore = if (actions != null && menu != null) ({ menu(song.toSongItem(), actions(song)) }) else null,
+            onMore = if (actions != null && menu != null) ({ menu(song.toSongItem(), actions(song), null) }) else null,
             isCurrent = currentId == song.id,
             onClick = { player.playQueue(songs.map { it.toSongItem() }, index, title = title) },
             modifier = Modifier.padding(horizontal = 4.dp),

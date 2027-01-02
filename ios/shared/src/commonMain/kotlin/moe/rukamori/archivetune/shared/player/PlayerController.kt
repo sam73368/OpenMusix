@@ -43,6 +43,7 @@ data class PlayerOptions(
     val autoMix: Boolean = false,
     val smartShuffleEvery: Int = 0,
     val noFadeInAlbums: Boolean = false,
+    val playSongKeepsQueue: Boolean = false,
 )
 
 /** A part of the song played over and over; [endMs] is null while only its start is chosen. */
@@ -175,6 +176,19 @@ class PlayerController(
             _queue.value = songs
             playIndex(start, autoplay)
         }
+    }
+
+    /** A song picked on its own goes right after the one being played and starts, and the queue stays; [otherwise] runs when there is no queue to keep. */
+    fun playKeepingQueue(
+        song: SongItem,
+        otherwise: () -> Unit,
+    ) {
+        if (_queue.value.isEmpty() || !options().playSongKeepsQueue) {
+            otherwise()
+            return
+        }
+        playNext(song)
+        playIndex(_currentIndex.value + 1)
     }
 
     /** Plays one song followed by its YouTube Music radio. */

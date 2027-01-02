@@ -65,7 +65,7 @@ class SongMenuAction(
 )
 
 /** Like [LocalSongMenu], with entries of the page itself at the end. */
-val LocalSongMenuWith = staticCompositionLocalOf<((SongItem, List<SongMenuAction>) -> Unit)?> { null }
+val LocalSongMenuWith = staticCompositionLocalOf<((song: SongItem, actions: List<SongMenuAction>, note: String?) -> Unit)?> { null }
 
 val LocalSongPlaying = compositionLocalOf { false }
 
@@ -79,6 +79,7 @@ fun SongMenuSheet(
     onDetails: (SongItem) -> Unit,
     onSleepTimer: () -> Unit,
     actions: List<SongMenuAction> = emptyList(),
+    note: String? = null,
     onDismiss: () -> Unit,
 ) {
     val library = LocalLibrary.current
@@ -111,6 +112,9 @@ fun SongMenuSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            note?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp))
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp))
             if (!outside) MenuRow(AppIcons.Radio, "Lancer la radio") { run { player.playRadio(song) } }
@@ -177,6 +181,9 @@ fun SongMenuSheet(
             }
             MenuRow(AppIcons.Bedtime, "Minuterie de sommeil") { run(onSleepTimer) }
             if (!song.id.isRadioMediaId()) MenuRow(AppIcons.Info, "Détails") { run { onDetails(song) } }
+            LocalSongSelection.current?.let { selection ->
+                if (!song.id.isRadioMediaId()) MenuRow(AppIcons.Check, "Sélectionner plusieurs titres") { run { selection.start(song) } }
+            }
             actions.forEach { action -> MenuRow(action.icon, action.label) { run(action.onClick) } }
         }
     }

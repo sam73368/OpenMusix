@@ -7,6 +7,9 @@
 
 package moe.rukamori.archivetune.shared
 
+import moe.rukamori.archivetune.shared.ui.SongSelection
+import moe.rukamori.archivetune.shared.ui.SelectionBar
+import moe.rukamori.archivetune.shared.ui.LocalSongSelection
 import moe.rukamori.archivetune.shared.ui.screens.ReleaseNotesScreen
 import moe.rukamori.archivetune.shared.ui.AppLock
 import moe.rukamori.archivetune.shared.ui.screens.OwnPlaylistScreen
@@ -218,8 +221,11 @@ fun App(
             var songsToAdd by remember { mutableStateOf<List<SongItem>?>(null) }
             var detailsSong by remember { mutableStateOf<SongItem?>(null) }
             var sleepTimer by remember { mutableStateOf(false) }
-            val openSongMenu: (SongItem, List<SongMenuAction>) -> Unit = { song, actions ->
+            var menuNote by remember { mutableStateOf<String?>(null) }
+            val selection = remember { SongSelection() }
+            val openSongMenu: (SongItem, List<SongMenuAction>, String?) -> Unit = { song, actions, note ->
                 menuActions = actions
+                menuNote = note
                 menuSong = song
             }
             val bars = remember { BarsState() }
@@ -257,9 +263,13 @@ fun App(
                             else -> fullBars
                         },
                     )
-                    LaunchedEffect(screenNow, navigator.tab.value) { bars.reset() }
+                    LaunchedEffect(screenNow, navigator.tab.value) {
+                        bars.reset()
+                        selection.clear()
+                    }
                     CompositionLocalProvider(
-                        LocalSongMenu provides { openSongMenu(it, emptyList()) },
+                        LocalSongMenu provides { openSongMenu(it, emptyList(), null) },
+                        LocalSongSelection provides selection,
                         LocalSongMenuWith provides openSongMenu,
                         LocalItemMenu provides { menuItem = it },
                         LocalAddToPlaylist provides { songsToAdd = it },
@@ -361,6 +371,8 @@ fun App(
                         )
                     }
 
+                    if (selection.active) SelectionBar(selection, player, { songsToAdd = it }, Modifier.align(Alignment.BottomCenter).padding(bottom = barsHeight + 8.dp))
+
                     AnimatedVisibility(
                         visible = playerExpanded,
                         enter = slideInVertically(initialOffsetY = { it }),
@@ -382,10 +394,11 @@ fun App(
                                 playerExpanded = false
                                 navigator.push(it)
                             },
-                            onSongMenu = { openSongMenu(it, emptyList()) },
+                            onSongMenu = { openSongMenu(it, emptyList(), null) },
                         )
                     }
                     menuSong?.let { chosen ->
+                        CompositionLocalProvider(LocalSongSelection provides selection.takeUnless { playerExpanded }) {
                         SongMenuSheet(
                             song = chosen,
                             player = player,
@@ -397,8 +410,10 @@ fun App(
                             onDetails = { detailsSong = it },
                             onSleepTimer = { sleepTimer = true },
                             actions = menuActions,
+                            note = menuNote,
                             onDismiss = { menuSong = null },
                         )
+                        }
                     }
                     menuItem?.let { chosen ->
                         ItemMenuSheet(chosen, player, onOpen = navigator::push, onAddToPlaylist = { songsToAdd = it }, onDismiss = { menuItem = null })

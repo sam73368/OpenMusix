@@ -115,7 +115,7 @@ fun LyricsView(
     var translateError by remember(song?.id) { mutableStateOf<String?>(null) }
     val romanizeOn = settings.lyricsRomanize && canRomanize
 
-    LaunchedEffect(song?.id, lines, romanizeOn) {
+    LaunchedEffect(song?.id, lines, romanizeOn, settings.lyricsNotRomanized) {
         romanized = emptyList()
         if (!romanizeOn || song == null) return@LaunchedEffect
         romanized = LyricsExtras.shared.romanize(song.id, lines, settings)

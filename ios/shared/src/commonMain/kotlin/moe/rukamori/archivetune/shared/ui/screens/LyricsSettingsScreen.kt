@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.lyrics.LyricsScript
 import moe.rukamori.archivetune.shared.lyrics.LyricsSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -80,6 +81,18 @@ fun LyricsSettingsScreen(
                     checked = settings.lyricsRomanize,
                     onChange = { value -> store.update { it.copy(lyricsRomanize = value) } },
                 )
+            }
+            if (settings.lyricsRomanize) {
+                LyricsScript.entries.forEach { script ->
+                    row {
+                        SwitchRow(
+                            title = script.label,
+                            subtitle = "",
+                            checked = script !in settings.lyricsNotRomanized,
+                            onChange = { value -> store.update { it.copy(lyricsNotRomanized = if (value) it.lyricsNotRomanized - script else it.lyricsNotRomanized + script) } },
+                        )
+                    }
+                }
             }
             row {
                 SwitchRow(

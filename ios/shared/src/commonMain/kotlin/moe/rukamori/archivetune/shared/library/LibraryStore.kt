@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.library
 
+import moe.rukamori.archivetune.shared.recommendation.RecFeedbackKind
+import moe.rukamori.archivetune.shared.recommendation.RecFeedback
 import kotlin.time.Clock
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -113,6 +115,7 @@ data class LibraryData(
     val ownPlaylists: List<OwnPlaylist> = emptyList(),
     val pins: List<Pin> = emptyList(),
     val notRecommended: List<String> = emptyList(),
+    val recFeedback: List<RecFeedback> = emptyList(),
 )
 
 @Serializable
@@ -355,6 +358,14 @@ class LibraryStore(
             data.copy(notRecommended = if (songId in data.notRecommended) data.notRecommended - songId else data.notRecommended + songId)
         }
 
+    fun addRecommendationFeedback(
+        kind: RecFeedbackKind,
+        songId: String? = null,
+        artistId: String? = null,
+    ) = update { data -> data.copy(recFeedback = (data.recFeedback + RecFeedback(songId, artistId, kind, Clock.System.now().toEpochMilliseconds())).takeLast(MAX_FEEDBACK)) }
+
+    fun clearRecommendationFeedback() = update { it.copy(recFeedback = emptyList(), notRecommended = emptyList()) }
+
     fun recordPlay(song: SongItem) =
         update { data ->
             val saved = song.toSaved().copy(addedAt = Clock.System.now().toEpochMilliseconds())
@@ -381,6 +392,7 @@ class LibraryStore(
     fun clearSearches() = update { it.copy(searches = emptyList()) }
 
     companion object {
+        private const val MAX_FEEDBACK = 1000
         const val KEY = "openmusix.library.v1"
         const val HISTORY_LIMIT = 300
         const val SEARCH_LIMIT = 30

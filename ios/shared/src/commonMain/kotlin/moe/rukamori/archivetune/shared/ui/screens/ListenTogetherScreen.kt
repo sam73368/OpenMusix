@@ -124,6 +124,7 @@ private fun LobbyContent(
     var name by remember { mutableStateOf(settings.username.ifBlank { accountName.orEmpty() }) }
     var code by remember { mutableStateOf("") }
     var waitingForHost by remember { mutableStateOf(false) }
+    var customServer by remember { mutableStateOf(false) }
     val busy = connection == LtConnectionState.CONNECTING || (waitingForHost && connection == LtConnectionState.CONNECTED)
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = "Écoute partagée", onBack = navigator::back) }
@@ -226,6 +227,30 @@ private fun LobbyContent(
                         label = { Text(server.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                 }
+                FilterChip(
+                    selected = LtServers.servers.none { it.url == settings.serverUrl },
+                    onClick = { customServer = true },
+                    label = { Text("Serveur personnalisé") },
+                )
+            }
+            if (customServer) {
+                var url by remember { mutableStateOf(settings.customServerUrl) }
+                val valid = url.trim().let { it.startsWith("ws://") || it.startsWith("wss://") }
+                AlertDialog(
+                    onDismissRequest = { customServer = false },
+                    title = { Text("Serveur personnalisé") },
+                    text = { OutlinedTextField(url, { url = it }, label = { Text("Adresse du serveur") }, placeholder = { Text("wss://") }, singleLine = true) },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                session.updateSettings { it.copy(serverUrl = url.trim(), customServerUrl = url.trim()) }
+                                customServer = false
+                            },
+                            enabled = valid,
+                        ) { Text("Utiliser ce serveur") }
+                    },
+                    dismissButton = { TextButton(onClick = { customServer = false }) { Text("Annuler") } },
+                )
             }
         }
         item {
@@ -252,6 +277,23 @@ private fun LobbyContent(
         item {
             SwitchRow("Jouer les propositions tout de suite", "Une chanson proposée par un invité passe sans attendre ton accord", settings.autoApproveSuggestions) { value ->
                 session.updateSettings { it.copy(autoApproveSuggestions = value) }
+            }
+        }
+        item { SettingsSection("Utilisateurs bloqués") }
+        if (settings.blockedUsers.isEmpty()) {
+            item {
+                Text(
+                    "Aucun utilisateur bloqué",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+        }
+        items(settings.blockedUsers, key = { "blocked-$it" }) { name ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                TextButton(onClick = { session.unblock(name) }) { Text("Débloquer") }
             }
         }
     }
@@ -351,6 +393,10 @@ private fun RoomContent(
             onCoHost = { session.setCoHost(user.userId, it) },
             onTransfer = { session.transferHost(user.userId) },
             onKick = { session.kick(user.userId) },
+            onBlock = {
+                session.block(user.username)
+                session.kick(user.userId)
+            },
             onDismiss = { managed = null },
         )
     }
@@ -409,13 +455,13 @@ private fun RoomContent(
         if (isHost && requests.isNotEmpty()) {
             item { SettingsSection("Demandes pour entrer") }
             items(requests, key = { "req-" + it.userId }) { request ->
-                DecisionRow(request.username, "veut rejoindre le salon", onAccept = { session.approveJoin(request.userId) }, onReject = { session.rejectJoin(request.userId) })
+                DecisionRow(request.username, "veut rejoindre le salon", onAccept = { session.approveJoin(request.userId) }, onReject = { session.rejectJoin(request.userId) }, onBlock = { session.block(request.username) })
             }
         }
         if (isHost && suggestions.isNotEmpty()) {
             item { SettingsSection("Propositions") }
             items(suggestions, key = { "sug-" + it.suggestionId }) { suggestion ->
-                DecisionRow(suggestion.trackInfo.title, "proposée par ${suggestion.fromUsername}", onAccept = { session.approveSuggestion(suggestion) }, onReject = { session.rejectSuggestion(suggestion) })
+                DecisionRow(suggestion.trackInfo.title, "proposée par ${suggestion.fromUsername}", onAccept = { session.approveSuggestion(suggestion) }, onReject = { session.rejectSuggestion(suggestion) }, onBlock = { session.block(suggestion.fromUsername) })
             }
         }
         item { SettingsSection("Dans le salon") }
@@ -634,6 +680,7 @@ private fun DecisionRow(
     subtitle: String,
     onAccept: () -> Unit,
     onReject: () -> Unit,
+    onBlock: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -643,6 +690,7 @@ private fun DecisionRow(
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        TextButton(onClick = onBlock) { Text("Bloquer", color = MaterialTheme.colorScheme.error) }
         IconButton(onClick = onReject) { Icon(AppIcons.Close, contentDescription = "Refuser") }
         IconButton(onClick = onAccept) { Icon(AppIcons.Check, contentDescription = "Accepter", tint = OpenMusixCyan) }
     }
@@ -709,6 +757,7 @@ private fun ManageMemberDialog(
     onCoHost: (Boolean) -> Unit,
     onTransfer: () -> Unit,
     onKick: () -> Unit,
+    onBlock: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     fun done(action: () -> Unit) {
@@ -735,6 +784,7 @@ private fun ManageMemberDialog(
                     TextButton(onClick = { done(onTransfer) }) { Text("Rendre hôte à ma place") }
                 }
                 TextButton(onClick = { done(onKick) }) { Text("Retirer du salon", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { done(onBlock) }) { Text("Bloquer cette personne", color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },

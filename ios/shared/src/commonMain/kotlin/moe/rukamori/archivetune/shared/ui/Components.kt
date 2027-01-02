@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui
 
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import moe.rukamori.archivetune.shared.covers.itemCover
@@ -169,8 +170,11 @@ fun SongRow(
     val menu = LocalSongMenu.current
     val views = rememberViewCountText(song)
     val openMenu = onMore ?: menu?.let { { it(song) } }
+    val selection = LocalSongSelection.current
+    val selecting = selection?.active == true
+    val selected = selecting && selection != null && song in selection
     val rowClick =
-        if (openMenu == null) Modifier.clickable(onClick = onClick) else Modifier.combinedClickable(onLongClickLabel = "Plus", onLongClick = openMenu, onClick = onClick)
+        if (selecting) Modifier.clickable { selection?.toggle(song) } else if (openMenu == null) Modifier.clickable(onClick = onClick) else Modifier.combinedClickable(onLongClickLabel = "Plus", onLongClick = openMenu, onClick = onClick)
     val main = if (isCurrent) scheme.onPrimaryContainer else scheme.onSurface
     val second = if (isCurrent) scheme.onPrimaryContainer.copy(alpha = 0.8f) else scheme.onSurfaceVariant
     Row(
@@ -185,6 +189,9 @@ fun SongRow(
                 .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selecting) {
+            Checkbox(checked = selected, onCheckedChange = { selection?.toggle(song) })
+        }
         if (index != null) {
             Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
                 if (isCurrent) {

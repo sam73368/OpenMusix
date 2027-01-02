@@ -136,6 +136,8 @@ data class LtSettings(
     val autoApproveSuggestions: Boolean = true,
     val avatar: String? = null,
     val chatNotifications: Boolean = true,
+    val blockedUsers: List<String> = emptyList(),
+    val customServerUrl: String = "",
 )
 
 data class LtTypingUser(
@@ -379,6 +381,16 @@ class ListenTogether(
         notifier?.cancel(LtNotifications.joinId(userId))
         if (_role.value == LtRole.HOST) send(LtCodec.encode(LtTypes.REJECT_JOIN, UserIdPayload.serializer(), UserIdPayload(userId, "Refusé par l'hôte")))
     }
+
+    fun isBlocked(username: String): Boolean = username in _settings.value.blockedUsers
+
+    fun block(username: String) {
+        updateSettings { it.copy(blockedUsers = (it.blockedUsers + username).distinct()) }
+        _joinRequests.value.filter { it.username == username }.forEach { rejectJoin(it.userId) }
+        _suggestions.value.filter { it.fromUsername == username }.forEach(::rejectSuggestion)
+    }
+
+    fun unblock(username: String) = updateSettings { it.copy(blockedUsers = it.blockedUsers - username) }
 
     fun kick(userId: String) {
         if (!canRemove(userId)) return
@@ -886,6 +898,10 @@ class ListenTogether(
             LtTypes.JOIN_REQUEST -> {
                 val payload = LtCodec.payload(message, JoinRequestPayload.serializer()) ?: return
                 if (_role.value != LtRole.HOST) return
+                if (isBlocked(payload.username)) {
+                    send(LtCodec.encode(LtTypes.REJECT_JOIN, UserIdPayload.serializer(), UserIdPayload(payload.userId, "Refusé par l'hôte")))
+                    return
+                }
                 if (_settings.value.autoApproveJoins) {
                     approveJoin(payload.userId)
                 } else {
@@ -1016,7 +1032,7 @@ class ListenTogether(
             }
             LtTypes.SUGGESTION_RECEIVED -> {
                 val payload = LtCodec.payload(message, SuggestionReceivedPayload.serializer()) ?: return
-                if (_role.value != LtRole.HOST) return
+                if (_role.value != LtRole.HOST || isBlocked(payload.fromUsername)) return
                 if (_settings.value.autoApproveSuggestions) {
                     approveSuggestion(payload)
                     system("${payload.fromUsername} a proposé « ${payload.trackInfo.title} ».")
@@ -1039,6 +1055,7 @@ class ListenTogether(
                     LtCodec.controlOf(raw.message)?.let { applyControl(raw.userId, raw.username, it) }
                     return
                 }
+                if (isBlocked(raw.username)) return
                 val chat = LtCodec.unwrapChat(raw)
                 _typing.value = _typing.value.filterNot { it.userId == raw.userId }
                 val mine = chat.userId == _userId.value

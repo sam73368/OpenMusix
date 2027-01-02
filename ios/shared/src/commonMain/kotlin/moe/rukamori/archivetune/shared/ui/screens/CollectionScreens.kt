@@ -376,7 +376,7 @@ fun PlaylistScreen(
                                     onMore =
                                         row.song.setVideoId?.takeIf { playlist.isEditable }?.let { entry ->
                                             songMenu?.let { open ->
-                                                { open(row.song, listOf(SongMenuAction(AppIcons.Delete, "Retirer de la playlist") { remove(row.song, entry) })) }
+                                                { open(row.song, listOf(SongMenuAction(AppIcons.Delete, "Retirer de la playlist") { remove(row.song, entry) }), null) }
                                             }
                                         },
                                     trailing = if (unlocked) ({ tint -> ReorderHandle(reorder, row.key, tint, drop) }) else null,

@@ -117,6 +117,14 @@ internal fun LazyListScope.queueRows(
             }
         }
         row {
+            SwitchRow(
+                "Garder la file en lançant une chanson",
+                "Lancer une chanson depuis la recherche l'ajoute juste après celle en cours au lieu de remplacer toute la file d'attente.",
+                settings.playSongKeepsQueue,
+                AppIcons.Queue,
+            ) { value -> store.update { it.copy(playSongKeepsQueue = value) } }
+        }
+        row {
             SwitchRow("Lecture aléatoire permanente", "Mélange chaque album ou playlist que tu lances.", settings.permanentShuffle, AppIcons.Shuffle) { value ->
                 store.update { it.copy(permanentShuffle = value) }
             }

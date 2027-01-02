@@ -156,6 +156,28 @@ fun SettingsPageScreen(
                         }
                     }
                 }
+                settingsGroup("Recommandations intelligentes") {
+                    row {
+                        SwitchRow(
+                            "Recommandations intelligentes",
+                            "Les suggestions de l'accueil sont calculées sur l'iPhone à partir de ton historique, de tes titres aimés et de tes playlists. Rien n'est envoyé.",
+                            settings.recommendations,
+                            AppIcons.AutoAwesome,
+                        ) { value -> settingsStore.update { it.copy(recommendations = value) } }
+                    }
+                    if (settings.recommendations) {
+                        row {
+                            ChoiceRow(
+                                "Favoriser les écoutes récentes",
+                                "Influence des écoutes récentes sur les recommandations.",
+                                listOf(0f to "Aucune", 0.25f to "Faible", 0.5f to "Moyenne", 0.75f to "Forte", 1f to "Très forte"),
+                                settings.recommendationRecency,
+                                AppIcons.History,
+                            ) { value -> settingsStore.update { it.copy(recommendationRecency = value) } }
+                        }
+                        row { ActionRow("Oublier mes avis", "Supprime les « pas pour moi » et les titres à ne plus recommander.", icon = AppIcons.Delete) { library.clearRecommendationFeedback() } }
+                    }
+                }
                 settingsGroup("Recherche") {
                     row {
                         SwitchRow(

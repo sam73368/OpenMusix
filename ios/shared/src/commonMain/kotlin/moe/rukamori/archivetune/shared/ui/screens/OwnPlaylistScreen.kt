@@ -142,6 +142,7 @@ internal fun OwnPlaylistScreen(
                                                         library.removeFromOwnPlaylist(playlistId, index, row.song.id)
                                                     },
                                                 ),
+                                                null,
                                             )
                                         }
                                     },
