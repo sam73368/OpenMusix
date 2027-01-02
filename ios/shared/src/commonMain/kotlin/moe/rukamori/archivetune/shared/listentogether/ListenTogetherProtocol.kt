@@ -340,6 +340,12 @@ object LtServers {
 
     val defaultUrl: String = servers.first().url
 
+    /** The page that opens a room, null when the server has none. */
+    fun inviteLink(
+        url: String,
+        code: String,
+    ): String? = if (usesProtobuf(url)) null else "https://${url.substringAfter("://").substringBefore('/')}/listen?code=$code"
+
     fun usesProtobuf(url: String): Boolean = servers.firstOrNull { it.url == url }?.protobuf == true
 }
 

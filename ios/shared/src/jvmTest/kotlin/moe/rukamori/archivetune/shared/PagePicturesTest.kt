@@ -9,23 +9,30 @@ package moe.rukamori.archivetune.shared
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
+import java.awt.image.BufferedImage
+import java.io.File
+import java.net.URI
+import javax.imageio.ImageIO
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.test.Test
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.runBlocking
 import moe.rukamori.archivetune.innertube.SearchFilter
@@ -38,7 +45,11 @@ import moe.rukamori.archivetune.shared.automix.AutoMixPlan
 import moe.rukamori.archivetune.shared.library.FollowedArtist
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.listentogether.ChatControlEvent
+import moe.rukamori.archivetune.shared.listentogether.ChatMessagePayload
 import moe.rukamori.archivetune.shared.listentogether.ListenTogether
+import moe.rukamori.archivetune.shared.listentogether.LtCodec
+import moe.rukamori.archivetune.shared.listentogether.LtTypes
 import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
 import moe.rukamori.archivetune.shared.platform.ArtworkPixelsCallback
 import moe.rukamori.archivetune.shared.platform.NoPlatformServices
@@ -54,13 +65,6 @@ import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.SettingsPage
 import moe.rukamori.archivetune.shared.ui.Tab
-import java.awt.image.BufferedImage
-import java.io.File
-import java.net.URI
-import javax.imageio.ImageIO
-import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.test.Test
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * Draws every page of the app, scrolled down, with its texts, to compare it with Android. Pictures land in build/pages.
@@ -339,6 +343,25 @@ class PagePicturesTest {
             tap("File d'attente")
             settle(40)
             shot("lecteur-file-0")
+        }
+        step("room") {
+            val session = ListenTogether.shared ?: return@step
+            runOnUiThread {
+                session.updateSettings { it.copy(username = "Samy") }
+                session.handle("""{"type":"room_created","payload":{"room_code":"K7QX2M9P","user_id":"h","session_token":"t"}}""")
+                session.handle("""{"type":"user_joined","payload":{"user_id":"m","username":"Alex"}}""")
+                session.handle("""{"type":"join_request","payload":{"user_id":"z","username":"Camille"}}""")
+                listOf(LtCodec.control(ChatControlEvent(ChatControlEvent.VOLUME, volume = 1f)), "Bonne idée, celle-là !").forEachIndexed { index, text ->
+                    session.handle(LtCodec.encode(LtTypes.CHAT, ChatMessagePayload.serializer(), ChatMessagePayload("m", "Alex", text, index + 1L)))
+                }
+                session.tick()
+            }
+            page("salon", Screen.ListenTogether, 3, 40)
+            onAllNodesWithText("Partager un titre dans la discussion").onLast().performClick()
+            settle(40)
+            shot("salon-titre-0")
+            onAllNodes(isRoot()).onFirst().performTouchInput { swipe(Offset(300f, 60f), Offset(300f, 61f), 50) }
+            settle(30)
         }
         page("voiture", Screen.CarMode, 0, 60)
         page("reveil-nouveau", Screen.AlarmEditor(null), 2)

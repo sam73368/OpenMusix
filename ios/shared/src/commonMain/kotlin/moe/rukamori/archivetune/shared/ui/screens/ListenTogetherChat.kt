@@ -261,6 +261,7 @@ internal fun MessageSheet(
     onPin: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onCopy: () -> Unit,
 ) {
     var custom by remember { mutableStateOf("") }
 
@@ -296,6 +297,7 @@ internal fun MessageSheet(
             TextButton(onClick = { run { onReact(custom.trim()) } }, enabled = custom.isNotBlank()) { Text("Réagir") }
         }
         ActionRow("Répondre", "Cite ce message dans ta réponse") { run(onReply) }
+        if (entry.text.isNotBlank()) ActionRow("Copier", "Copie le texte du message") { run(onCopy) }
         ActionRow(if (entry.pinned) "Désépingler" else "Épingler", "Visible en haut de la discussion pour tout le salon") { run(onPin) }
         if (entry.mine && entry.text.isNotBlank()) ActionRow("Modifier", "Corrige le texte pour tout le monde") { run(onEdit) }
         if (canDelete) ActionRow("Supprimer pour tous", "Le message disparaît chez tout le monde") { run(onDelete) }

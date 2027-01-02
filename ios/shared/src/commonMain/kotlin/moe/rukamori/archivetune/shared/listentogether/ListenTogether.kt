@@ -523,11 +523,9 @@ class ListenTogether(
 
     fun requestSync() = send(LtCodec.encode(LtTypes.REQUEST_SYNC))
 
-    fun suggestCurrent(): Boolean {
-        val track = player.currentTrack() ?: return false
-        send(LtCodec.encode(LtTypes.SUGGEST_TRACK, SuggestTrackPayload.serializer(), SuggestTrackPayload(track)))
-        return true
-    }
+    fun suggest(track: TrackInfo) = send(LtCodec.encode(LtTypes.SUGGEST_TRACK, SuggestTrackPayload.serializer(), SuggestTrackPayload(track)))
+
+    fun currentTrack(): TrackInfo? = player.currentTrack()
 
     fun approveSuggestion(suggestion: SuggestionReceivedPayload) {
         if (isCoHost) {
@@ -565,9 +563,8 @@ class ListenTogether(
     fun sendChat(
         text: String,
         replyTo: RepliedMessage? = null,
-        shareCurrent: Boolean = false,
+        track: TrackInfo? = null,
     ) {
-        val track = if (shareCurrent) player.currentTrack() else null
         if (text.isBlank() && track == null) return
         sendChatRaw(LtCodec.wrapChat(text.trim(), replyTo, track), replyTo)
     }

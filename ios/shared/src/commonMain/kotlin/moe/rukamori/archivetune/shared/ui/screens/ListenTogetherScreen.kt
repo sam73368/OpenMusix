@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,10 +51,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -393,6 +397,8 @@ private fun RoomContent(
     var selected by remember { mutableStateOf<LtChatEntry?>(null) }
     var editing by remember { mutableStateOf<LtChatEntry?>(null) }
     var pickingGif by remember { mutableStateOf(false) }
+    var pickingSong by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
     var renaming by remember { mutableStateOf<String?>(null) }
     var managed by remember { mutableStateOf<UserInfo?>(null) }
     var draft by remember { mutableStateOf("") }
@@ -424,6 +430,7 @@ private fun RoomContent(
                 draft = entry.text
             },
             onDelete = { session.deleteMessage(entry) },
+            onCopy = { clipboard.setText(AnnotatedString(entry.text)) },
         )
     }
     if (pickingGif) {
@@ -433,6 +440,27 @@ private fun RoomContent(
             replyTo = null
             pickingGif = false
         }
+    }
+    if (pickingSong) {
+        // As the host the song goes in the chat; a guest may also ask for it to be played.
+        SongPickerSheet(
+            current = remember { session.currentTrack() },
+            canSuggest = !isHost,
+            canShare = session.chatSupported,
+            onSuggest = { track ->
+                session.suggest(track)
+                info = "« ${track.title} » proposée à l'hôte."
+                pickingSong = false
+            },
+            onShare = { track ->
+                session.sendChat(draft, replyTo, track)
+                editing = null
+                draft = ""
+                replyTo = null
+                pickingSong = false
+            },
+            onDismiss = { pickingSong = false },
+        )
     }
     renaming?.let { value ->
         AlertDialog(
@@ -500,6 +528,24 @@ private fun RoomContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LtServers.inviteLink(settings.serverUrl, current.roomCode)?.let { link ->
+                        FilledTonalButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(link))
+                                info = "Lien copié."
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Copier le lien", maxLines = 1) }
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(current.roomCode))
+                            info = "Code copié."
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Copier le code", maxLines = 1) }
+                }
                 if (isHost && session.chatSupported) {
                     TextButton(onClick = { renaming = roomName.orEmpty() }) { Text(if (roomName == null) "Nommer le salon" else "Renommer") }
                 }
@@ -582,15 +628,45 @@ private fun RoomContent(
                 onChange = { session.setMemberVolume(user.userId, it) },
             )
         }
+        item { SettingsSection("File d'attente du salon") }
+        if (current.queue.isEmpty()) item { EmptyText("La file d'attente du salon est vide") }
+        itemsIndexed(current.queue.take(ROOM_QUEUE_SHOWN), key = { index, _ -> "queue-$index" }) { index, track ->
+            val playing = track.id == current.currentTrack?.id
+            Row(
+                Modifier.fillMaxWidth().alpha(if (playing) 1f else 0.75f).padding(horizontal = 16.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (playing) "▶" else "${index + 1}.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(28.dp),
+                )
+                Thumbnail(track.thumbnail, 40.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, style = MaterialTheme.typography.bodyMedium, fontWeight = if (playing) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (current.queue.size > ROOM_QUEUE_SHOWN) {
+            item {
+                Text(
+                    "…et ${current.queue.size - ROOM_QUEUE_SHOWN} de plus",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+        }
         if (!isHost) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedButton(onClick = {
-                        info = if (session.suggestCurrent()) "Chanson proposée à l'hôte." else "Lance d'abord une chanson à proposer."
-                    }) { Text("Proposer ma chanson") }
+                    OutlinedButton(onClick = { pickingSong = true }) { Text("Suggérer un titre") }
                     OutlinedButton(onClick = session::requestSync) { Text("Resynchroniser") }
                 }
             }
@@ -699,15 +775,10 @@ private fun RoomContent(
         }
         item {
             TextButton(
-                onClick = {
-                    editing = null
-                    session.sendChat(draft, replyTo, shareCurrent = true)
-                    draft = ""
-                    replyTo = null
-                },
+                onClick = { pickingSong = true },
                 enabled = session.chatSupported,
                 modifier = Modifier.padding(horizontal = 8.dp),
-            ) { Text("Partager la chanson en cours dans la discussion") }
+            ) { Text("Partager un titre dans la discussion") }
         }
         item {
             OutlinedButton(
@@ -717,6 +788,8 @@ private fun RoomContent(
         }
     }
 }
+
+private const val ROOM_QUEUE_SHOWN = 12
 
 @Composable
 internal fun TrackLine(
