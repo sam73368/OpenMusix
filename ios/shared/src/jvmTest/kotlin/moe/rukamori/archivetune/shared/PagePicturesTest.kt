@@ -1,0 +1,302 @@
+/*
+ * ArchiveTune (2026)
+ * © Rukamori — github.com/rukamori
+ * GPL-3.0 License | Contributors: see git history
+ * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
+ */
+
+package moe.rukamori.archivetune.shared
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.InternalTestApi
+import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.runBlocking
+import moe.rukamori.archivetune.innertube.SearchFilter
+import moe.rukamori.archivetune.innertube.YouTube
+import moe.rukamori.archivetune.innertube.models.AlbumItem
+import moe.rukamori.archivetune.innertube.models.ArtistItem
+import moe.rukamori.archivetune.innertube.models.PlaylistItem
+import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.shared.automix.AutoMixPlan
+import moe.rukamori.archivetune.shared.library.FollowedArtist
+import moe.rukamori.archivetune.shared.library.InMemoryStorage
+import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.platform.ArtworkPixelsCallback
+import moe.rukamori.archivetune.shared.platform.NoPlatformServices
+import moe.rukamori.archivetune.shared.platform.PlatformServices
+import moe.rukamori.archivetune.shared.player.AudioEngine
+import moe.rukamori.archivetune.shared.player.AudioEngineListener
+import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.player.PlayerTrack
+import moe.rukamori.archivetune.shared.stats.StatsStore
+import moe.rukamori.archivetune.shared.theme.AppFont
+import moe.rukamori.archivetune.shared.ui.LibrarySection
+import moe.rukamori.archivetune.shared.ui.Navigator
+import moe.rukamori.archivetune.shared.ui.Screen
+import moe.rukamori.archivetune.shared.ui.SettingsPage
+import moe.rukamori.archivetune.shared.ui.Tab
+import java.awt.image.BufferedImage
+import java.io.File
+import java.net.URI
+import javax.imageio.ImageIO
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.test.Test
+import kotlin.time.Duration.Companion.minutes
+
+/**
+ * Draws every page of the app, scrolled down, with its texts, to compare it with Android. Pictures land in build/pages.
+ */
+@OptIn(ExperimentalTestApi::class, InternalTestApi::class)
+class PagePicturesTest {
+    private class SilentEngine : AudioEngine {
+        private var listener: AudioEngineListener? = null
+
+        override fun setListener(listener: AudioEngineListener) {
+            this.listener = listener
+            listener.onOutputChanged("iPhone")
+        }
+
+        override fun load(
+            track: PlayerTrack,
+            autoplay: Boolean,
+        ) {
+            listener?.onPlaybackStateChanged(isPlaying = true, isBuffering = false)
+            listener?.onProgress(POSITION_MS, track.durationMs)
+        }
+
+        override fun play() = Unit
+
+        override fun pause() = Unit
+
+        override fun seekTo(positionMs: Long) = Unit
+
+        override fun stop() = Unit
+
+        override fun setPlaybackRate(rate: Float) = Unit
+
+        override fun preload(track: PlayerTrack) = Unit
+
+        override fun fadeIntoNextLoad(seconds: Float) = Unit
+
+        override fun armMix(
+            track: PlayerTrack,
+            plan: AutoMixPlan,
+        ): Boolean = false
+
+        override fun setEqualizer(
+            enabled: Boolean,
+            gainsDb: FloatArray,
+            preampDb: Float,
+            bassBoostDb: Float,
+            balance: Float,
+        ) = Unit
+
+        override fun setQueueNavigation(
+            hasNext: Boolean,
+            hasPrevious: Boolean,
+        ) = Unit
+    }
+
+    private object Platform : PlatformServices by NoPlatformServices {
+        override fun loadArtworkPixels(
+            url: String,
+            callback: ArtworkPixelsCallback,
+        ) {
+            val picture = runCatching { ImageIO.read(URI(url).toURL()) }.getOrNull() ?: return callback.onPixels(null)
+            val small = BufferedImage(SAMPLE, SAMPLE, BufferedImage.TYPE_INT_ARGB)
+            small.createGraphics().drawImage(picture, 0, 0, SAMPLE, SAMPLE, null)
+            callback.onPixels(small.getRGB(0, 0, SAMPLE, SAMPLE, null, 0, SAMPLE))
+        }
+    }
+
+    private val folder = File("build/pages").apply { mkdirs() }
+
+    private val texts = StringBuilder()
+    private val navigator = Navigator()
+
+    private fun SkikoComposeUiTest.settle(steps: Int) =
+        repeat((steps + 1) / 2) {
+            mainClock.advanceTimeBy(2 * STEP_MS)
+            Thread.sleep(2 * STEP_MS)
+        }
+
+    private fun SkikoComposeUiTest.shot(name: String): IntArray {
+        val drawn = captureToImage().toAwtImage()
+        val flat = BufferedImage(drawn.width, drawn.height, BufferedImage.TYPE_INT_RGB)
+        flat.createGraphics().drawImage(drawn, 0, 0, null)
+        ImageIO.write(flat, "png", File(folder, "$name.png"))
+        val found = LinkedHashSet<String>()
+
+        fun read(node: SemanticsNode) {
+            node.config.getOrNull(SemanticsProperties.Text)?.forEach { found += it.text }
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.forEach { found += it }
+            node.children.forEach(::read)
+        }
+        runCatching { onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::read) }
+        texts.append("TEXT $name [").append(found.joinToString { "\"" + it.replace("\n", " / ").replace("\"", "'") + "\"" }).append("]\n")
+        return flat.getRGB(0, 250, flat.width, flat.height - 700, null, 0, flat.width)
+    }
+
+    private fun SkikoComposeUiTest.scrolled(
+        name: String,
+        more: Int,
+    ) {
+        var last = shot("$name-0")
+        for (i in 1..more) {
+            onAllNodes(isRoot()).onLast().performTouchInput { swipe(Offset(width / 2f, height * 0.72f), Offset(width / 2f, height * 0.27f), 700) }
+            settle(24)
+            val now = shot("$name-$i")
+            if (now.contentEquals(last)) {
+                File(folder, "$name-$i.png").delete()
+                break
+            }
+            last = now
+        }
+    }
+
+    private fun SkikoComposeUiTest.page(
+        name: String,
+        screen: Screen?,
+        more: Int = 0,
+        steps: Int = 20,
+        tab: Tab = Tab.HOME,
+    ) {
+        runCatching {
+            runOnUiThread {
+                navigator.goHome()
+                navigator.selectTab(tab)
+                while (navigator.canGoBack) navigator.back()
+                screen?.let(navigator::push)
+            }
+            settle(steps)
+            scrolled(name, more)
+        }.onFailure { println("page $name: $it") }
+    }
+
+    @Test
+    fun drawsEveryPage() {
+        // Slow and needs the network: only on request.
+        if (System.getenv("PAGE_PICTURES") == null) return
+        AppFont.family = FontFamily(Font(File("../iosApp/iosApp/Fonts/poppins.ttf")))
+        val songs = runBlocking { YouTube.album(ALBUM).getOrThrow().songs }
+        val library = LibraryStore(InMemoryStorage())
+        songs.take(8).forEach(library::recordPlay)
+        fillLibrary(library, songs)
+        val stats = StatsStore(InMemoryStorage())
+        songs.forEachIndexed { index, song -> stats.record(song, System.currentTimeMillis() - index * 300_000L, 200_000L) }
+        val player = PlayerController(SilentEngine(), MainScope())
+        try {
+            SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 30.minutes, Density(2f)).runTest {
+                mainClock.autoAdvance = false
+                setContent { App(player = player, platform = Platform, library = library, stats = stats, navigator = navigator) }
+                page("accueil", null, 4, 120)
+                page("recherche", null, 2, 60, Tab.SEARCH)
+                runOnUiThread { navigator.search("Stromae") }
+                settle(160)
+                scrolled("resultats", 3)
+                page("bibliotheque", null, 2, 40, Tab.LIBRARY)
+                page("balados", null, 3, 200, Tab.PODCASTS)
+                page("balado", Screen.Podcast("omfeed:https://ici.radio-canada.ca/ohdio/balados/8367/convictions"), 1, 100)
+                page("radio", null, 1, 60, Tab.RADIO)
+                page("album", Screen.Album(ALBUM), 2, 120)
+                page("artiste", Screen.Artist(ARTIST), 4, 160)
+                page("playlist", Screen.Playlist("PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i"), 1, 120)
+                listOf(
+                    "bib-playlists" to LibrarySection.PLAYLISTS,
+                    "bib-titres" to LibrarySection.SONGS,
+                    "bib-artistes" to LibrarySection.ARTISTS,
+                    "bib-albums" to LibrarySection.ALBUMS,
+                    "bib-favoris" to LibrarySection.LIKED,
+                    "bib-horsligne" to LibrarySection.DOWNLOADS,
+                    "bib-plex" to LibrarySection.PLEX,
+                    "bib-youtube" to LibrarySection.YOUTUBE,
+                    "bib-top" to LibrarySection.TOP,
+                    "bib-historique" to LibrarySection.HISTORY,
+                    "bib-statistiques" to LibrarySection.STATS,
+                    "intelligentes" to LibrarySection.SMART,
+                ).forEach { (name, section) -> page(name, Screen.LibraryList(section), 1, 30) }
+                page("intelligente", Screen.SmartPlaylist("preset_recently_added"))
+                page("intelligente-editeur", Screen.SmartPlaylistEditor(null), 1)
+                page("statistiques", Screen.Stats, 3)
+                page("annee", Screen.YearInMusic, 2, 40)
+                page("compte", Screen.Account, 2)
+                page("nouveautes", Screen.NewReleases, 1, 80)
+                page("humeurs", Screen.Moods, 1, 60)
+                page("reconnaissance", Screen.MusicRecognition)
+                page("reveils", Screen.Alarms)
+                page("reveil-nouveau", Screen.AlarmEditor(null), 2)
+                page("ecoute-partagee", Screen.ListenTogether, 3)
+                page("lastfm-tableau", Screen.LastFmDashboard)
+                page("reglages", Screen.Settings, 3)
+                SettingsPage.entries.forEach { page("r-${it.name.lowercase()}", Screen.SettingsSection(it), 4) }
+                page("r-themes", Screen.Themes, 3)
+                page("r-look", Screen.PlayerLook, 3)
+                page("r-egaliseur", Screen.Equalizer, 2)
+                page("r-sauvegarde", Screen.Backup, 2)
+                page("r-paroles", Screen.LyricsSettings, 3)
+                page("r-discord", Screen.Discord, 4)
+                page("r-sponsorblock", Screen.SponsorBlock, 2)
+                page("menu-album", Screen.Album(ALBUM), 0, 100)
+                runCatching {
+                    onAllNodesWithContentDescription("Plus d'options").onLast().performClick()
+                    settle(30)
+                    shot("menu-chanson-0")
+                    onAllNodes(isRoot()).onFirst().performTouchInput { swipe(Offset(300f, 60f), Offset(300f, 61f), 50) }
+                    settle(30)
+                }.onFailure { println("page menu: $it") }
+                runOnUiThread { player.playQueue(songs, 1, "Album") }
+                page("voiture", Screen.CarMode, 0, 60)
+                page("album-lecture", Screen.Album(ALBUM), 0, 80)
+                runCatching {
+                    onAllNodesWithText(songs[1].title).onLast().performClick()
+                    settle(80)
+                    shot("lecteur-0")
+                    onAllNodesWithContentDescription("File d'attente").onLast().performClick()
+                    settle(40)
+                    scrolled("lecteur-file", 1)
+                }.onFailure { println("page player: $it") }
+            }
+        } finally {
+            File(folder, "texts.txt").writeText(texts.toString())
+        }
+    }
+
+    private fun fillLibrary(
+        library: LibraryStore,
+        songs: List<SongItem>,
+    ) = runBlocking {
+        songs.take(6).forEach(library::toggleLike)
+        YouTube.search("Orelsan", SearchFilter.FILTER_ALBUM).getOrNull()?.items.orEmpty().filterIsInstance<AlbumItem>().take(5).forEach(library::toggleAlbum)
+        YouTube.search("Stromae", SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty().filterIsInstance<ArtistItem>().take(5).forEach {
+            library.toggleArtist(FollowedArtist(it.id, it.title, it.thumbnail))
+        }
+        YouTube.search("Chanson française", SearchFilter.FILTER_COMMUNITY_PLAYLIST).getOrNull()?.items.orEmpty().filterIsInstance<PlaylistItem>().take(5).forEach(library::togglePlaylist)
+    }
+
+    private companion object {
+        const val WIDTH = 393
+        const val HEIGHT = 852
+        const val SAMPLE = 48
+        const val STEP_MS = 50L
+        const val POSITION_MS = 42_000L
+        const val ALBUM = "MPREb_9nqEki4ZDpp"
+        const val ARTIST = "UCedvOgsKFzcK3hA5taf3KoQ"
+    }
+}

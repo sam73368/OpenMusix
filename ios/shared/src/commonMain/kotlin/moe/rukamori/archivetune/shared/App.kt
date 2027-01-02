@@ -154,6 +154,7 @@ fun App(
     plex: PlexStore = remember { PlexStore(platform, InMemoryStorage(), MainScope()) },
     scrobble: ScrobbleStore = remember { ScrobbleStore(platform, InMemoryStorage(), MainScope()) },
     stats: StatsStore = remember { StatsStore(InMemoryStorage()) },
+    navigator: Navigator = remember { Navigator(Tab.entries.firstOrNull { it.name == settings.current.startTab } ?: Tab.HOME) },
 ) {
     setSingletonImageLoaderFactory { context ->
         ImageLoader
@@ -197,7 +198,6 @@ fun App(
         val swipePlayer = player.takeIf { appSettings.swipeToQueue }
         CompositionLocalProvider(LocalDensity provides scaledDensity, LocalSwipePlayer provides swipePlayer) {
         MaterialTheme(colorScheme = animateScheme(colorScheme), typography = remember { appTypography() }, shapes = AppShapes) {
-            val navigator = remember { Navigator(Tab.entries.firstOrNull { it.name == settings.current.startTab } ?: Tab.HOME) }
             var playerExpanded by remember { mutableStateOf(false) }
             var menuSong by remember { mutableStateOf<SongItem?>(null) }
             val bars = remember { BarsState() }
