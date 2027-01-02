@@ -42,11 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.innertube.LIBRARY_ALBUMS_BROWSE_ID
+import moe.rukamori.archivetune.innertube.LIBRARY_ARTISTS_BROWSE_ID
 import moe.rukamori.archivetune.innertube.LIBRARY_PLAYLISTS_BROWSE_ID
 import moe.rukamori.archivetune.innertube.LIKED_SONGS_PLAYLIST_ID
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.libraryAll
 import moe.rukamori.archivetune.innertube.models.AlbumItem
+import moe.rukamori.archivetune.innertube.models.ArtistItem
 import moe.rukamori.archivetune.innertube.models.PlaylistItem
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.shared.account.AccountState
@@ -65,6 +67,8 @@ fun AccountCard() {
     val account = LocalAccount.current
     val state by account.state.collectAsState()
     val message by account.message.collectAsState()
+    val saved by account.saved.collectAsState()
+    val activeCookie by account.activeCookie.collectAsState()
     var showCookieDialog by remember { mutableStateOf(false) }
 
     Surface(
@@ -120,6 +124,30 @@ fun AccountCard() {
                     current.error?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (current.info != null && saved.none { it.cookie == activeCookie }) {
+                            TextButton(onClick = { account.saveCurrent() }) { Text("Enregistrer ce compte") }
+                        }
+                        TextButton(onClick = account::addAnother) { Text("Ajouter un autre compte") }
+                    }
+                }
+            }
+            val others = saved.filterNot { it.cookie == activeCookie }
+            if (others.isNotEmpty()) {
+                Text("Comptes enregistrés", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                others.forEach { other ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { account.switchTo(other) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Thumbnail(other.picture, 36.dp, shape = CircleShape)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(other.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            other.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                        TextButton(onClick = { account.removeSaved(other) }) { Text("Retirer") }
+                    }
                 }
             }
             message?.let {
@@ -173,6 +201,7 @@ private fun CookieDialog(
 @Composable
 fun YouTubeLibrary(navigator: Navigator) {
     val account = LocalAccount.current
+    val activeCookie by account.activeCookie.collectAsState()
     val state by account.state.collectAsState()
     if (state !is AccountState.SignedIn) {
         Text(
@@ -187,9 +216,10 @@ fun YouTubeLibrary(navigator: Navigator) {
     var reloadKey by remember { mutableIntStateOf(0) }
     var playlists by remember { mutableStateOf<List<YTItem>?>(null) }
     var albums by remember { mutableStateOf<List<YTItem>?>(null) }
+    var artists by remember { mutableStateOf<List<YTItem>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(reloadKey) {
+    LaunchedEffect(reloadKey, activeCookie) {
         error = null
         YouTube
             .libraryAll(LIBRARY_PLAYLISTS_BROWSE_ID)
@@ -199,6 +229,7 @@ fun YouTubeLibrary(navigator: Navigator) {
             .libraryAll(LIBRARY_ALBUMS_BROWSE_ID)
             .onSuccess { items -> albums = items.filterIsInstance<AlbumItem>() }
             .onFailure { if (error == null) error = it.message ?: it.toString() }
+        YouTube.libraryAll(LIBRARY_ARTISTS_BROWSE_ID).onSuccess { items -> artists = items.filterIsInstance<ArtistItem>() }
     }
 
     Column {
@@ -241,6 +272,10 @@ fun YouTubeLibrary(navigator: Navigator) {
                             onClick = { navigator.open(item) },
                         )
                     }
+                }
+                if (artists.isNotEmpty()) {
+                    SectionTitle("Artistes")
+                    artists.forEach { item -> YouTubeRow(thumbnail = item.thumbnail, title = item.title, subtitle = item.subtitleText(), onClick = { navigator.open(item) }) }
                 }
                 Spacer(Modifier.height(8.dp))
             }

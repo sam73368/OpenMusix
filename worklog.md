@@ -8322,3 +8322,15 @@ Work Log:
 
 Stage Summary:
 - Deliberately not ported: Android Auto, AOD, TV, Spotify/Deezer/Apple Music/Tidal/Qobuz, Telegram, USB DSP, Liquid Glass styles, local files, BitChord/TikTok/SimpMusic/SpatialFlow players.
+---
+Task ID: ios-player-comparison-30.3
+Agent: main
+Task: Compare the iPhone player, its three-dot menu, queue, lyrics, settings sub-pages and room with Android, option by option
+
+Work Log:
+- Player menu: copy link, equalizer, karaoke, car mode, canvas per song. Queue: swipe to remove with undo, multi selection, add to a playlist. Lyrics: source label, export dialog, blur, preload of the next songs.
+- Alarms: source, shuffle, start position, offline fallback. AiSList filter, hidden library cards, hidden tab names, history threshold.
+- Listen together: room queue, search to suggest or share a song, copy link and code, copy a message.
+
+Stage Summary:
+- Still Android only: AOD, external downloader, other catalogues, haptics and screenshot block, DNS/proxy, connection log and host volume sync of the rooms (an iPhone app cannot set the system volume).

@@ -94,7 +94,7 @@ jobs:
       - name: Draw the pages
         working-directory: ios
         env: { PAGE_PICTURES: "player" }
-        run: ./gradlew --no-daemon --stacktrace :shared:jvmTest --tests '*PagePicturesTest*' -i 2>&1 | grep -vE '^(Skipping|Caching|Build cache|file or dir)' | tail -n 400
+        run: ./gradlew --no-daemon --stacktrace :shared:jvmTest --tests '*PagePicturesTest*' --tests '*AccountStoreTest*' --tests '*AlarmSongsTest*' --tests '*ListenTogether*' --tests '*Lyrics*' --tests '*Player*' --continue -i 2>&1 | grep -vE '^(Skipping|Caching|Build cache|file or dir)' | tail -n 400
       - name: Print pictures
         if: always()
         run: |

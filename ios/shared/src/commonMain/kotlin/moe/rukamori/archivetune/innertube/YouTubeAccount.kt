@@ -26,6 +26,7 @@ import moe.rukamori.archivetune.innertube.pages.LibraryPage
 
 const val LIBRARY_PLAYLISTS_BROWSE_ID = "FEmusic_liked_playlists"
 const val LIBRARY_ALBUMS_BROWSE_ID = "FEmusic_liked_albums"
+const val LIBRARY_ARTISTS_BROWSE_ID = "FEmusic_library_corpus_artists"
 const val LIKED_SONGS_PLAYLIST_ID = "LM"
 
 fun YouTube.signIn(cookie: String?) {
