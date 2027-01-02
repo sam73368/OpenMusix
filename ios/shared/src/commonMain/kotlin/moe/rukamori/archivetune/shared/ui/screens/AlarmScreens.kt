@@ -7,6 +7,21 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import kotlin.time.Clock
+import moe.rukamori.archivetune.shared.ui.OpenMusixPink
+import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
+import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -92,11 +106,9 @@ fun AlarmsScreen(
     LazyColumn(contentPadding = contentPadding) {
         item {
             ScreenHeader(title = "Réveils musicaux", onBack = navigator::back) {
-                if (supported) {
-                    IconButton(onClick = { navigator.push(Screen.AlarmEditor(null)) }) { Icon(AppIcons.Add, contentDescription = "Nouveau réveil") }
-                }
             }
         }
+        item { NextAlarmCard(alarms, supported) { navigator.push(Screen.AlarmEditor(null)) } }
         item {
             Text(
                 if (supported) {
@@ -113,7 +125,7 @@ fun AlarmsScreen(
             item { Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
         }
         if (supported && alarms.isEmpty()) {
-            item { EmptyText("Aucun réveil. Touche + pour en créer un.") }
+            item { EmptyText("Aucun réveil musical pour l'instant. Crées-en un pour te réveiller avec les chansons que tu aimes.") }
         }
         items(alarms, key = { it.id }) { alarm ->
             Row(
@@ -152,6 +164,55 @@ fun AlarmsScreen(
     }
 }
 
+private val AlarmGlow = Brush.linearGradient(listOf(Color(0xFF0B2A33), Color(0xFF10121F), Color(0xFF3A1026)))
+private val AlarmEdge = Brush.linearGradient(listOf(OpenMusixCyan.copy(alpha = 0.7f), OpenMusixPink.copy(alpha = 0.7f)))
+
+@Composable
+private fun NextAlarmCard(
+    alarms: List<MusicAlarm>,
+    supported: Boolean,
+    onNew: () -> Unit,
+) {
+    val now = Clock.System.now().epochSeconds + PodcastLibrary.utcOffsetSec()
+    val next = alarms.filter { it.enabled }.minByOrNull { MusicAlarms.minutesUntil(it, now) }
+    Column(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(AlarmGlow)
+            .border(1.dp, AlarmEdge, RoundedCornerShape(28.dp))
+            .padding(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(AppIcons.Alarm, contentDescription = null, tint = OpenMusixCyan, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Prochain réveil", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        }
+        Text(
+            next?.timeLabel ?: "Aucun réveil prévu",
+            style = if (next == null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        next?.let {
+            Text(
+                "Sonne dans ${MusicAlarms.untilText(MusicAlarms.minutesUntil(it, now))} · ${it.song?.title ?: "Mes favoris au hasard"}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Button(onClick = onNew, enabled = supported, modifier = Modifier.padding(top = 16.dp).fillMaxWidth()) {
+            Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Nouveau réveil")
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditorScreen(
@@ -174,16 +235,25 @@ fun AlarmEditorScreen(
     LazyColumn(contentPadding = contentPadding) {
         item { ScreenHeader(title = if (existing == null) "Nouveau réveil" else "Modifier le réveil", onBack = navigator::back) }
         item {
+            Column(Modifier.padding(16.dp).clip(RoundedCornerShape(28.dp)).background(AlarmGlow).border(1.dp, AlarmEdge, RoundedCornerShape(28.dp))) {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) {
                 TimeInput(state = time)
+            }
+            Text(
+                "Sonne dans ${MusicAlarms.untilText(MusicAlarms.minutesUntil(alarm.copy(hour = time.hour, minute = time.minute), Clock.System.now().epochSeconds + PodcastLibrary.utcOffsetSec()))}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
+            )
             }
         }
         item {
             Column {
             Text("Répéter", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                MusicAlarms.dayLetters.forEachIndexed { index, letter ->
-                    val day = index + 1
+                (listOf(7) + (1..6)).forEach { day ->
+                    val letter = MusicAlarms.dayLetters[day - 1]
                     FilterChip(
                         selected = day in alarm.weekdays,
                         onClick = {
@@ -191,6 +261,11 @@ fun AlarmEditorScreen(
                         },
                         label = { Text(letter) },
                     )
+                }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Une fois" to emptyList(), "En semaine" to (1..5).toList(), "La fin de semaine" to listOf(6, 7), "Tous les jours" to (1..7).toList()).forEach { (label, days) ->
+                    FilterChip(selected = alarm.weekdays == days, onClick = { alarm = alarm.copy(weekdays = days) }, label = { Text(label) })
                 }
             }
             }

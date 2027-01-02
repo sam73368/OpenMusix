@@ -38,6 +38,8 @@ import moe.rukamori.archivetune.shared.automix.AutoMixPlan
 import moe.rukamori.archivetune.shared.library.FollowedArtist
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.listentogether.ListenTogether
+import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
 import moe.rukamori.archivetune.shared.platform.ArtworkPixelsCallback
 import moe.rukamori.archivetune.shared.platform.NoPlatformServices
 import moe.rukamori.archivetune.shared.platform.PlatformServices
@@ -115,6 +117,8 @@ class PagePicturesTest {
     }
 
     private object Platform : PlatformServices by NoPlatformServices {
+        override fun alarmsSupported(): Boolean = true
+
         override fun loadArtworkPixels(
             url: String,
             callback: ArtworkPixelsCallback,
@@ -196,12 +200,18 @@ class PagePicturesTest {
         if (System.getenv("PAGE_PICTURES") == null) return
         AppFont.family = FontFamily(Font(File("../iosApp/iosApp/Fonts/poppins.ttf")))
         val songs = runBlocking { YouTube.album(ALBUM).getOrThrow().songs }
+        val loved =
+            runBlocking {
+                ARTISTS.map { YouTube.search(it, SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().filterIsInstance<SongItem>().take(6) }
+            }
+        val mixed = (0 until 6).flatMap { rank -> loved.mapNotNull { it.getOrNull(rank) } } + songs.take(4)
         val library = LibraryStore(InMemoryStorage())
-        songs.take(8).forEach(library::recordPlay)
-        fillLibrary(library, songs)
+        mixed.take(24).reversed().forEach(library::recordPlay)
+        fillLibrary(library, mixed)
         val stats = StatsStore(InMemoryStorage())
-        songs.forEachIndexed { index, song -> stats.record(song, System.currentTimeMillis() - index * 300_000L, 200_000L) }
+        repeat(160) { index -> stats.record(mixed[index * index % 20], System.currentTimeMillis() - index * 3_700_000L, 200_000L) }
         val player = PlayerController(SilentEngine(), MainScope())
+        ListenTogether.shared = ListenTogether(MainScope(), PlayerLtPlayer(player))
         try {
             SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 30.minutes, Density(2f)).runTest {
                 mainClock.autoAdvance = false
@@ -258,6 +268,9 @@ class PagePicturesTest {
                     onAllNodesWithContentDescription("Plus").onLast().performClick()
                     settle(30)
                     shot("menu-chanson-0")
+                    onAllNodesWithText("Sélectionner plusieurs titres").onLast().performClick()
+                    settle(30)
+                    shot("selection-0")
                     onAllNodes(isRoot()).onFirst().performTouchInput { swipe(Offset(300f, 60f), Offset(300f, 61f), 50) }
                     settle(30)
                 }.onFailure { println("page menu: $it") }
@@ -282,7 +295,7 @@ class PagePicturesTest {
         library: LibraryStore,
         songs: List<SongItem>,
     ) = runBlocking {
-        songs.take(6).forEach(library::toggleLike)
+        songs.take(14).forEach(library::toggleLike)
         YouTube.search("Orelsan", SearchFilter.FILTER_ALBUM).getOrNull()?.items.orEmpty().filterIsInstance<AlbumItem>().take(5).forEach(library::toggleAlbum)
         YouTube.search("Stromae", SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty().filterIsInstance<ArtistItem>().take(5).forEach {
             library.toggleArtist(FollowedArtist(it.id, it.title, it.thumbnail))
@@ -296,6 +309,7 @@ class PagePicturesTest {
         const val SAMPLE = 48
         const val STEP_MS = 50L
         const val POSITION_MS = 42_000L
+        val ARTISTS = listOf("Stromae", "Les Cowboys Fringants", "Cœur de pirate", "Orelsan", "Angèle")
         const val ALBUM = "MPREb_9nqEki4ZDpp"
         const val ARTIST = "UCedvOgsKFzcK3hA5taf3KoQ"
     }

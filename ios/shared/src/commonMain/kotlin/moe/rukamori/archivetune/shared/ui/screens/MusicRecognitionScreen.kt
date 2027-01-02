@@ -7,6 +7,10 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import kotlin.math.sin
+import kotlin.math.cos
+import kotlin.math.PI
+import androidx.compose.foundation.shape.GenericShape
 import moe.rukamori.archivetune.shared.search.YouTubeSearch
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -53,8 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,8 +72,6 @@ import moe.rukamori.archivetune.shared.shazam.RecognitionState
 import moe.rukamori.archivetune.shared.shazam.RecognizedSong
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.Navigator
-import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
-import moe.rukamori.archivetune.shared.ui.OpenMusixPink
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.SectionTitle
 import moe.rukamori.archivetune.shared.ui.Thumbnail
@@ -193,6 +193,20 @@ fun MusicRecognitionScreen(
     }
 }
 
+/** The soft nine-sided cookie of Android's page. */
+private val CookieShape =
+    GenericShape { size, _ ->
+        val steps = 180
+        for (step in 0..steps) {
+            val angle = 2 * PI * step / steps
+            val radius = (0.93 + 0.07 * cos(9 * angle)) / 2
+            val x = size.width * (0.5 + radius * cos(angle)).toFloat()
+            val y = size.height * (0.5 + radius * sin(angle)).toFloat()
+            if (step == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+
 @Composable
 private fun ListenPanel(onListen: () -> Unit) {
     Column(
@@ -201,17 +215,16 @@ private fun ListenPanel(onListen: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
-            modifier =
-                Modifier
-                    .size(168.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(OpenMusixCyan, OpenMusixPink)))
-                    .clickable(onClick = onListen),
+            modifier = Modifier.size(168.dp).clip(CookieShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onListen),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(AppIcons.Mic, contentDescription = "Écouter", tint = Color.White, modifier = Modifier.size(72.dp))
+            Icon(AppIcons.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(56.dp))
         }
-        Text("Touche pour reconnaître la chanson", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Button(onClick = onListen, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp)) {
+            Icon(AppIcons.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Appuyez pour écouter")
+        }
         Text(
             "OpenMusix écoute environ 8 secondes avec le micro, puis te dit quelle chanson joue autour de toi.",
             style = MaterialTheme.typography.bodyMedium,
@@ -244,14 +257,14 @@ private fun ProgressPanel(
                 Modifier
                     .size(168.dp)
                     .scale(pulse)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(OpenMusixCyan, OpenMusixPink))),
+                    .clip(CookieShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             if (animated) {
-                Icon(AppIcons.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(72.dp))
+                Icon(AppIcons.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(56.dp))
             } else {
-                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(64.dp))
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(64.dp))
             }
         }
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

@@ -133,7 +133,7 @@ private val NavLabelMaxSize = 10.5.sp
 private val navItems =
     listOf(
         NavItem(Tab.HOME, "Accueil", AppIcons.Home, AppIcons.HomeFilled),
-        NavItem(Tab.SEARCH, "Recherche", AppIcons.Search, AppIcons.SearchFilled),
+        NavItem(Tab.SEARCH, "Rechercher", AppIcons.Search, AppIcons.SearchFilled),
         NavItem(Tab.LIBRARY, "Bibliothèque", AppIcons.Library, AppIcons.LibraryFilled),
         NavItem(Tab.PODCASTS, "Balados", AppIcons.Podcasts, AppIcons.PodcastsFilled),
         NavItem(Tab.RADIO, "Radio", AppIcons.Radio, AppIcons.RadioFilled),

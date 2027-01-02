@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.ui.CreatePlaylistDialog
+import androidx.compose.foundation.layout.fillMaxWidth
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.library.LibraryStore
 import moe.rukamori.archivetune.shared.ui.songsOf
@@ -81,6 +83,16 @@ fun LibraryScreen(
     val playlistCount = remember(data) { visiblePlaylists(data, null, false).size }
     val playlists = remember(data, tagId) { visiblePlaylists(data, tagId, false).take(SHELF_SIZE) }
     val recent = remember(data.history) { data.history.distinctBy { it.id }.take(SHELF_SIZE) }
+    var creating by remember { mutableStateOf(false) }
+    if (creating) {
+        CreatePlaylistDialog(
+            onCreated = { id ->
+                creating = false
+                navigator.push(Screen.Playlist(id))
+            },
+            onDismiss = { creating = false },
+        )
+    }
     val open: (LibrarySection) -> Unit = { navigator.push(Screen.LibraryList(it)) }
     val play: (List<SavedSong>, Int, String) -> Unit = { songs, index, title ->
         player.playQueue(songs.map { it.toSongItem() }, index, title = title)
@@ -89,6 +101,7 @@ fun LibraryScreen(
 
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
         item(key = "title") {
+            Row(Modifier.fillMaxWidth().padding(end = LibraryGutter - 4.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Bibliothèque",
                 fontSize = 32.sp,
@@ -96,8 +109,11 @@ fun LibraryScreen(
                 letterSpacing = (-0.6).sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = LibraryGutter, end = LibraryGutter, top = 12.dp, bottom = 4.dp),
+                modifier = Modifier.weight(1f).padding(start = LibraryGutter),
             )
+            LibraryRoundButton(AppIcons.Search, "Chercher dans la bibliothèque") { open(LibrarySection.SONGS) }
+            LibraryRoundButton(AppIcons.Add, "Créer une playlist") { creating = true }
+            }
         }
         item(key = "chips") {
             LazyRow(contentPadding = PaddingValues(horizontal = LibraryGutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

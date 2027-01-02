@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.ui.Tab
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -322,7 +324,11 @@ fun StatsScreen(
     contentPadding: PaddingValues,
 ) {
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Mes statistiques", onBack = navigator::back) }
+        item {
+            ScreenHeader(title = "Statistiques", onBack = navigator::back) {
+                IconButton(onClick = { navigator.push(Screen.YearInMusic) }) { Icon(AppIcons.AutoAwesome, contentDescription = "Mon année en musique") }
+            }
+        }
         item { StatsContent(navigator, player) }
     }
 }
@@ -336,6 +342,7 @@ fun NewReleasesScreen(
     val library = LocalLibrary.current
     val stats = LocalStats.current
     var reload by remember { mutableIntStateOf(0) }
+    var kind by remember { mutableStateOf<String?>(null) }
     var content by remember { mutableStateOf(SharedCatalog.newReleases.cachedContent()) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(reload) {
@@ -358,7 +365,13 @@ fun NewReleasesScreen(
         }
     }
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Nouveautés", onBack = navigator::back) }
+        item {
+            ScreenHeader(title = "", onBack = navigator::back) {
+                IconButton(onClick = navigator::goHome) { Icon(AppIcons.Home, contentDescription = "Accueil") }
+                IconButton(onClick = { navigator.selectTab(Tab.SEARCH) }) { Icon(AppIcons.Search, contentDescription = "Rechercher") }
+            }
+        }
+        item { Text("Nouveautés", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         val current = content
         when {
             current == null && error != null -> item { ErrorBox(error!!, onRetry = { reload++ }) }
@@ -370,22 +383,49 @@ fun NewReleasesScreen(
                     modifier = Modifier.padding(32.dp),
                 )
             }
-            else -> releaseSections(current, navigator, player)
+            else -> {
+                item(key = "total") {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ReleaseIcon(AppIcons.LibraryMusic)
+                        Text("Nombre total de publications", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
+                        Text((current.albums.size + current.singles.size + current.eps.size).toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    }
+                }
+                item(key = "kinds") { LibraryPills(listOf(null to "Tous", "Albums" to "Albums", "Singles" to "Singles", "EP" to "EP"), kind) { kind = it } }
+                releaseSections(current, kind, navigator)
+            }
         }
     }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.releaseSections(
     content: NewReleaseContent,
+    kind: String?,
     navigator: Navigator,
-    player: PlayerController,
 ) {
     listOf("Albums" to content.albums, "Singles" to content.singles, "EP" to content.eps).forEach { (title, albums) ->
-        if (albums.isEmpty()) return@forEach
-        item(key = "t-$title") { SectionTitle("$title (${albums.size})") }
+        if (albums.isEmpty() || (kind != null && kind != title)) return@forEach
+        item(key = "t-$title") {
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                ReleaseIcon(if (title == "Singles") AppIcons.MusicNote else AppIcons.Album)
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp))
+                Text(
+                    albums.size.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
         item(key = "r-$title") { ReleaseRow(albums, navigator) }
     }
 }
+
+@Composable
+private fun ReleaseIcon(icon: ImageVector) =
+    Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+    }
 
 @Composable
 private fun ReleaseRow(

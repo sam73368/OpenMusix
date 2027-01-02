@@ -48,6 +48,25 @@ object MusicAlarms {
     val dayShort = listOf("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
     val dayLetters = listOf("L", "M", "M", "J", "V", "S", "D")
 
+    /** Minutes before [alarm] rings; [localNowSec] is the epoch second already shifted to the phone's time zone. */
+    fun minutesUntil(
+        alarm: MusicAlarm,
+        localNowSec: Long,
+    ): Int {
+        val minuteOfDay = (localNowSec.mod(86_400L) / 60L).toInt()
+        val today = (localNowSec.floorDiv(86_400L) + 3).mod(7) + 1
+        val wait = alarm.hour * 60 + alarm.minute - minuteOfDay
+        return (0..7)
+            .filter { ahead -> (ahead > 0 || wait > 0) && (alarm.weekdays.isEmpty() || (today - 1 + ahead) % 7 + 1 in alarm.weekdays) }
+            .minOf { ahead -> ahead * 1_440 + wait }
+    }
+
+    fun untilText(minutes: Int): String {
+        val days = minutes / 1_440
+        val hours = minutes % 1_440 / 60
+        return listOfNotNull("$days j".takeIf { days > 0 }, "$hours h".takeIf { hours > 0 }, "${minutes % 60} min".takeIf { days == 0 }).joinToString(" ")
+    }
+
     fun newId(random: Random = Random.Default): String {
         val bytes = ByteArray(16) { random.nextInt(256).toByte() }
         bytes[6] = ((bytes[6].toInt() and 0x0F) or 0x40).toByte()

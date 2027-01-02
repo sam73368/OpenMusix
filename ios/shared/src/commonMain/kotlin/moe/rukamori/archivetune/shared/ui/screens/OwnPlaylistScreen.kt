@@ -157,6 +157,8 @@ internal fun OwnPlaylistScreen(
         HeroHeader(
             navigator = navigator,
             topInset = topInset,
+            title = playlist?.name,
+            list = listState,
             menu =
                 if (shown == null) {
                     emptyList()

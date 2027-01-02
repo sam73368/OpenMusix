@@ -106,7 +106,9 @@ internal fun PlaylistTools(
                 TextButton(onClick = { tagging = true }) { Text("Étiquettes") }
                 TextButton(onClick = { library.setPlaylistHidden(playlist.id, !hidden) }) { Text(if (hidden) "Ne plus masquer" else "Masquer") }
             }
-            TextButton(onClick = { exportCsv(platform, playlist.title, songs) { message = it } }, enabled = songs.isNotEmpty()) { Text("Exporter en CSV") }
+            if (locked != null || saved) {
+                TextButton(onClick = { exportCsv(platform, playlist.title, songs) { message = it } }, enabled = songs.isNotEmpty()) { Text("Exporter en CSV") }
+            }
         }
         (error ?: message)?.let {
             Text(

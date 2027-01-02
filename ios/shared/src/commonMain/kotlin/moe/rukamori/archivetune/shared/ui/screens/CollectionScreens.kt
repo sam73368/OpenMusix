@@ -136,7 +136,8 @@ fun AlbumScreen(
     val tone = rememberPageTone(artwork)
     val topInset = contentPadding.calculateTopPadding()
     ToneBackground(tone) {
-        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
+        val list = rememberLazyListState()
+        LazyColumn(state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
             if (page == null) item { Spacer(Modifier.height(topInset + 56.dp)) }
             when {
                 error != null -> item { ErrorBox(error, onRetry = retry) }
@@ -183,6 +184,8 @@ fun AlbumScreen(
         HeroHeader(
             navigator = navigator,
             topInset = topInset,
+            title = album?.title,
+            list = list,
             liked = album?.let { loaded -> libraryData.albums.any { it.browseId == loaded.browseId } },
             onLike = { album?.let(library::toggleAlbum) },
             menu =
@@ -391,6 +394,8 @@ fun PlaylistScreen(
         HeroHeader(
             navigator = navigator,
             topInset = topInset,
+            title = playlist?.title,
+            list = listState,
             liked = playlist?.let { loaded -> libraryData.playlists.any { it.id == loaded.id } },
             onLike = { playlist?.let(library::togglePlaylist) },
             menu =
@@ -404,6 +409,7 @@ fun PlaylistScreen(
                         HeroMenuItem(AppIcons.Edit, "Modifier le nom") { renaming = true }.takeIf { playlist.isEditable },
                         HeroMenuItem(AppIcons.Delete, "Supprimer la playlist") { deleting = true }.takeIf { playlist.isEditable },
                         TextSharing.share?.let { share -> HeroMenuItem(AppIcons.Share, "Partager") { share(playlist.shareLink) } },
+                        HeroMenuItem(AppIcons.Download, "Exporter en CSV") { exportCsv(platform, playlist.title, order) { moveError = it } },
                     )
                 },
         )
@@ -442,7 +448,8 @@ fun ArtistScreen(
     val tone = rememberPageTone(page?.artist?.thumbnail)
     val topInset = contentPadding.calculateTopPadding()
     ToneBackground(tone) {
-        LazyColumn(contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
+        val list = rememberLazyListState()
+        LazyColumn(state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
             if (page == null) item { Spacer(Modifier.height(topInset + 56.dp)) }
             when {
                 error != null -> item { ErrorBox(error, onRetry = retry) }
@@ -500,6 +507,8 @@ fun ArtistScreen(
         HeroHeader(
             navigator = navigator,
             topInset = topInset,
+            title = page?.artist?.title,
+            list = list,
             menu =
                 listOfNotNull(
                     page?.artist?.radioEndpoint?.videoId?.let { videoId -> HeroMenuItem(AppIcons.Radio, "Lancer la radio") { playEndpointRadio(player, videoId) } },

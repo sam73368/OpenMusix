@@ -8,65 +8,6 @@ concurrency:
   group: page-shots
   cancel-in-progress: true
 jobs:
-  apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-        with: { submodules: true, fetch-depth: 0 }
-      - uses: actions/cache@v4
-        id: apk
-        with:
-          path: probe.apk
-          key: page-apk-${{ hashFiles('app/src/**', 'app/build.gradle.kts') }}
-      - uses: ./.github/actions/setup-build
-        if: steps.apk.outputs.cache-hit != 'true'
-        with: { variant-key: "page-shots" }
-      - name: Build
-        if: steps.apk.outputs.cache-hit != 'true'
-        shell: bash
-        env: { PULL_REQUEST: "true" }
-        run: |
-          set -o pipefail
-          ./gradlew --console=plain assembleGmsMobileX86_64Debug --warning-mode summary 2>&1 | tee build.log || { grep -E "^e: |What went wrong" -A2 build.log | head -60; exit 1; }
-          cp "$(find app/build/outputs/apk -name '*.apk' | head -n 1)" probe.apk
-      - uses: actions/upload-artifact@v4
-        with: { name: page-apk, path: probe.apk, retention-days: 2 }
-  android:
-    needs: apk
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3]
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
-        with: { name: page-apk }
-      - name: Prepare emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: default
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          emulator-boot-timeout: 900
-          script: |
-            adb install -r -g probe.apk
-            python3 -u scripts/page_shots.py ${{ matrix.shard }} 4
-            adb devices || true
-      - name: Print pictures
-        if: always()
-        run: |
-          set +e; find shots -size -5k -delete
-          for f in shots/*.png; do n=$(basename $f .png); convert $f -resize 540x -quality 74 $n.jpg; echo "B64BEGIN $n"; base64 -w 4000 $n.jpg; echo "B64END"; done
   iphone:
     runs-on: ubuntu-latest
     timeout-minutes: 45

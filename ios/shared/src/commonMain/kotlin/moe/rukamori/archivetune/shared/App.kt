@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared
 
+import moe.rukamori.archivetune.shared.ui.SongMarks
+import moe.rukamori.archivetune.shared.ui.LocalSongMarks
 import moe.rukamori.archivetune.shared.ui.SongSelection
 import moe.rukamori.archivetune.shared.ui.SelectionBar
 import moe.rukamori.archivetune.shared.ui.LocalSongSelection
@@ -223,6 +225,12 @@ fun App(
             var sleepTimer by remember { mutableStateOf(false) }
             var menuNote by remember { mutableStateOf<String?>(null) }
             val selection = remember { SongSelection() }
+            val markedLibrary by LocalLibrary.current.data.collectAsState()
+            val markedDownloads by LocalDownloads.current.songs.collectAsState()
+            val marks =
+                remember(markedLibrary.likedSongs, markedDownloads) {
+                    SongMarks(markedLibrary.likedSongs.mapTo(HashSet()) { it.id }, markedDownloads.mapTo(HashSet()) { it.id })
+                }
             val openSongMenu: (SongItem, List<SongMenuAction>, String?) -> Unit = { song, actions, note ->
                 menuActions = actions
                 menuNote = note
@@ -270,6 +278,7 @@ fun App(
                     CompositionLocalProvider(
                         LocalSongMenu provides { openSongMenu(it, emptyList(), null) },
                         LocalSongSelection provides selection,
+                        LocalSongMarks provides marks,
                         LocalSongMenuWith provides openSongMenu,
                         LocalItemMenu provides { menuItem = it },
                         LocalAddToPlaylist provides { songsToAdd = it },

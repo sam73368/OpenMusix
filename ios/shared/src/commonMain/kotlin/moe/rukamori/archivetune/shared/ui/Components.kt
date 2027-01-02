@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -148,6 +149,14 @@ fun PlayingBars(
     }
 }
 
+/** What the small marks next to a song's artist tell. */
+class SongMarks(
+    val liked: Set<String> = emptySet(),
+    val downloaded: Set<String> = emptySet(),
+)
+
+val LocalSongMarks = compositionLocalOf { SongMarks() }
+
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
     Icon(AppIcons.Explicit, contentDescription = "Explicite", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.size(18.dp).padding(end = 2.dp))
@@ -224,6 +233,9 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val marks = LocalSongMarks.current
+                if (song.id in marks.liked) Icon(AppIcons.Favorite, contentDescription = "Aimé", tint = scheme.primary, modifier = Modifier.padding(end = 4.dp).size(14.dp))
+                if (song.id in marks.downloaded) Icon(AppIcons.DownloadDone, contentDescription = "Téléchargé", tint = second, modifier = Modifier.padding(end = 4.dp).size(14.dp))
                 if (song.explicit) ExplicitBadge()
                 Text(
                     text = listOfNotNull(song.artists.joinToString { it.name }.takeIf { it.isNotBlank() }, views).joinToString(" • "),

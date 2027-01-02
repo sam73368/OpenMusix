@@ -82,6 +82,7 @@ class DownloadStore(
 
     private val pending = ArrayDeque<SongItem>()
     private val running = mutableMapOf<String, SongItem>()
+    private val failed = mutableMapOf<String, SongItem>()
 
     init {
         resumeQueue()
@@ -120,10 +121,15 @@ class DownloadStore(
         storage.set(KEY, json.encodeToString(serializer, list))
     }
 
+    /** The songs on their way, or that failed, with where each one is at in [states]. */
+    fun waiting(states: Map<String, DownloadState>): List<Pair<SongItem, DownloadState>> =
+        (running.values + pending + failed.values).distinctBy { it.id }.mapNotNull { song -> states[song.id]?.let { song to it } }
+
     fun isDownloaded(songId: String): Boolean = _songs.value.any { it.id == songId }
 
     fun download(song: SongItem) {
         if (isDownloaded(song.id) || song.id in running || pending.any { it.id == song.id }) return
+        failed -= song.id
         pending.addLast(song)
         setState(song.id, DownloadState.Queued)
         pump()
@@ -134,6 +140,7 @@ class DownloadStore(
 
     fun delete(songId: String) {
         pending.removeAll { it.id == songId }
+        failed -= songId
         saveQueue()
         setState(songId, null)
         files.deleteDownload(songId)
@@ -179,6 +186,7 @@ class DownloadStore(
             _songs.value = updated
             persist(updated)
         } else {
+            failed[videoId] = song
             setState(videoId, DownloadState.Failed(error))
         }
         pump()

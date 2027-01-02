@@ -63,8 +63,6 @@ import moe.rukamori.archivetune.shared.stats.YearInMusic
 import moe.rukamori.archivetune.shared.stats.formatListeningTime
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
-import moe.rukamori.archivetune.shared.ui.OpenMusixNavy
-import moe.rukamori.archivetune.shared.ui.OpenMusixPink
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.Thumbnail
@@ -202,7 +200,7 @@ private fun RecapFrame(
                 .fillMaxWidth()
                 .aspectRatio(0.62f)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(OpenMusixNavy, Color(0xFF1C2A55), OpenMusixPink.copy(alpha = 0.55f))))
+                .background(Brush.linearGradient(listOf(Color(0xFF2E9DB5), Color(0xFF3E9E5A), Color(0xFFD9569F), Color(0xFF8A6BD1))))
                 .padding(24.dp),
         content = content,
     )
@@ -213,7 +211,7 @@ private fun BigNumber(
     value: String,
     label: String,
 ) {
-    Text(value, color = OpenMusixCyan, fontSize = 40.sp, fontWeight = FontWeight.Black)
+    Text(value, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Black)
     Text(label, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleMedium)
 }
 

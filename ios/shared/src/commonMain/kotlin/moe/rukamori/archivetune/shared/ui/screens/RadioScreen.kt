@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,7 +76,6 @@ import moe.rukamori.archivetune.shared.radio.toFavorite
 import moe.rukamori.archivetune.shared.radio.toSongItem
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.LoadingBox
-import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.currentSongIdState
 
 private val RadioArea.label: String
@@ -177,13 +178,14 @@ fun RadioScreen(
     }
 
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Radio", onBack = null) }
+        item { Spacer(Modifier.height(12.dp)) }
         item {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
                 placeholder = { Text("Nom, fréquence, ville ou style") },
+                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                 trailingIcon =
                     if (query.isNotEmpty()) {
                         { TextButton(onClick = { query = "" }) { Text("Effacer") } }
@@ -234,9 +236,9 @@ fun RadioScreen(
         }
         RadioRegion.entries.filter { it.area == area }.forEach { region ->
             val curated = RadioStations.all.filter { it.region == region }.map { it.toFavorite() }
-            val isOpen = expanded[region] ?: curated.isNotEmpty()
+            val isOpen = expanded[region] == true
             item(key = "region-${region.name}") {
-                RegionHeader(region.nameFr, expanded = isOpen, onClick = { expanded[region] = !isOpen })
+                RegionHeader(region.nameFr, expanded = isOpen, count = curated.size, onClick = { expanded[region] = !isOpen })
             }
             if (isOpen) {
                 items(curated, key = { "${region.name}-${it.mediaId}" }) { row(it) }
@@ -292,6 +294,7 @@ private fun RegionHeader(
     title: String,
     expanded: Boolean,
     onClick: (() -> Unit)?,
+    count: Int = 0,
 ) {
     Row(
         modifier =
@@ -301,9 +304,22 @@ private fun RegionHeader(
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (count > 0) {
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+        Spacer(Modifier.weight(1f))
         if (onClick != null) {
-            Text(if (expanded) "Masquer" else "Afficher", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(
+                AppIcons.ExpandMore,
+                contentDescription = if (expanded) "Masquer" else "Afficher",
+                modifier = Modifier.size(24.dp).rotate(if (expanded) 180f else 0f),
+            )
         }
     }
 }

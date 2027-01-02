@@ -215,7 +215,7 @@ internal fun LibrarySectionHeader(
             modifier = Modifier.weight(1f),
         )
         Text(
-            "Tout voir",
+            "Tout afficher",
             color = MaterialTheme.colorScheme.primary,
             fontSize = 14.sp,
             letterSpacing = 0.sp,
