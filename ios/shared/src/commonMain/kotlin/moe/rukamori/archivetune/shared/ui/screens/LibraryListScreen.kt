@@ -246,6 +246,7 @@ fun LibraryListScreen(
                     items(waiting, key = { "waiting-${it.first.id}" }) { (song, state) ->
                         SongRow(
                             song = song,
+                            isCurrent = song.id == currentId,
                             onClick = { if (state is DownloadState.Failed) downloads.download(song) },
                             note =
                                 when (state) {
