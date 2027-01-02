@@ -72,6 +72,21 @@ data class AppSettings(
     val lookVersion: Int = 0,
     val librarySorts: Map<String, String> = emptyMap(),
     val libraryLists: Set<String> = emptySet(),
+    val hideExplicit: Boolean = false,
+    val contentLanguage: String = "fr",
+    val contentCountry: String = "CA",
+    val recordSearches: Boolean = true,
+    val topLength: Int = 50,
+    val downloadLiked: Boolean = false,
+    val downloadOnWifiOnly: Boolean = false,
+    val noFadeInAlbums: Boolean = true,
+    val lyricsTapToSeek: Boolean = true,
+    val lyricsAutoScroll: Boolean = true,
+    val lyricsSpacing: Float = 1f,
+    val lyricsFirstSource: String = "",
+    val lyricsOffSources: Set<String> = emptySet(),
+    val appLock: Boolean = false,
+    val appLockDelaySeconds: Int = 0,
 )
 
 internal fun AppSettings.withAndroidLook(): AppSettings =
@@ -98,6 +113,10 @@ class SettingsStore(
         )
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
+    init {
+        ContentPreferences.apply(_settings.value)
+    }
+
     val current: AppSettings
         get() = _settings.value
 
@@ -105,6 +124,7 @@ class SettingsStore(
         val updated = change(_settings.value)
         if (updated == _settings.value) return
         _settings.value = updated
+        ContentPreferences.apply(updated)
         storage.set(KEY, json.encodeToString(AppSettings.serializer(), updated))
     }
 

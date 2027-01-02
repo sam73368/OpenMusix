@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.ui
 
+import moe.rukamori.archivetune.shared.library.PlaylistCsv
+import moe.rukamori.archivetune.shared.library.Pin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +57,16 @@ import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 
 val LocalSongMenu = staticCompositionLocalOf<((SongItem) -> Unit)?> { null }
 
+/** An entry that only makes sense on the page that opened the menu, such as "remove from this playlist". */
+class SongMenuAction(
+    val icon: ImageVector,
+    val label: String,
+    val onClick: () -> Unit,
+)
+
+/** Like [LocalSongMenu], with entries of the page itself at the end. */
+val LocalSongMenuWith = staticCompositionLocalOf<((SongItem, List<SongMenuAction>) -> Unit)?> { null }
+
 val LocalSongPlaying = compositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +75,10 @@ fun SongMenuSheet(
     song: SongItem,
     player: PlayerController,
     onOpen: (Screen) -> Unit,
+    onAddToPlaylist: (List<SongItem>) -> Unit,
+    onDetails: (SongItem) -> Unit,
+    onSleepTimer: () -> Unit,
+    actions: List<SongMenuAction> = emptyList(),
     onDismiss: () -> Unit,
 ) {
     val library = LocalLibrary.current
@@ -98,10 +114,12 @@ fun SongMenuSheet(
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp))
             if (!outside) MenuRow(AppIcons.Radio, "Lancer la radio") { run { player.playRadio(song) } }
+            MenuRow(AppIcons.Play, "Commencer une nouvelle file d'attente") { run { player.playQueue(listOf(song), 0) } }
             MenuRow(AppIcons.PlaylistPlay, "Lire ensuite") { run { player.playNext(song) } }
             MenuRow(AppIcons.Queue, "Ajouter à la file d'attente") { run { player.addToQueue(listOf(song)) } }
             if (queued >= 0 && queued != index) MenuRow(AppIcons.Delete, "Retirer de la file d'attente") { run { player.removeFromQueue(queued) } }
             if (!song.id.isRadioMediaId()) {
+                MenuRow(AppIcons.PlaylistAdd, "Ajouter à une playlist") { run { onAddToPlaylist(listOf(song)) } }
                 MenuRow(if (liked) AppIcons.Favorite else AppIcons.FavoriteBorder, if (liked) "Retirer des favoris" else "Ajouter aux favoris") {
                     library.toggleLike(song)
                     if (YouTube.isSignedIn && !outside) scope.launch { YouTube.likeVideo(song.id, !liked) }
@@ -125,12 +143,46 @@ fun SongMenuSheet(
                 song.album?.let { album -> MenuRow(AppIcons.Album, "Voir l'album") { run { onOpen(Screen.Album(album.id)) } } }
                 TextSharing.share?.let { share -> MenuRow(AppIcons.Share, "Partager") { run { share(if (episode) episodeLink(song.id) else song.shareLink) } } }
             }
+            if (!outside) {
+                val rejected = song.id in data.notRecommended
+                MenuRow(AppIcons.Close, if (rejected) "Recommander à nouveau ce titre" else "Ne plus recommander ce titre") { run { library.toggleNotRecommended(song.id) } }
+            }
+            if (!song.id.isRadioMediaId()) {
+                val pinned = data.pins.any { it.id == song.id }
+                MenuRow(if (pinned) AppIcons.BookmarkFilled else AppIcons.Bookmark, if (pinned) "Retirer de l'accès rapide" else "Épingler à l'accès rapide") {
+                    run { Pin.of(song)?.let(library::togglePin) }
+                }
+            }
+            ImageSharing.share?.let { share ->
+                if (song.thumbnail.isNotBlank()) {
+                    MenuRow(AppIcons.Image, "Enregistrer la pochette") {
+                        scope.launch {
+                            albumCover(song.album?.id, song.thumbnail).resizedThumbnail(1200)?.let { GifLoader.still(it) }?.let { share(it, PlaylistCsv.fileName(song.title).removeSuffix(".csv") + ".png") }
+                            onDismiss()
+                        }
+                    }
+                }
+            }
+            if (queue.getOrNull(index)?.id == song.id && !song.id.isRadioMediaId()) {
+                val loop by player.abLoop.collectAsState()
+                val end = loop?.endMs
+                val label =
+                    when {
+                        loop == null -> "Boucle A-B : définir le début (A)"
+                        end == null -> "Boucle A-B : définir la fin (B), A à ${formatDuration(loop?.startMs ?: 0L)}"
+                        else -> "Effacer la boucle A-B (${formatDuration(loop?.startMs ?: 0L)} à ${formatDuration(end)})"
+                    }
+                MenuRow(AppIcons.Repeat, label) { run(player::cycleAbLoop) }
+            }
+            MenuRow(AppIcons.Bedtime, "Minuterie de sommeil") { run(onSleepTimer) }
+            if (!song.id.isRadioMediaId()) MenuRow(AppIcons.Info, "Détails") { run { onDetails(song) } }
+            actions.forEach { action -> MenuRow(action.icon, action.label) { run(action.onClick) } }
         }
     }
 }
 
 @Composable
-private fun MenuRow(
+internal fun MenuRow(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,

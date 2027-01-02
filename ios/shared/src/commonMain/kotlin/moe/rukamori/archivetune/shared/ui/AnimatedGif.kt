@@ -64,6 +64,19 @@ object GifLoader {
         }
     }
 
+    /** A cover at full size, ready to be shared or saved to Photos. */
+    suspend fun still(url: String): ImageBitmap? {
+        val decode = ImageSharing.decode ?: return null
+        return try {
+            val bytes = fetch(url) ?: return null
+            withContext(Dispatchers.Default) { decode(bytes) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            null
+        }
+    }
+
     private suspend fun fetch(url: String): ByteArray? {
         val response = client.get(url)
         if (!response.status.isSuccess()) return null

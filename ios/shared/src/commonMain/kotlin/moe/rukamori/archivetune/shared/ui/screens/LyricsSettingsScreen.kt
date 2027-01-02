@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.lyrics.LyricsSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -87,6 +88,36 @@ fun LyricsSettingsScreen(
                     checked = settings.lyricsTranslate,
                     onChange = { value -> store.update { it.copy(lyricsTranslate = value) } },
                 )
+            }
+        }
+        settingsGroup("Lecture") {
+            row {
+                SwitchRow("Toucher une ligne pour y aller", "Lit la chanson à partir de la ligne touchée.", settings.lyricsTapToSeek) { value -> store.update { it.copy(lyricsTapToSeek = value) } }
+            }
+            row {
+                SwitchRow("Défilement automatique", "Les paroles suivent la chanson.", settings.lyricsAutoScroll) { value -> store.update { it.copy(lyricsAutoScroll = value) } }
+            }
+            row {
+                ChoiceChips("Espacement des lignes", listOf(0.5f to "Serré", 1f to "Normal", 1.6f to "Aéré", 2.2f to "Très aéré"), settings.lyricsSpacing) { value ->
+                    store.update { it.copy(lyricsSpacing = value) }
+                }
+            }
+        }
+        settingsGroup("Fournisseurs") {
+            row {
+                ChoiceRow(
+                    "Fournisseur préféré",
+                    "Demandé avant les autres. Ses paroles sont gardées si elles sont synchronisées.",
+                    listOf("" to "Automatique") + LyricsSource.entries.map { it.name to it.label },
+                    settings.lyricsFirstSource,
+                ) { value -> store.update { it.copy(lyricsFirstSource = value) } }
+            }
+            LyricsSource.entries.forEach { source ->
+                row {
+                    SwitchRow(source.label, "", source.name !in settings.lyricsOffSources) { value ->
+                        store.update { it.copy(lyricsOffSources = if (value) it.lyricsOffSources - source.name else it.lyricsOffSources + source.name) }
+                    }
+                }
             }
         }
         item { SettingsSection("Langue de traduction") }

@@ -47,7 +47,7 @@ fun visiblePlaylists(
     showHidden: Boolean,
 ): List<SavedPlaylist> {
     val tag = data.playlistTags.firstOrNull { it.id == tagId }
-    return data.playlists.filter { playlist ->
+    return data.allPlaylists().filter { playlist ->
         (playlist.id in data.hiddenPlaylists) == (showHidden && data.hiddenPlaylists.isNotEmpty()) &&
             (tag == null || playlist.id in tag.playlistIds)
     }

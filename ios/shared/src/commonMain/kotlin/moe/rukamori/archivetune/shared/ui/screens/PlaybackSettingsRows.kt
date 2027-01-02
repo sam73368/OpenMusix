@@ -65,6 +65,11 @@ internal fun LazyListScope.transitionRows(
     settingsGroup("Lecteur") {
         row { CrossfadeRow(settings.crossfadeSeconds) { value -> store.update { it.copy(crossfadeSeconds = value) } } }
         row {
+            SwitchRow("Pas de fondu dans les albums continus", "Aucun fondu entre les titres d'un même album joués à la suite : ils s'enchaînent déjà.", settings.noFadeInAlbums, AppIcons.Album) { value ->
+                store.update { it.copy(noFadeInAlbums = value) }
+            }
+        }
+        row {
             SwitchRow(
                 "Automix",
                 "Analyse les chansons et les enchaîne comme un DJ, au bon moment. Remplace le fondu et télécharge chaque chanson pour l'analyser.",

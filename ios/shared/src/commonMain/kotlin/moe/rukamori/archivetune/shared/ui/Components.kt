@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.ui
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import moe.rukamori.archivetune.shared.covers.itemCover
 import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.animation.core.LinearEasing
@@ -150,6 +152,7 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
     Icon(AppIcons.Explicit, contentDescription = "Explicite", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.size(18.dp).padding(end = 2.dp))
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
     song: SongItem,
@@ -166,6 +169,8 @@ fun SongRow(
     val menu = LocalSongMenu.current
     val views = rememberViewCountText(song)
     val openMenu = onMore ?: menu?.let { { it(song) } }
+    val rowClick =
+        if (openMenu == null) Modifier.clickable(onClick = onClick) else Modifier.combinedClickable(onLongClickLabel = "Plus", onLongClick = openMenu, onClick = onClick)
     val main = if (isCurrent) scheme.onPrimaryContainer else scheme.onSurface
     val second = if (isCurrent) scheme.onPrimaryContainer.copy(alpha = 0.8f) else scheme.onSurfaceVariant
     Row(
@@ -175,7 +180,7 @@ fun SongRow(
                 .padding(horizontal = 8.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .then(if (isCurrent) Modifier.background(scheme.primaryContainer) else Modifier)
-                .clickable(onClick = onClick)
+                .then(rowClick)
                 .heightIn(min = 72.dp)
                 .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -248,7 +253,7 @@ fun ItemCard(
         modifier =
             modifier
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onClick)
+                .itemClickable(item, onClick)
                 .padding(12.dp)
                 .width(size),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,

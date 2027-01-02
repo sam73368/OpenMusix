@@ -16,9 +16,11 @@ import moe.rukamori.archivetune.innertube.models.MusicShelfRenderer
 import moe.rukamori.archivetune.innertube.models.SectionListRenderer
 import moe.rukamori.archivetune.innertube.models.YTItem
 import moe.rukamori.archivetune.innertube.models.YouTubeClient.Companion.WEB_REMIX
+import moe.rukamori.archivetune.innertube.models.body.Action
 import moe.rukamori.archivetune.innertube.models.getContinuation
 import moe.rukamori.archivetune.innertube.models.response.AccountMenuResponse
 import moe.rukamori.archivetune.innertube.models.response.BrowseResponse
+import moe.rukamori.archivetune.innertube.models.response.CreatePlaylistResponse
 import moe.rukamori.archivetune.innertube.pages.LibraryContinuationPage
 import moe.rukamori.archivetune.innertube.pages.LibraryPage
 
@@ -138,6 +140,41 @@ suspend fun YouTube.moveSongPlaylist(
     runCatching {
         val answer = innerTube.moveSongPlaylist(WEB_REMIX, playlistId.removePrefix("VL"), setVideoId, successorSetVideoId).bodyAsText()
         check("STATUS_FAILED" !in answer) { "The playlist was not changed" }
+    }
+
+private suspend fun YouTube.editPlaylist(
+    playlistId: String,
+    actions: List<Action>,
+) {
+    val answer = innerTube.editPlaylist(WEB_REMIX, playlistId, actions).bodyAsText()
+    check("STATUS_FAILED" !in answer) { "The playlist was not changed" }
+}
+
+suspend fun YouTube.addSongsToPlaylist(
+    playlistId: String,
+    videoIds: List<String>,
+): Result<Unit> = runCatching { videoIds.chunked(50).forEach { batch -> editPlaylist(playlistId, batch.map { Action.AddVideoAction(addedVideoId = it) }) } }
+
+suspend fun YouTube.removeFromPlaylist(
+    playlistId: String,
+    videoId: String,
+    setVideoId: String,
+): Result<Unit> = runCatching { editPlaylist(playlistId, listOf(Action.RemoveVideoAction(setVideoId = setVideoId, removedVideoId = videoId))) }
+
+suspend fun YouTube.renamePlaylist(
+    playlistId: String,
+    name: String,
+): Result<Unit> = runCatching { editPlaylist(playlistId, listOf(Action.RenamePlaylistAction(playlistName = name))) }
+
+suspend fun YouTube.createPlaylist(
+    title: String,
+    videoIds: List<String> = emptyList(),
+): Result<String> = runCatching { innerTube.createPlaylist(WEB_REMIX, title, videoIds).body<CreatePlaylistResponse>().playlistId }
+
+suspend fun YouTube.deletePlaylist(playlistId: String): Result<Unit> =
+    runCatching {
+        innerTube.deletePlaylist(WEB_REMIX, playlistId)
+        Unit
     }
 
 suspend fun YouTube.viewCount(videoId: String): Result<Long?> = runCatching { innerTube.viewCount(videoId) }

@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.player
 
+import moe.rukamori.archivetune.shared.settings.ContentPreferences
 import moe.rukamori.archivetune.shared.automix.AutoMixPlan
 import moe.rukamori.archivetune.shared.automix.AutoMixStyle
 import moe.rukamori.archivetune.shared.covers.CoverStore
@@ -41,7 +42,18 @@ data class PlayerOptions(
     val permanentShuffle: Boolean = false,
     val autoMix: Boolean = false,
     val smartShuffleEvery: Int = 0,
+    val noFadeInAlbums: Boolean = false,
 )
+
+/** A part of the song played over and over; [endMs] is null while only its start is chosen. */
+data class AbLoop(
+    val startMs: Long,
+    val endMs: Long? = null,
+) {
+    companion object {
+        const val SHORTEST_MS = 1_000L
+    }
+}
 
 /**
  * Queue logic shared with every platform; the actual audio goes through [AudioEngine].
@@ -60,6 +72,7 @@ class PlayerController(
     private val mixPlan: (current: SongItem, upcoming: SongItem, durationMs: Long) -> AutoMixPlan? = { _, _, _ -> null },
     private val podcasts: PodcastMemory? = null,
     private val retryOutside: (songId: String, started: Boolean) -> Boolean = { _, _ -> false },
+    private val rejected: () -> Set<String> = { emptySet() },
     private val similarSongs: suspend (String) -> List<SongItem> = { id -> YouTube.next(WatchEndpoint(videoId = id)).getOrNull()?.items.orEmpty() },
 ) : AudioEngineListener {
     private val _queue = MutableStateFlow<List<SongItem>>(emptyList())
@@ -104,6 +117,9 @@ class PlayerController(
 
     private val _repeatMode = MutableStateFlow(RepeatMode.OFF)
     val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
+
+    private val _abLoop = MutableStateFlow<AbLoop?>(null)
+    val abLoop: StateFlow<AbLoop?> = _abLoop.asStateFlow()
 
     private var musicSpeed = 1f
     private var activeUntilMs = 0L
@@ -184,6 +200,7 @@ class PlayerController(
         _positionMs.value = 0L
         _durationMs.value = (song.duration ?: 0) * 1000L
         _error.value = null
+        _abLoop.value = null
         loadGeneration++
         restoredPositionMs = null
         preloadedId = null
@@ -260,6 +277,19 @@ class PlayerController(
             }
             engine.load(station.toPlayerTrack().copy(streamUrl = url, durationMs = 0L), autoplay = true)
         }
+    }
+
+    /** Marks the start of the loop, then its end, then removes it, like Android's A-B button. */
+    fun cycleAbLoop() {
+        val now = _positionMs.value
+        val loop = _abLoop.value
+        _abLoop.value =
+            when {
+                loop == null -> AbLoop(now)
+                loop.endMs != null -> null
+                now - loop.startMs < AbLoop.SHORTEST_MS -> AbLoop(now)
+                else -> loop.copy(endMs = now)
+            }
     }
 
     fun setSleepTimer(minutes: Int) {
@@ -423,6 +453,11 @@ class PlayerController(
         updateNavigation()
     }
 
+    /** A whole album or playlist, right after the song being played and in its own order. */
+    fun playAllNext(songs: List<SongItem>) {
+        if (_queue.value.isEmpty()) playQueue(songs, 0) else songs.asReversed().forEach(::playNext)
+    }
+
     fun addToQueue(songs: List<SongItem>) {
         if (_queue.value.isEmpty()) {
             playQueue(songs)
@@ -483,8 +518,8 @@ class PlayerController(
             scope.launch {
                 val result = YouTube.next(WatchEndpoint(videoId = seed.id))
                 result.onSuccess { next ->
-                    val known = _queue.value.mapTo(HashSet()) { it.id }
-                    val newSongs = next.items.filter { known.add(it.id) }
+                    val known = _queue.value.mapTo(HashSet()) { it.id }.apply { addAll(rejected()) }
+                    val newSongs = ContentPreferences.allowed(next.items).filter { known.add(it.id) }
                     if (newSongs.isNotEmpty()) {
                         _queue.value = _queue.value + newSongs
                         updateNavigation()
@@ -525,6 +560,11 @@ class PlayerController(
         val announced = announcedLengthMs(durationMs)
         _positionMs.value = if (announced != null) positionMs.coerceAtMost(announced) else positionMs
         if (durationMs > 0) _durationMs.value = announced ?: durationMs
+        val loop = _abLoop.value
+        if (loop?.endMs != null && positionMs >= loop.endMs) {
+            seekTo(loop.startMs)
+            return
+        }
         if (announced != null && positionMs >= announced && _isPlaying.value && endedGeneration != loadGeneration) {
             endedGeneration = loadGeneration
             if (!hasFollowUp()) engine.pause()
@@ -556,8 +596,10 @@ class PlayerController(
         val remaining = length - positionMs
         if (length <= 0 || remaining <= 0) return
         val settings = options()
-        val fadeMs = settings.crossfadeSeconds * 1000L
-        if (settings.autoMix) {
+        // The songs of an album played in order already follow each other.
+        val sameAlbum = settings.noFadeInAlbums && !shuffled && current.album != null && current.album?.id == upcoming.album?.id
+        val fadeMs = if (sameAlbum) 0L else settings.crossfadeSeconds * 1000L
+        if (settings.autoMix && !sameAlbum) {
             mix(current, upcoming, positionMs, length)
             return
         }
@@ -628,8 +670,8 @@ class PlayerController(
             scope.launch {
                 val found = similarSongs(seed)
                 if (!shuffled || currentSong?.id != seed) return@launch
-                val known = _queue.value.mapTo(HashSet()) { it.id } + _smartPicks.value
-                val pick = found.filter { it.id !in known }.take(SMART_CANDIDATES).randomOrNull() ?: return@launch
+                val known = _queue.value.mapTo(HashSet()) { it.id } + _smartPicks.value + rejected()
+                val pick = ContentPreferences.allowed(found).filter { it.id !in known }.take(SMART_CANDIDATES).randomOrNull() ?: return@launch
                 _smartPicks.value += pick.id
                 playNext(pick)
             }

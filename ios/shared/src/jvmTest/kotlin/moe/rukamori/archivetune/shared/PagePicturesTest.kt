@@ -255,7 +255,7 @@ class PagePicturesTest {
                 page("r-sponsorblock", Screen.SponsorBlock, 2)
                 page("menu-album", Screen.Album(ALBUM), 0, 100)
                 runCatching {
-                    onAllNodesWithContentDescription("Plus d'options").onLast().performClick()
+                    onAllNodesWithContentDescription("Plus").onLast().performClick()
                     settle(30)
                     shot("menu-chanson-0")
                     onAllNodes(isRoot()).onFirst().performTouchInput { swipe(Offset(300f, 60f), Offset(300f, 61f), 50) }

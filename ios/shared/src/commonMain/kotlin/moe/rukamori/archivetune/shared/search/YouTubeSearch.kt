@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.search
 
+import moe.rukamori.archivetune.shared.settings.ContentPreferences
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -41,12 +42,12 @@ object YouTubeSearch {
     ): Result<SearchResult> =
         traffic.run("s|${scope()}|${filter.value}|${normalized(query)}", priority, keep = { it.items.isNotEmpty() }) {
             YouTube.search(query, filter)
-        }
+        }.map { it.copy(items = ContentPreferences.allowed(it.items)) }
 
     suspend fun searchSummary(query: String): Result<SearchSummaryPage> =
         traffic.run("t|${scope()}|${normalized(query)}", SearchPriority.USER, keep = { it.summaries.isNotEmpty() }) {
             YouTube.searchSummary(query)
-        }
+        }.map { page -> page.copy(summaries = page.summaries.map { it.copy(items = ContentPreferences.allowed(it.items)) }) }
 
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions> =
         traffic.runUnmetered(

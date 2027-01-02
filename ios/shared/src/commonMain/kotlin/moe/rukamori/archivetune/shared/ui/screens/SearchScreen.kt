@@ -372,7 +372,7 @@ fun SearchScreen(
         query = q
         submitted = q
         live = LiveSuggestions()
-        library.recordSearch(q)
+        if (settings.recordSearches) library.recordSearch(q)
         focusManager.clearFocus()
     }
 

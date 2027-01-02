@@ -110,6 +110,9 @@ data class LibraryData(
     val searches: List<String> = emptyList(),
     val hiddenPlaylists: List<String> = emptyList(),
     val playlistTags: List<PlaylistTag> = emptyList(),
+    val ownPlaylists: List<OwnPlaylist> = emptyList(),
+    val pins: List<Pin> = emptyList(),
+    val notRecommended: List<String> = emptyList(),
 )
 
 @Serializable
@@ -158,6 +161,7 @@ fun PlaylistItem.toSaved(): SavedPlaylist =
 
 class LibraryStore(
     private val storage: KeyValueStorage,
+    private val onLiked: (SongItem) -> Unit = {},
 ) {
     private val json =
         Json {
@@ -181,7 +185,13 @@ class LibraryStore(
 
     fun isLiked(songId: String): Boolean = _data.value.likedSongs.any { it.id == songId }
 
-    fun toggleLike(song: SongItem) =
+    fun toggleLike(song: SongItem) {
+        val added = !isLiked(song.id)
+        changeLike(song)
+        if (added) onLiked(song)
+    }
+
+    private fun changeLike(song: SongItem) =
         update { data ->
             if (data.likedSongs.any { it.id == song.id }) {
                 data.copy(likedSongs = data.likedSongs.filterNot { it.id == song.id })
@@ -262,11 +272,99 @@ class LibraryStore(
         )
     }
 
+    fun ownPlaylist(id: String): OwnPlaylist? = _data.value.ownPlaylists.firstOrNull { it.id == id }
+
+    fun createOwnPlaylist(
+        name: String,
+        songs: List<SongItem> = emptyList(),
+    ): String? {
+        val cleaned = name.trim().take(OwnPlaylist.MAX_NAME)
+        if (cleaned.isEmpty()) return null
+        val now = Clock.System.now().toEpochMilliseconds()
+        val taken = _data.value.ownPlaylists.mapTo(HashSet()) { it.id }
+        var number = now
+        while (OwnPlaylist.PREFIX + number in taken) number++
+        val playlist = OwnPlaylist(OwnPlaylist.PREFIX + number, cleaned, songs.map { it.toSaved().copy(addedAt = now) }, now, now)
+        update { data -> data.copy(ownPlaylists = listOf(playlist) + data.ownPlaylists) }
+        return playlist.id
+    }
+
+    private fun updateOwn(
+        id: String,
+        change: (OwnPlaylist) -> OwnPlaylist,
+    ) = update { data ->
+        val now = Clock.System.now().toEpochMilliseconds()
+        data.copy(ownPlaylists = data.ownPlaylists.map { if (it.id == id) change(it).copy(updatedAt = now) else it })
+    }
+
+    fun renameOwnPlaylist(
+        id: String,
+        name: String,
+    ) {
+        val cleaned = name.trim().take(OwnPlaylist.MAX_NAME)
+        if (cleaned.isNotEmpty()) updateOwn(id) { it.copy(name = cleaned) }
+    }
+
+    fun deleteOwnPlaylist(id: String) =
+        update { data ->
+            data.copy(
+                ownPlaylists = data.ownPlaylists.filterNot { it.id == id },
+                hiddenPlaylists = data.hiddenPlaylists - id,
+                playlistTags = data.playlistTags.map { it.copy(playlistIds = it.playlistIds - id) },
+                pins = data.pins.filterNot { it.id == id },
+            )
+        }
+
+    fun addToOwnPlaylist(
+        id: String,
+        songs: List<SongItem>,
+    ) {
+        val now = Clock.System.now().toEpochMilliseconds()
+        if (songs.isNotEmpty()) updateOwn(id) { playlist -> playlist.copy(songs = playlist.songs + songs.map { it.toSaved().copy(addedAt = now) }) }
+    }
+
+    fun removeFromOwnPlaylist(
+        id: String,
+        index: Int,
+        songId: String,
+    ) {
+        if (ownPlaylist(id)?.songs?.getOrNull(index)?.id != songId) return
+        updateOwn(id) { playlist -> playlist.copy(songs = playlist.songs.filterIndexed { at, _ -> at != index }) }
+    }
+
+    fun moveInOwnPlaylist(
+        id: String,
+        from: Int,
+        to: Int,
+    ) {
+        val size = ownPlaylist(id)?.songs?.size ?: return
+        if (from == to || from !in 0 until size || to !in 0 until size) return
+        updateOwn(id) { playlist -> playlist.copy(songs = playlist.songs.toMutableList().apply { add(to, removeAt(from)) }) }
+    }
+
+    fun isPinned(id: String): Boolean = _data.value.pins.any { it.id == id }
+
+    /** Android keeps 25 pins at most. */
+    fun togglePin(pin: Pin) =
+        update { data ->
+            data.copy(pins = if (data.pins.any { it.id == pin.id }) data.pins.filterNot { it.id == pin.id } else (data.pins + pin).take(Pin.MAX))
+        }
+
+    fun toggleNotRecommended(songId: String) =
+        update { data ->
+            data.copy(notRecommended = if (songId in data.notRecommended) data.notRecommended - songId else data.notRecommended + songId)
+        }
+
     fun recordPlay(song: SongItem) =
         update { data ->
             val saved = song.toSaved().copy(addedAt = Clock.System.now().toEpochMilliseconds())
             data.copy(history = (listOf(saved) + data.history.filterNot { it.id == song.id }).take(HISTORY_LIMIT))
         }
+
+    fun removeFromHistory(
+        songId: String,
+        addedAt: Long,
+    ) = update { data -> data.copy(history = data.history.filterNot { it.id == songId && it.addedAt == addedAt }) }
 
     fun clearHistory() = update { it.copy(history = emptyList()) }
 

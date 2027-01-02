@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import LocalAuthentication
 import Network
 import Shared
 import UIKit
@@ -13,10 +14,14 @@ import UIKit
 /// iOS side of the shared `PlatformServices`.
 final class PlatformServicesImpl: NSObject, PlatformServices {
     private let networkMonitor = NWPathMonitor()
+    private var lastLeftAt: Int64 = 0
 
     override init() {
         super.init()
         networkMonitor.start(queue: DispatchQueue(label: "openmusix.network"))
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.lastLeftAt = Int64(Date().timeIntervalSince1970 * 1000)
+        }
     }
 
     func isMeteredNetwork() -> Bool {
@@ -184,6 +189,24 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
 
     func cancelRoomNotifications(idPrefix: String) {
         RoomNotifications.shared.cancel(prefix: idPrefix)
+    }
+
+    func authenticateOwner(reason: String, callback: AuthenticationCallback) {
+        let context = LAContext()
+        var problem: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) else {
+            callback.onResult(error: "Configure un code sur l'iPhone pour utiliser le verrou.")
+            return
+        }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+            DispatchQueue.main.async {
+                callback.onResult(error: success ? nil : "Déverrouillage annulé.")
+            }
+        }
+    }
+
+    func lastLeftAtMs() -> Int64 {
+        lastLeftAt
     }
 
     func isInForeground() -> Bool {

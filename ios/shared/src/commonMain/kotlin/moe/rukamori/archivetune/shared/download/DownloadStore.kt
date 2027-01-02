@@ -69,6 +69,7 @@ class DownloadStore(
     private val files: SongFiles,
     private val storage: KeyValueStorage,
     private val maxParallel: Int = 2,
+    private val mayStart: () -> Boolean = { true },
 ) : DownloadCallback {
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(SavedSong.serializer())
@@ -145,7 +146,13 @@ class DownloadStore(
 
     fun deleteAll() = _songs.value.map { it.id }.forEach(::delete)
 
+    /** Starts what waited for Wi-Fi. */
+    fun retryWaiting() {
+        if (pending.isNotEmpty() && running.size < maxParallel) pump()
+    }
+
     private fun pump() {
+        if (!mayStart()) return
         while (running.size < maxParallel && pending.isNotEmpty()) {
             val song = pending.removeFirst()
             running[song.id] = song

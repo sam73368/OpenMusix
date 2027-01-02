@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.settings.ContentPreferences
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,6 +71,7 @@ fun HomeScreen(
     val account by LocalAccount.current.state.collectAsState()
     val name = (account as? AccountState.SignedIn)?.info?.name?.substringBefore(' ')
     val libraryData by LocalLibrary.current.data.collectAsState()
+    val pins = remember(libraryData.pins) { libraryData.pins.mapNotNull { it.toItem() } }
     val statsData by LocalStats.current.data.collectAsState()
     val currentId = player.currentSongIdState()
     val recent = remember(libraryData.history) { libraryData.history.filterNot { it.id.isRadioMediaId() }.take(RECENT_COUNT).map { it.toSongItem() } }
@@ -82,12 +84,15 @@ fun HomeScreen(
             item(key = "welcome") { HomeWelcome(name) }
             if (recent.isNotEmpty()) item(key = "recent") { RecentShelf(recent, currentId) { player.playRadio(it) } }
             if (keep.isNotEmpty()) item(key = "keep") { HomeShelf("Continuez à écouter", keep, currentId) { navigator.open(it) } }
+            if (pins.isNotEmpty()) {
+                item(key = "quick") { HomeShelf("Accès rapide", pins, currentId) { item -> if (!navigator.open(item)) player.playItem(item, pins) } }
+            }
             when {
                 error != null -> item { ErrorBox(error!!, onRetry = { reloadKey++ }) }
                 page == null -> item { LoadingBox() }
                 else ->
                     itemsIndexed(if (minimal) page!!.sections.filter { it.title.contains("en direct", ignoreCase = true) } else page!!.sections, key = { index, _ -> "shelf-$index" }) { _, section ->
-                        HomeShelf(section.title, section.items.distinctBy { it.id }, currentId) { item ->
+                        HomeShelf(section.title, ContentPreferences.allowed(section.items).distinctBy { it.id }.filterNot { it.id in libraryData.notRecommended }, currentId) { item ->
                             if (!navigator.open(item)) player.playItem(item, section.items)
                         }
                     }

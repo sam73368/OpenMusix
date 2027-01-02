@@ -39,6 +39,7 @@ targets:
           - audio
         ITSAppUsesNonExemptEncryption: false
         NSAlarmKitUsageDescription: OpenMusix crée les réveils musicaux que tu programmes dans l'app.
+        NSFaceIDUsageDescription: OpenMusix utilise Face ID pour déverrouiller l'app quand tu actives le verrou.
         NSMicrophoneUsageDescription: OpenMusix écoute quelques secondes autour de toi pour reconnaître la chanson qui joue.
         NSSupportsLiveActivities: true
         NSAppTransportSecurity:

@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.platform.authenticate
+import moe.rukamori.archivetune.shared.settings.ContentPreferences
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -48,6 +50,7 @@ fun SettingsPageScreen(
     val scrobble by LocalScrobble.current.settings.collectAsState()
     val uriHandler = LocalUriHandler.current
     var confirmDeleteDownloads by remember { mutableStateOf(false) }
+    var lockMessage by remember { mutableStateOf<String?>(null) }
     var confirmClearHistory by remember { mutableStateOf(false) }
 
     SettingsLayout(page.title, navigator::back, contentPadding) {
@@ -130,7 +133,29 @@ fun SettingsPageScreen(
                 }
             SettingsPage.QUEUE -> queueRows(settings, settingsStore)
             SettingsPage.PLAYBACK_MISC -> playbackMiscRows(settings, settingsStore, navigator)
-            SettingsPage.CONTENT ->
+            SettingsPage.CONTENT -> {
+                settingsGroup("Contenu") {
+                    row {
+                        ChoiceRow("Langue du contenu", "Langue des titres de sections et des descriptions.", ContentPreferences.languages, settings.contentLanguage, AppIcons.Language) { value ->
+                            settingsStore.update { it.copy(contentLanguage = value) }
+                        }
+                    }
+                    row {
+                        ChoiceRow("Pays du contenu", "Change l'accueil et les classements. Rouvre l'accueil pour voir le résultat.", ContentPreferences.countries, settings.contentCountry, AppIcons.Place) { value ->
+                            settingsStore.update { it.copy(contentCountry = value) }
+                        }
+                    }
+                    row {
+                        SwitchRow("Masquer le contenu explicite", "Retire les titres explicites de l'accueil, de la recherche, des artistes et de la radio.", settings.hideExplicit, AppIcons.Explicit) { value ->
+                            settingsStore.update { it.copy(hideExplicit = value) }
+                        }
+                    }
+                    row {
+                        ChoiceRow("Longueur de la liste Mon top", "", listOf(25, 50, 100, 200).map { it to "$it titres" }, settings.topLength, AppIcons.TrendingUp) { value ->
+                            settingsStore.update { it.copy(topLength = value) }
+                        }
+                    }
+                }
                 settingsGroup("Recherche") {
                     row {
                         SwitchRow(
@@ -142,7 +167,8 @@ fun SettingsPageScreen(
                     }
                     row { ActionRow("Effacer les recherches récentes", "Vide la liste sous la barre de recherche.", icon = AppIcons.Delete) { library.clearSearches() } }
                 }
-            SettingsPage.BEHAVIOR ->
+            }
+            SettingsPage.BEHAVIOR -> {
                 settingsGroup("Historique d'écoute") {
                     row {
                         SwitchRow(
@@ -154,6 +180,31 @@ fun SettingsPageScreen(
                     }
                     row { ActionRow("Effacer l'historique", "Vide la liste des chansons écoutées.", icon = AppIcons.Delete) { confirmClearHistory = true } }
                 }
+                settingsGroup("Historique de recherche") {
+                    row {
+                        SwitchRow("Garder l'historique de recherche", "Les recherches récentes s'affichent sous la barre de recherche.", settings.recordSearches, AppIcons.Search) { value ->
+                            settingsStore.update { it.copy(recordSearches = value) }
+                        }
+                    }
+                }
+                settingsGroup("Verrou de l'application") {
+                    row {
+                        SwitchRow("Verrou de l'application", lockMessage ?: "Demander Face ID, Touch ID ou le code de l'iPhone à l'ouverture.", settings.appLock, AppIcons.Lock) { value ->
+                            platform.authenticate("Protéger OpenMusix") { error ->
+                                lockMessage = error
+                                if (error == null) settingsStore.update { it.copy(appLock = value) }
+                            }
+                        }
+                    }
+                    if (settings.appLock) {
+                        row {
+                            ChoiceRow("Délai de verrouillage", "Temps passé hors de l'app avant de redemander le déverrouillage.", lockDelays, settings.appLockDelaySeconds, AppIcons.Timer) { value ->
+                                settingsStore.update { it.copy(appLockDelaySeconds = value) }
+                            }
+                        }
+                    }
+                }
+            }
             SettingsPage.INTEGRATION -> {
                 settingsGroup("Général") {
                     row { ActionRow("Discord", "Affiche ce que tu écoutes sur ton profil.", icon = AppIcons.Discord) { navigator.push(Screen.Discord) } }
@@ -166,6 +217,16 @@ fun SettingsPageScreen(
             SettingsPage.STORAGE -> item { StorageSettings { confirmDeleteDownloads = true } }
             SettingsPage.DOWNLOADS ->
                 settingsGroup("Titres téléchargés") {
+                    row {
+                        SwitchRow("Télécharger les titres aimés", "Chaque chanson ajoutée aux favoris est téléchargée.", settings.downloadLiked, AppIcons.Favorite) { value ->
+                            settingsStore.update { it.copy(downloadLiked = value) }
+                        }
+                    }
+                    row {
+                        SwitchRow("Seulement en Wi-Fi", "Sur données mobiles, les téléchargements attendent le Wi-Fi.", settings.downloadOnWifiOnly, AppIcons.Network) { value ->
+                            settingsStore.update { it.copy(downloadOnWifiOnly = value) }
+                        }
+                    }
                     row {
                         ActionRow(
                             title = "Supprimer tous les téléchargements",
@@ -184,6 +245,9 @@ fun SettingsPageScreen(
                 settingsGroup("Application") {
                     row { InfoRow("Version", platform.appVersion(), AppIcons.Info) }
                     row { ActionRow("Ouvrir SideStore", "Pour actualiser la signature ou installer une mise à jour.", icon = AppIcons.Refresh) { platform.openSideStore() } }
+                }
+                settingsGroup("Nouveautés") {
+                    row { ActionRow("Notes de version", "Ce qui a changé dans chaque version.", icon = AppIcons.Newspaper) { navigator.push(Screen.ReleaseNotes) } }
                 }
                 item { SigningInfoCard(signingStatus, platform) }
             }
@@ -231,6 +295,8 @@ fun SettingsPageScreen(
         )
     }
 }
+
+private val lockDelays = listOf(0 to "Immédiatement", 30 to "Après 30 secondes", 60 to "Après 1 min", 300 to "Après 5 min", 900 to "Après 15 min")
 
 @Composable
 private fun ConfirmDialog(

@@ -7,6 +7,15 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.innertube.renamePlaylist
+import moe.rukamori.archivetune.innertube.removeFromPlaylist
+import moe.rukamori.archivetune.innertube.deletePlaylist
+import moe.rukamori.archivetune.shared.ui.SongMenuAction
+import moe.rukamori.archivetune.shared.ui.LocalSongMenuWith
+import moe.rukamori.archivetune.shared.ui.LocalAddToPlaylist
+import moe.rukamori.archivetune.shared.library.Pin
+import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.library.LibraryData
 import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -102,6 +111,7 @@ fun AlbumScreen(
 ) {
     val (page, error, retry) = rememberLoad<AlbumPage>(screen.browseId) { YouTube.album(screen.browseId) }
     val currentId = player.currentSongIdState()
+    val addToPlaylist = LocalAddToPlaylist.current
     val library = LocalLibrary.current
     val libraryData by library.data.collectAsState()
     val downloads = LocalDownloads.current
@@ -181,6 +191,8 @@ fun AlbumScreen(
                 } else {
                     listOfNotNull(
                         HeroMenuItem(AppIcons.Queue, "Ajouter à la file d'attente") { player.addToQueue(page?.songs.orEmpty()) },
+                        addToPlaylist?.let { add -> HeroMenuItem(AppIcons.PlaylistAdd, "Ajouter à une playlist") { add(page?.songs.orEmpty()) } },
+                        pinMenuItem(album, libraryData, library),
                         HeroMenuItem(AppIcons.Image, "Changer la pochette") {
                             navigator.push(
                                 Screen.CoverPicker(
@@ -218,6 +230,18 @@ internal fun withoutRepeats(
         }
 }
 
+private fun pinMenuItem(
+    item: YTItem,
+    data: LibraryData,
+    library: LibraryStore,
+): HeroMenuItem? {
+    val pin = Pin.of(item) ?: return null
+    val pinned = data.pins.any { it.id == pin.id }
+    return HeroMenuItem(if (pinned) AppIcons.BookmarkFilled else AppIcons.Bookmark, if (pinned) "Retirer de l'accès rapide" else "Épingler à l'accès rapide") {
+        library.togglePin(pin)
+    }
+}
+
 @Composable
 fun PlaylistScreen(
     screen: Screen.Playlist,
@@ -252,6 +276,51 @@ fun PlaylistScreen(
                     order = data?.second.orEmpty()
                     retry()
                 }
+        }
+    }
+    val scope = rememberCoroutineScope()
+    val addToPlaylist = LocalAddToPlaylist.current
+    val songMenu = LocalSongMenuWith.current
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val remove: (SongItem, String) -> Unit = { song, entry ->
+        moveError = null
+        val before = order
+        order = order.filterNot { it.setVideoId == entry }
+        scope.launch {
+            YouTube.removeFromPlaylist(screen.playlistId, song.id, entry).onFailure {
+                moveError = "La chanson n'a pas été retirée sur YouTube Music."
+                order = before
+            }
+        }
+    }
+    data?.first?.playlist?.let { playlist ->
+        if (renaming) {
+            RenamePlaylistDialog(
+                playlist.title,
+                onRename = { name ->
+                    scope.launch {
+                        YouTube.renamePlaylist(playlist.id, name).onSuccess { retry() }.onFailure { moveError = "Le nom n'a pas été changé sur YouTube Music." }
+                    }
+                },
+                onDismiss = { renaming = false },
+            )
+        }
+        if (deleting) {
+            DeletePlaylistDialog(
+                playlist.title,
+                onDelete = {
+                    scope.launch {
+                        YouTube
+                            .deletePlaylist(playlist.id)
+                            .onSuccess {
+                                if (library.isPlaylistSaved(playlist.id)) library.togglePlaylist(playlist)
+                                navigator.back()
+                            }.onFailure { moveError = "La playlist n'a pas été supprimée sur YouTube Music." }
+                    }
+                },
+                onDismiss = { deleting = false },
+            )
         }
     }
     val topInset = contentPadding.calculateTopPadding()
@@ -304,6 +373,12 @@ fun PlaylistScreen(
                                     song = row.song,
                                     isCurrent = currentId == row.song.id,
                                     onClick = { player.playQueue(songs, index, title = playlist.title) },
+                                    onMore =
+                                        row.song.setVideoId?.takeIf { playlist.isEditable }?.let { entry ->
+                                            songMenu?.let { open ->
+                                                { open(row.song, listOf(SongMenuAction(AppIcons.Delete, "Retirer de la playlist") { remove(row.song, entry) })) }
+                                            }
+                                        },
                                     trailing = if (unlocked) ({ tint -> ReorderHandle(reorder, row.key, tint, drop) }) else null,
                                 )
                             }
@@ -324,6 +399,10 @@ fun PlaylistScreen(
                 } else {
                     listOfNotNull(
                         HeroMenuItem(AppIcons.Queue, "Ajouter à la file d'attente") { player.addToQueue(order) },
+                        addToPlaylist?.let { add -> HeroMenuItem(AppIcons.PlaylistAdd, "Ajouter à une playlist") { add(order) } },
+                        pinMenuItem(playlist, libraryData, library),
+                        HeroMenuItem(AppIcons.Edit, "Modifier le nom") { renaming = true }.takeIf { playlist.isEditable },
+                        HeroMenuItem(AppIcons.Delete, "Supprimer la playlist") { deleting = true }.takeIf { playlist.isEditable },
                         TextSharing.share?.let { share -> HeroMenuItem(AppIcons.Share, "Partager") { share(playlist.shareLink) } },
                     )
                 },

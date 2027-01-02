@@ -7,6 +7,10 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.ui.SongMenuAction
+import moe.rukamori.archivetune.shared.ui.LocalSongMenuWith
+import moe.rukamori.archivetune.shared.ui.itemClickable
+import moe.rukamori.archivetune.innertube.models.YTItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -486,6 +490,7 @@ internal fun LibraryCollectionRow(
     cover: String?,
     shape: Shape = RoundedCornerShape(12.dp),
     onPlay: (() -> Unit)? = null,
+    item: YTItem? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -493,7 +498,7 @@ internal fun LibraryCollectionRow(
             .padding(horizontal = LibraryGutter - 8.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .itemClickable(item, onClick)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -566,11 +571,14 @@ internal fun LazyListScope.librarySongs(
     title: String,
     player: PlayerController,
     numbered: Boolean = false,
+    actions: ((SavedSong) -> List<SongMenuAction>)? = null,
     note: (SavedSong) -> String? = { song -> song.duration?.takeIf { it > 0 }?.let { formatDuration(it * 1000L) } },
 ) {
     itemsIndexed(songs, key = { _, song -> "$title-${song.id}" }) { index, song ->
+        val menu = LocalSongMenuWith.current
         SongRow(
             song = song.toSongItem(),
+            onMore = if (actions != null && menu != null) ({ menu(song.toSongItem(), actions(song)) }) else null,
             isCurrent = currentId == song.id,
             onClick = { player.playQueue(songs.map { it.toSongItem() }, index, title = title) },
             modifier = Modifier.padding(horizontal = 4.dp),

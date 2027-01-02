@@ -87,6 +87,15 @@ interface PlatformServices : SongFiles {
     /** Mobile data, a personal hotspot, or iOS's own Low Data Mode. */
     fun isMeteredNetwork(): Boolean = false
 
+    /** Asks for Face ID, Touch ID or the phone's code. */
+    fun authenticateOwner(
+        reason: String,
+        callback: AuthenticationCallback,
+    ) = callback.onResult("Déverrouillage indisponible")
+
+    /** When the app last left the screen, in epoch milliseconds; 0 if it never did. */
+    fun lastLeftAtMs(): Long = 0L
+
     fun alarmsSupported(): Boolean
 
     fun scheduleAlarm(
@@ -141,6 +150,20 @@ interface RoomNotificationListener {
         text: String?,
     )
 }
+
+interface AuthenticationCallback {
+    fun onResult(error: String?)
+}
+
+fun PlatformServices.authenticate(
+    reason: String,
+    finished: (error: String?) -> Unit,
+) = authenticateOwner(
+    reason,
+    object : AuthenticationCallback {
+        override fun onResult(error: String?) = finished(error)
+    },
+)
 
 interface AlarmCallback {
     fun onResult(error: String?)

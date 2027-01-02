@@ -11,4 +11,5 @@ import androidx.compose.ui.graphics.ImageBitmap
 
 object ImageSharing {
     var share: ((ImageBitmap, String) -> Unit)? = null
+    var decode: ((ByteArray) -> ImageBitmap?)? = null
 }
