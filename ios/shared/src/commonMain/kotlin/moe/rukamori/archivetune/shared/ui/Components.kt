@@ -7,6 +7,10 @@
 
 package moe.rukamori.archivetune.shared.ui
 
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import moe.rukamori.archivetune.shared.covers.itemCover
 import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.animation.core.LinearEasing
@@ -145,11 +149,20 @@ fun PlayingBars(
     }
 }
 
+/** What the small marks next to a song's artist tell. */
+class SongMarks(
+    val liked: Set<String> = emptySet(),
+    val downloaded: Set<String> = emptySet(),
+)
+
+val LocalSongMarks = compositionLocalOf { SongMarks() }
+
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
     Icon(AppIcons.Explicit, contentDescription = "Explicite", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier.size(18.dp).padding(end = 2.dp))
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
     song: SongItem,
@@ -166,6 +179,11 @@ fun SongRow(
     val menu = LocalSongMenu.current
     val views = rememberViewCountText(song)
     val openMenu = onMore ?: menu?.let { { it(song) } }
+    val selection = LocalSongSelection.current
+    val selecting = selection?.active == true
+    val selected = selecting && selection != null && song in selection
+    val rowClick =
+        if (selecting) Modifier.clickable { selection?.toggle(song) } else if (openMenu == null) Modifier.clickable(onClick = onClick) else Modifier.combinedClickable(onLongClickLabel = "Plus", onLongClick = openMenu, onClick = onClick)
     val main = if (isCurrent) scheme.onPrimaryContainer else scheme.onSurface
     val second = if (isCurrent) scheme.onPrimaryContainer.copy(alpha = 0.8f) else scheme.onSurfaceVariant
     Row(
@@ -175,11 +193,14 @@ fun SongRow(
                 .padding(horizontal = 8.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .then(if (isCurrent) Modifier.background(scheme.primaryContainer) else Modifier)
-                .clickable(onClick = onClick)
+                .then(rowClick)
                 .heightIn(min = 72.dp)
                 .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selecting) {
+            Checkbox(checked = selected, onCheckedChange = { selection?.toggle(song) })
+        }
         if (index != null) {
             Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
                 if (isCurrent) {
@@ -212,6 +233,9 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val marks = LocalSongMarks.current
+                if (song.id in marks.liked) Icon(AppIcons.Favorite, contentDescription = "Aimé", tint = scheme.primary, modifier = Modifier.padding(end = 4.dp).size(14.dp))
+                if (song.id in marks.downloaded) Icon(AppIcons.DownloadDone, contentDescription = "Téléchargé", tint = second, modifier = Modifier.padding(end = 4.dp).size(14.dp))
                 if (song.explicit) ExplicitBadge()
                 Text(
                     text = listOfNotNull(song.artists.joinToString { it.name }.takeIf { it.isNotBlank() }, views).joinToString(" • "),
@@ -248,7 +272,7 @@ fun ItemCard(
         modifier =
             modifier
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onClick)
+                .itemClickable(item, onClick)
                 .padding(12.dp)
                 .width(size),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,

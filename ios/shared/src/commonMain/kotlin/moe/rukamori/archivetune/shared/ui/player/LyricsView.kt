@@ -7,6 +7,9 @@
 
 package moe.rukamori.archivetune.shared.ui.player
 
+import moe.rukamori.archivetune.shared.ui.TextSharing
+import moe.rukamori.archivetune.shared.lyrics.asLrc
+import moe.rukamori.archivetune.shared.lyrics.LyricsSource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -95,7 +98,11 @@ fun LyricsView(
     val settings by settingsStore.settings.collectAsState()
     var state by remember(song?.id) { mutableStateOf<LyricsUiState>(LyricsUiState.Loading) }
     var attempt by remember(song?.id) { mutableIntStateOf(0) }
+    var offset by remember(song?.id) { mutableLongStateOf(song?.let { SharedLyrics.repository.offsetMs(it) } ?: 0L) }
+    var dialog by remember(song?.id) { mutableStateOf<LyricsDialog?>(null) }
     LaunchedEffect(song?.id, attempt) {
+        SharedLyrics.repository.firstSource = LyricsSource.entries.firstOrNull { it.name == settings.lyricsFirstSource }
+        SharedLyrics.repository.offSources = LyricsSource.entries.filterTo(HashSet()) { it.name in settings.lyricsOffSources }
         state = LyricsUiState.Loading
         state = LyricsUiState.Loaded(song?.let { SharedLyrics.repository.lyricsFor(it, settings.lyricsWordByWord) })
     }
@@ -108,7 +115,7 @@ fun LyricsView(
     var translateError by remember(song?.id) { mutableStateOf<String?>(null) }
     val romanizeOn = settings.lyricsRomanize && canRomanize
 
-    LaunchedEffect(song?.id, lines, romanizeOn) {
+    LaunchedEffect(song?.id, lines, romanizeOn, settings.lyricsNotRomanized) {
         romanized = emptyList()
         if (!romanizeOn || song == null) return@LaunchedEffect
         romanized = LyricsExtras.shared.romanize(song.id, lines, settings)
@@ -151,6 +158,17 @@ fun LyricsView(
                     },
                     label = { Text("Chercher à nouveau") },
                 )
+                if (song != null && !song.isPodcast) {
+                    AssistChip(onClick = { dialog = LyricsDialog.SEARCH }, label = { Text("Recherche manuelle") })
+                    AssistChip(onClick = { dialog = LyricsDialog.EDIT }, label = { Text("Modifier") })
+                    if (lyrics is Lyrics.Synced) {
+                        AssistChip(onClick = { dialog = LyricsDialog.OFFSET }, label = { Text(if (offset == 0L) "Décalage" else "Décalage ${offsetText(offset)}") })
+                    }
+                    val share = TextSharing.share
+                    if (lyrics != null && lyrics != Lyrics.Instrumental && share != null) {
+                        AssistChip(onClick = { share(lyrics.asLrc()) }, label = { Text("Exporter") })
+                    }
+                }
             }
             translateError?.let {
                 Text(
@@ -170,10 +188,29 @@ fun LyricsView(
                         null -> CenteredNote(if (song?.isPodcast == true) "Pas de transcription pour cet épisode." else "Aucune parole trouvée pour cette chanson.")
                         Lyrics.Instrumental -> CenteredNote("Instrumental")
                         is Lyrics.Plain -> PlainLyrics(lines, romanized, translated)
-                        is Lyrics.Synced -> SyncedLyrics(loaded, romanized, translated, positionMs, isPlaying, onSeek)
+                        is Lyrics.Synced -> SyncedLyrics(loaded, romanized, translated, positionMs + offset, isPlaying) { onSeek((it - offset).coerceAtLeast(0L)) }
                     }
             }
         }
+    }
+    val shown = dialog
+    if (shown != null && song != null) {
+        LyricsDialogs(
+            dialog = shown,
+            song = song,
+            lyrics = lyrics,
+            offsetMs = offset,
+            onOffset = { value ->
+                offset = value
+                SharedLyrics.repository.setOffsetMs(song, value)
+            },
+            onChosen = { chosen ->
+                SharedLyrics.repository.keep(song, chosen)
+                dialog = null
+                attempt++
+            },
+            onDismiss = { dialog = null },
+        )
     }
 }
 
@@ -252,8 +289,8 @@ private fun SyncedLyrics(
     }
     val listState = rememberLazyListState()
     val currentIndex = LrcParser.currentLineIndex(lyrics.lines, positionMs + 250)
-    LaunchedEffect(currentIndex) {
-        if (currentIndex >= 0) listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
+    LaunchedEffect(currentIndex, settings.lyricsAutoScroll) {
+        if (currentIndex >= 0 && settings.lyricsAutoScroll) listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
     }
     LazyColumn(
         state = listState,
@@ -273,8 +310,8 @@ private fun SyncedLyrics(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clickable { onSeek(line.timeMs) }
-                    .padding(vertical = 10.dp),
+                    .clickable(enabled = settings.lyricsTapToSeek) { onSeek(line.timeMs) }
+                    .padding(vertical = 10.dp * settings.lyricsSpacing),
             ) {
                 val words = line.words
                 if (active && wordByWord && words != null) {

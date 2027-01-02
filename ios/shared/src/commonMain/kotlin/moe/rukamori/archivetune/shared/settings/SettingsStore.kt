@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.settings
 
+import moe.rukamori.archivetune.shared.lyrics.LyricsScript
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ data class AppSettings(
     val pureBlack: Boolean = true,
     val randomThemeOnStartup: Boolean = false,
     val lyricsRomanize: Boolean = false,
+    val lyricsNotRomanized: Set<LyricsScript> = emptySet(),
     val lyricsTranslate: Boolean = false,
     val lyricsWordByWord: Boolean = true,
     val lyricsTextScale: Float = 1f,
@@ -60,6 +62,7 @@ data class AppSettings(
     val smartShuffle: Boolean = false,
     val smartShuffleEvery: Int = 3,
     val keepQueue: Boolean = true,
+    val playSongKeepsQueue: Boolean = true,
     val lowDataMode: Boolean = true,
     val plexReportPlays: Boolean = true,
     val swipeToQueue: Boolean = true,
@@ -72,6 +75,23 @@ data class AppSettings(
     val lookVersion: Int = 0,
     val librarySorts: Map<String, String> = emptyMap(),
     val libraryLists: Set<String> = emptySet(),
+    val hideExplicit: Boolean = false,
+    val contentLanguage: String = "fr",
+    val contentCountry: String = "CA",
+    val recordSearches: Boolean = true,
+    val topLength: Int = 50,
+    val downloadLiked: Boolean = false,
+    val downloadOnWifiOnly: Boolean = false,
+    val noFadeInAlbums: Boolean = true,
+    val lyricsTapToSeek: Boolean = true,
+    val lyricsAutoScroll: Boolean = true,
+    val lyricsSpacing: Float = 1f,
+    val lyricsFirstSource: String = "",
+    val lyricsOffSources: Set<String> = emptySet(),
+    val recommendations: Boolean = true,
+    val recommendationRecency: Float = 0.5f,
+    val appLock: Boolean = false,
+    val appLockDelaySeconds: Int = 0,
 )
 
 internal fun AppSettings.withAndroidLook(): AppSettings =
@@ -98,6 +118,10 @@ class SettingsStore(
         )
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
+    init {
+        ContentPreferences.apply(_settings.value)
+    }
+
     val current: AppSettings
         get() = _settings.value
 
@@ -105,6 +129,7 @@ class SettingsStore(
         val updated = change(_settings.value)
         if (updated == _settings.value) return
         _settings.value = updated
+        ContentPreferences.apply(updated)
         storage.set(KEY, json.encodeToString(AppSettings.serializer(), updated))
     }
 

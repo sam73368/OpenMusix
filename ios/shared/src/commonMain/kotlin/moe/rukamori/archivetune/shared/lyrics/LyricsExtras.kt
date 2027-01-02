@@ -40,15 +40,18 @@ class LyricsExtras(
         lines: List<String>,
         settings: AppSettings,
     ): List<String?> {
-        val local = lines.map { line -> if (needsRomanization(line)) platform.romanize(line)?.trim()?.takeIf { it.isNotBlank() && it != line } else null }
-        if (lines.indices.none { needsRomanization(lines[it]) && local[it] == null }) return local
+        val japanese = LyricsScript.isJapanese(lines)
+
+        fun wanted(line: String) = LyricsScript.of(line, japanese)?.let { it !in settings.lyricsNotRomanized } == true
+        val local = lines.map { line -> if (wanted(line)) platform.romanize(line)?.trim()?.takeIf { it.isNotBlank() && it != line } else null }
+        if (lines.indices.none { wanted(lines[it]) && local[it] == null }) return local
         val config = config(settings)
         if (!config.canRomanize) return local
         val cacheKey = "$songId|${lines.hashCode()}"
         val remote =
             aiRomanizations[cacheKey] ?: attempt { ai.romanize(config, lines) }.getOrNull()?.also { aiRomanizations[cacheKey] = it }
                 ?: return local
-        return lines.indices.map { index -> local[index] ?: remote[index].takeIf { needsRomanization(lines[index]) && it.isNotBlank() && it != lines[index] } }
+        return lines.indices.map { index -> local[index] ?: remote[index].takeIf { wanted(lines[index]) && it.isNotBlank() && it != lines[index] } }
     }
 
     suspend fun translate(

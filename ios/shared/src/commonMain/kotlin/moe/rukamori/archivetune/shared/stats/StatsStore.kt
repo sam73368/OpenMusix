@@ -36,10 +36,13 @@ enum class StatsPeriod(
     val label: String,
     val days: Int?,
 ) {
-    WEEK("7 jours", 7),
-    MONTH("30 jours", 30),
-    YEAR("12 mois", 365),
-    ALL("Depuis le début", null),
+    DAY("24 h", 1),
+    WEEK("1 semaine", 7),
+    MONTH("1 mois", 30),
+    THREE_MONTHS("3 mois", 91),
+    SIX_MONTHS("6 mois", 182),
+    YEAR("1 an", 365),
+    ALL("Tout", null),
 }
 
 data class SongStat(
@@ -54,6 +57,7 @@ data class ArtistStat(
     val thumbnail: String?,
     val plays: Int,
     val seconds: Long,
+    val songs: Int = 1,
 )
 
 data class AlbumStat(
@@ -69,6 +73,8 @@ data class StatsSummary(
     val plays: Int,
     val distinctSongs: Int,
     val distinctArtists: Int,
+    val byWeekday: List<Long> = List(7) { 0L },
+    val byHour: List<Long> = List(24) { 0L },
     val topSongs: List<SongStat>,
     val topArtists: List<ArtistStat>,
     val topAlbums: List<AlbumStat>,
@@ -133,11 +139,18 @@ class StatsStore(
             limit: Int,
         ): StatsSummary = summarizeBetween(data, period.days?.let { nowSec - it * 86_400L } ?: Long.MIN_VALUE, Long.MAX_VALUE, limit)
 
+        /** 0 is Sunday; the first of January 1970 was a Thursday. */
+        fun weekday(
+            epochSec: Long,
+            utcOffsetSec: Int,
+        ): Int = ((epochSec + utcOffsetSec).floorDiv(86_400L) + 4).mod(7)
+
         fun summarizeBetween(
             data: StatsData,
             fromSec: Long,
             untilSec: Long,
             limit: Int,
+            utcOffsetSec: Int = 0,
         ): StatsSummary {
             val events = data.events.filter { it.at in fromSec..untilSec && data.songs.containsKey(it.id) }
             val bySong = events.groupBy { it.id }
@@ -157,6 +170,7 @@ class StatsStore(
                             thumbnail = previous?.thumbnail ?: stat.song.thumbnail,
                             plays = (previous?.plays ?: 0) + stat.plays,
                             seconds = (previous?.seconds ?: 0L) + stat.seconds,
+                            songs = (previous?.songs ?: 0) + 1,
                         )
                 }
             }
@@ -179,6 +193,8 @@ class StatsStore(
                 plays = events.size,
                 distinctSongs = bySong.size,
                 distinctArtists = artistMap.size,
+                byWeekday = LongArray(7).also { days -> events.forEach { days[weekday(it.at, utcOffsetSec)] += it.seconds.toLong() } }.toList(),
+                byHour = LongArray(24).also { hours -> events.forEach { hours[((it.at + utcOffsetSec).mod(86_400L) / 3_600L).toInt()] += it.seconds.toLong() } }.toList(),
                 topSongs = topSongs.take(limit),
                 topArtists = artistMap.values.sortedWith(compareByDescending<ArtistStat> { it.plays }.thenByDescending { it.seconds }).take(limit),
                 topAlbums = albumMap.values.sortedByDescending { it.plays }.take(limit),

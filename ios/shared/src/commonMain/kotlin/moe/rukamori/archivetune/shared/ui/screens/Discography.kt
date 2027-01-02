@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.settings.ContentPreferences
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +46,7 @@ val ArtistAlbumGrouping.Kind.label: String
             ArtistAlbumGrouping.Kind.SINGLES -> "Singles"
         }
 
-fun <T : YTItem> List<T>.cleanForDisplay(): List<T> = filterVideo().dropCleanTwins()
+fun <T : YTItem> List<T>.cleanForDisplay(): List<T> = ContentPreferences.allowed(filterVideo().dropCleanTwins())
 
 private suspend fun <T> attempt(block: suspend () -> T): T? =
     try {

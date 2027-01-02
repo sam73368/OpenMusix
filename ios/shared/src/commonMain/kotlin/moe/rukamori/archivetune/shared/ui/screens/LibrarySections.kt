@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.ui.itemClickable
+import moe.rukamori.archivetune.innertube.models.YTItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -213,7 +215,7 @@ internal fun LibrarySectionHeader(
             modifier = Modifier.weight(1f),
         )
         Text(
-            "Tout voir",
+            "Tout afficher",
             color = MaterialTheme.colorScheme.primary,
             fontSize = 14.sp,
             letterSpacing = 0.sp,
@@ -240,10 +242,11 @@ internal fun LibraryCard(
     size: Dp,
     isActive: Boolean = false,
     onPlay: (() -> Unit)? = null,
+    item: YTItem? = null,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.width(size).clip(CardShape).clickable(onClick = onClick)) {
+    Column(Modifier.width(size).clip(CardShape).itemClickable(item, onClick)) {
         Box {
             Thumbnail(cover, size, shape = CardShape)
             if (onPlay != null) PlayBadge(40.dp, scheme.primary, scheme.onPrimary, onPlay, Modifier.align(Alignment.BottomEnd).padding(8.dp))
@@ -277,9 +280,10 @@ internal fun LibraryArtistCard(
     name: String,
     cover: String?,
     size: Dp = ArtistCardSize,
+    item: YTItem? = null,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.width(size).clip(CardShape).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(size).clip(CardShape).itemClickable(item, onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Thumbnail(cover, size, shape = CircleShape)
         Text(
             name,

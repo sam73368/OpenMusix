@@ -7,8 +7,15 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.ui.AppIcons
+import moe.rukamori.archivetune.shared.stats.StatsMode
+import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,15 +23,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,12 +45,10 @@ import androidx.compose.ui.unit.dp
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.stats.LocalStats
-import moe.rukamori.archivetune.shared.stats.StatsPeriod
 import moe.rukamori.archivetune.shared.stats.StatsStore
 import moe.rukamori.archivetune.shared.stats.formatListeningTime
 import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
-import moe.rukamori.archivetune.shared.ui.SectionTitle
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 import kotlin.time.Clock
 
@@ -59,23 +60,21 @@ fun StatsContent(
     val stats = LocalStats.current
     val data by stats.data.collectAsState()
     val settings by LocalSettings.current.settings.collectAsState()
-    var period by rememberSaveable { mutableStateOf(StatsPeriod.MONTH) }
+    val offset = remember { PodcastLibrary.utcOffsetSec() }
+    val now = remember(data) { Clock.System.now().epochSeconds }
+    var mode by rememberSaveable { mutableStateOf(StatsMode.CONTINUOUS) }
+    var chosen by rememberSaveable { mutableIntStateOf(0) }
+    var allSongs by rememberSaveable { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
-    val summary = remember(data, period) { StatsStore.summarize(data, period, Clock.System.now().epochSeconds, 10) }
+    val ranges = remember(data, mode, now) { mode.ranges(data, now, offset) }
+    val range = ranges[chosen.coerceIn(ranges.indices)]
+    val summary = remember(data, range) { StatsStore.summarizeBetween(data, range.fromSec, range.untilSec, MOST_SONGS, offset) }
 
-    Column(Modifier.fillMaxWidth()) {
-        FilledTonalButton(
-            onClick = { navigator.push(Screen.YearInMusic) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        ) { Text("Mon année en musique") }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            StatsPeriod.entries.forEach { entry ->
-                FilterChip(selected = period == entry, onClick = { period = entry }, label = { Text(entry.label) })
-            }
-        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PeriodCard(mode, onMode = {
+            mode = it
+            chosen = 0
+        }, ranges.map { it.label }, chosen, onChosen = { chosen = it })
         if (!settings.recordHistory) {
             Text(
                 "L'historique d'écoute est désactivé dans les réglages : les nouvelles écoutes ne sont pas comptées.",
@@ -92,52 +91,84 @@ fun StatsContent(
                 modifier = Modifier.fillMaxWidth().padding(32.dp),
             )
         } else {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatTile("Temps d'écoute", formatListeningTime(summary.totalSeconds), Modifier.weight(1f))
-                StatTile("Écoutes", summary.plays.toString(), Modifier.weight(1f))
+            TotalsCard(summary)
+            val artists = summary.topArtists.take(CHART_ARTISTS)
+            StatsTitle("Répartition par artiste", artists.size.toString())
+            ArtistChart(artists, summary.totalSeconds)
+            summary.topArtists.firstOrNull()?.let { top ->
+                HighlightCard(
+                    "Votre artiste préféré",
+                    top.name,
+                    "${top.songs} ${if (top.songs > 1) "titres" else "titre"} • ${formatListeningTime(top.seconds)}",
+                    top.thumbnail,
+                    round = true,
+                    onClick = top.id?.takeIf { it.startsWith("UC") }?.let { id -> { navigator.push(Screen.Artist(id)) } },
+                )
             }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatTile("Chansons", summary.distinctSongs.toString(), Modifier.weight(1f))
-                StatTile("Artistes", summary.distinctArtists.toString(), Modifier.weight(1f))
+            summary.topSongs.firstOrNull()?.let { top ->
+                HighlightCard(
+                    "Ton titre préféré",
+                    top.song.title,
+                    "${top.plays} fois • ${formatListeningTime(top.seconds)}",
+                    top.song.thumbnail,
+                    round = false,
+                    onClick = top.song.albumId?.takeIf { it.startsWith("MPRE") }?.let { id -> { navigator.push(Screen.Album(id)) } },
+                )
             }
+            StatsTitle("Habitudes d'écoute")
+            WeekdayChart(summary.byWeekday, StatsStore.weekday(now, offset))
+            HourChart(summary.byHour)
 
-            SectionTitle("Chansons les plus écoutées")
-            summary.topSongs.forEachIndexed { index, stat ->
+            StatsTitle("Meilleurs titres", summary.distinctSongs.toString()) {
+                Button(onClick = { player.playQueue(summary.topSongs.map { it.song.toSongItem() }.shuffled(), 0, title = "Meilleurs titres") }, colors = tonalButton()) {
+                    Icon(AppIcons.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Lecture aléatoire")
+                }
+            }
+            val shown = if (allSongs) summary.topSongs else summary.topSongs.take(FEW_SONGS)
+            RankList(
+                shown.size,
+            ) { index ->
+                val stat = shown[index]
                 RankRow(
                     rank = index + 1,
                     thumbnail = stat.song.thumbnail,
                     title = stat.song.title,
-                    subtitle = listOf(stat.song.artists.joinToString { it.name }, playsText(stat.plays)).filter { it.isNotBlank() }.joinToString(" • "),
-                    onClick = { player.playQueue(summary.topSongs.map { it.song.toSongItem() }, index, title = "Les plus écoutées") },
+                    subtitle = "${stat.plays} fois • ${formatListeningTime(stat.seconds)}",
+                    onClick = { player.playQueue(summary.topSongs.map { it.song.toSongItem() }, index, title = "Meilleurs titres") },
                 )
             }
+            if (summary.topSongs.size > FEW_SONGS) {
+                TextButton(onClick = { allSongs = !allSongs }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(if (allSongs) "Afficher seulement les premiers" else "Afficher les ${summary.topSongs.size} titres")
+                }
+            }
 
-            SectionTitle("Artistes")
-            summary.topArtists.forEachIndexed { index, stat ->
+            StatsTitle("Artistes", summary.distinctArtists.toString())
+            val topArtists = summary.topArtists.take(FEW_SONGS)
+            RankList(topArtists.size) { index ->
+                val stat = topArtists[index]
                 RankRow(
                     rank = index + 1,
                     thumbnail = stat.thumbnail,
                     title = stat.name,
-                    subtitle = "${playsText(stat.plays)} • ${formatListeningTime(stat.seconds)}",
+                    subtitle = "${stat.plays} fois • ${formatListeningTime(stat.seconds)}",
                     round = true,
                     onClick = stat.id?.takeIf { it.startsWith("UC") }?.let { id -> { navigator.push(Screen.Artist(id)) } },
                 )
             }
 
-            if (summary.topAlbums.isNotEmpty()) {
-                SectionTitle("Albums")
-                summary.topAlbums.forEachIndexed { index, stat ->
+            val albums = summary.topAlbums.take(FEW_SONGS)
+            if (albums.isNotEmpty()) {
+                StatsTitle("Albums", albums.size.toString())
+                RankList(albums.size) { index ->
+                    val stat = albums[index]
                     RankRow(
                         rank = index + 1,
                         thumbnail = stat.thumbnail,
                         title = stat.name,
-                        subtitle = listOfNotNull(stat.artist, playsText(stat.plays)).joinToString(" • "),
+                        subtitle = listOfNotNull(stat.artist, "${stat.plays} fois").joinToString(" • "),
                         onClick = stat.id?.takeIf { it.startsWith("MPRE") }?.let { id -> { navigator.push(Screen.Album(id)) } },
                     )
                 }
@@ -165,21 +196,9 @@ fun StatsContent(
     }
 }
 
-private fun playsText(plays: Int): String = if (plays > 1) "$plays écoutes" else "1 écoute"
-
-@Composable
-private fun StatTile(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
-        Column(Modifier.padding(14.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
+private const val MOST_SONGS = 50
+private const val FEW_SONGS = 10
+private const val CHART_ARTISTS = 5
 
 @Composable
 private fun RankRow(
@@ -195,17 +214,18 @@ private fun RankRow(
             Modifier
                 .fillMaxWidth()
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             rank.toString(),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = if (rank <= 3) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (rank <= 3) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(32.dp),
         )
-        Thumbnail(thumbnail, 48.dp, shape = if (round) CircleShape else RoundedCornerShape(8.dp))
+        Thumbnail(thumbnail, 56.dp, shape = if (round) CircleShape else RoundedCornerShape(8.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

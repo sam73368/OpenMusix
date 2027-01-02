@@ -7,6 +7,24 @@
 
 package moe.rukamori.archivetune.shared
 
+import moe.rukamori.archivetune.shared.ui.SongMarks
+import moe.rukamori.archivetune.shared.ui.LocalSongMarks
+import moe.rukamori.archivetune.shared.ui.SongSelection
+import moe.rukamori.archivetune.shared.ui.SelectionBar
+import moe.rukamori.archivetune.shared.ui.LocalSongSelection
+import moe.rukamori.archivetune.shared.ui.screens.ReleaseNotesScreen
+import moe.rukamori.archivetune.shared.ui.AppLock
+import moe.rukamori.archivetune.shared.ui.screens.OwnPlaylistScreen
+import moe.rukamori.archivetune.shared.ui.SongMenuAction
+import moe.rukamori.archivetune.shared.ui.SongDetailsSheet
+import moe.rukamori.archivetune.shared.ui.SleepTimerDialog
+import moe.rukamori.archivetune.shared.ui.LocalSongMenuWith
+import moe.rukamori.archivetune.shared.ui.LocalItemMenu
+import moe.rukamori.archivetune.shared.ui.LocalAddToPlaylist
+import moe.rukamori.archivetune.shared.ui.ItemMenuSheet
+import moe.rukamori.archivetune.shared.ui.AddToPlaylistSheet
+import moe.rukamori.archivetune.shared.library.isOwnPlaylistId
+import moe.rukamori.archivetune.innertube.models.YTItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.slideInVertically
@@ -154,6 +172,7 @@ fun App(
     plex: PlexStore = remember { PlexStore(platform, InMemoryStorage(), MainScope()) },
     scrobble: ScrobbleStore = remember { ScrobbleStore(platform, InMemoryStorage(), MainScope()) },
     stats: StatsStore = remember { StatsStore(InMemoryStorage()) },
+    navigator: Navigator = remember { Navigator(Tab.entries.firstOrNull { it.name == settings.current.startTab } ?: Tab.HOME) },
 ) {
     setSingletonImageLoaderFactory { context ->
         ImageLoader
@@ -197,9 +216,26 @@ fun App(
         val swipePlayer = player.takeIf { appSettings.swipeToQueue }
         CompositionLocalProvider(LocalDensity provides scaledDensity, LocalSwipePlayer provides swipePlayer) {
         MaterialTheme(colorScheme = animateScheme(colorScheme), typography = remember { appTypography() }, shapes = AppShapes) {
-            val navigator = remember { Navigator(Tab.entries.firstOrNull { it.name == settings.current.startTab } ?: Tab.HOME) }
             var playerExpanded by remember { mutableStateOf(false) }
             var menuSong by remember { mutableStateOf<SongItem?>(null) }
+            var menuActions by remember { mutableStateOf<List<SongMenuAction>>(emptyList()) }
+            var menuItem by remember { mutableStateOf<YTItem?>(null) }
+            var songsToAdd by remember { mutableStateOf<List<SongItem>?>(null) }
+            var detailsSong by remember { mutableStateOf<SongItem?>(null) }
+            var sleepTimer by remember { mutableStateOf(false) }
+            var menuNote by remember { mutableStateOf<String?>(null) }
+            val selection = remember { SongSelection() }
+            val markedLibrary by LocalLibrary.current.data.collectAsState()
+            val markedDownloads by LocalDownloads.current.songs.collectAsState()
+            val marks =
+                remember(markedLibrary.likedSongs, markedDownloads) {
+                    SongMarks(markedLibrary.likedSongs.mapTo(HashSet()) { it.id }, markedDownloads.mapTo(HashSet()) { it.id })
+                }
+            val openSongMenu: (SongItem, List<SongMenuAction>, String?) -> Unit = { song, actions, note ->
+                menuActions = actions
+                menuNote = note
+                menuSong = song
+            }
             val bars = remember { BarsState() }
             val queueNow by player.queue.collectAsState()
             val indexNow by player.currentIndex.collectAsState()
@@ -235,9 +271,17 @@ fun App(
                             else -> fullBars
                         },
                     )
-                    LaunchedEffect(screenNow, navigator.tab.value) { bars.reset() }
+                    LaunchedEffect(screenNow, navigator.tab.value) {
+                        bars.reset()
+                        selection.clear()
+                    }
                     CompositionLocalProvider(
-                        LocalSongMenu provides { menuSong = it },
+                        LocalSongMenu provides { openSongMenu(it, emptyList(), null) },
+                        LocalSongSelection provides selection,
+                        LocalSongMarks provides marks,
+                        LocalSongMenuWith provides openSongMenu,
+                        LocalItemMenu provides { menuItem = it },
+                        LocalAddToPlaylist provides { songsToAdd = it },
                         LocalSongPlaying provides songPlaying,
                         LocalBarsHeight provides barsHeight,
                         LocalBarsCompact provides compact,
@@ -261,7 +305,12 @@ fun App(
                                 when (val screen = navigator.current) {
                                     is Screen.Album -> AlbumScreen(screen, navigator, player, padding)
                                     is Screen.Artist -> ArtistScreen(screen, navigator, player, padding)
-                                    is Screen.Playlist -> PlaylistScreen(screen, navigator, player, platform, padding)
+                                    is Screen.Playlist ->
+                                        if (screen.playlistId.isOwnPlaylistId()) {
+                                            OwnPlaylistScreen(screen.playlistId, navigator, player, platform, padding)
+                                        } else {
+                                            PlaylistScreen(screen, navigator, player, platform, padding)
+                                        }
                                     is Screen.ArtistItems -> ArtistItemsScreen(screen, navigator, player, padding)
                                     Screen.Settings -> SettingsScreen(navigator, padding, platform)
                                     is Screen.SettingsSection -> SettingsPageScreen(screen.page, navigator, padding, signingStatus, platform)
@@ -270,6 +319,7 @@ fun App(
                                     Screen.NewReleases -> NewReleasesScreen(navigator, player, padding)
                                     Screen.Stats -> StatsScreen(navigator, player, padding)
                                     Screen.Themes -> ThemeScreen(navigator, padding)
+                                    Screen.ReleaseNotes -> ReleaseNotesScreen(navigator, padding)
                                     Screen.Equalizer -> EqualizerScreen(navigator, padding)
                                     Screen.Backup -> BackupScreen(navigator, platform, padding)
                                     Screen.Alarms -> AlarmsScreen(navigator, platform, padding)
@@ -330,6 +380,8 @@ fun App(
                         )
                     }
 
+                    if (selection.active) SelectionBar(selection, player, { songsToAdd = it }, Modifier.align(Alignment.BottomCenter).padding(bottom = barsHeight + 8.dp))
+
                     AnimatedVisibility(
                         visible = playerExpanded,
                         enter = slideInVertically(initialOffsetY = { it }),
@@ -351,10 +403,11 @@ fun App(
                                 playerExpanded = false
                                 navigator.push(it)
                             },
-                            onSongMenu = { menuSong = it },
+                            onSongMenu = { openSongMenu(it, emptyList(), null) },
                         )
                     }
                     menuSong?.let { chosen ->
+                        CompositionLocalProvider(LocalSongSelection provides selection.takeUnless { playerExpanded }) {
                         SongMenuSheet(
                             song = chosen,
                             player = player,
@@ -362,9 +415,22 @@ fun App(
                                 playerExpanded = false
                                 navigator.push(it)
                             },
+                            onAddToPlaylist = { songsToAdd = it },
+                            onDetails = { detailsSong = it },
+                            onSleepTimer = { sleepTimer = true },
+                            actions = menuActions,
+                            note = menuNote,
                             onDismiss = { menuSong = null },
                         )
+                        }
                     }
+                    menuItem?.let { chosen ->
+                        ItemMenuSheet(chosen, player, onOpen = navigator::push, onAddToPlaylist = { songsToAdd = it }, onDismiss = { menuItem = null })
+                    }
+                    songsToAdd?.let { songs -> AddToPlaylistSheet(songs) { songsToAdd = null } }
+                    detailsSong?.let { song -> SongDetailsSheet(song) { detailsSong = null } }
+                    if (sleepTimer) SleepTimerDialog(player) { sleepTimer = false }
+                    AppLock(appSettings, platform)
                 }
             }
         }

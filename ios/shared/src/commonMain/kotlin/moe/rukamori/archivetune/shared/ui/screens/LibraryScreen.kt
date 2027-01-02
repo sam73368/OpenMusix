@@ -7,6 +7,12 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.ui.CreatePlaylistDialog
+import androidx.compose.foundation.layout.fillMaxWidth
+import moe.rukamori.archivetune.shared.settings.LocalSettings
+import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.ui.songsOf
+import moe.rukamori.archivetune.shared.library.toItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +70,9 @@ fun LibraryScreen(
     player: PlayerController,
     contentPadding: PaddingValues,
 ) {
-    val data by LocalLibrary.current.data.collectAsState()
+    val library = LocalLibrary.current
+    val topLength = LocalSettings.current.settings.collectAsState().value.topLength
+    val data by library.data.collectAsState()
     val downloaded by LocalDownloads.current.songs.collectAsState()
     val plexIndex by (PlexSync.shared?.index ?: noPlexIndex).collectAsState()
     val currentId = player.currentSongIdState()
@@ -75,14 +83,25 @@ fun LibraryScreen(
     val playlistCount = remember(data) { visiblePlaylists(data, null, false).size }
     val playlists = remember(data, tagId) { visiblePlaylists(data, tagId, false).take(SHELF_SIZE) }
     val recent = remember(data.history) { data.history.distinctBy { it.id }.take(SHELF_SIZE) }
+    var creating by remember { mutableStateOf(false) }
+    if (creating) {
+        CreatePlaylistDialog(
+            onCreated = { id ->
+                creating = false
+                navigator.push(Screen.Playlist(id))
+            },
+            onDismiss = { creating = false },
+        )
+    }
     val open: (LibrarySection) -> Unit = { navigator.push(Screen.LibraryList(it)) }
     val play: (List<SavedSong>, Int, String) -> Unit = { songs, index, title ->
         player.playQueue(songs.map { it.toSongItem() }, index, title = title)
     }
-    val playPlaylist: (SavedPlaylist) -> Unit = { playlist -> scope.launch { player.playSavedPlaylist(playlist) } }
+    val playPlaylist: (SavedPlaylist) -> Unit = { playlist -> scope.launch { player.playSavedPlaylist(playlist, library) } }
 
     LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
         item(key = "title") {
+            Row(Modifier.fillMaxWidth().padding(end = LibraryGutter - 4.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Bibliothèque",
                 fontSize = 32.sp,
@@ -90,8 +109,11 @@ fun LibraryScreen(
                 letterSpacing = (-0.6).sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = LibraryGutter, end = LibraryGutter, top = 12.dp, bottom = 4.dp),
+                modifier = Modifier.weight(1f).padding(start = LibraryGutter),
             )
+            LibraryRoundButton(AppIcons.Search, "Chercher dans la bibliothèque") { open(LibrarySection.SONGS) }
+            LibraryRoundButton(AppIcons.Add, "Créer une playlist") { creating = true }
+            }
         }
         item(key = "chips") {
             LazyRow(contentPadding = PaddingValues(horizontal = LibraryGutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,7 +138,7 @@ fun LibraryScreen(
                 listOf(
                     LibraryTile(LibrarySection.DOWNLOADS.label, songsText(downloaded.size), AppIcons.Offline, LibraryAccent.Green) { open(LibrarySection.DOWNLOADS) },
                     LibraryTile(LibrarySection.PLEX.label, songsText(plexIndex.tracks.size), AppIcons.Folder, LibraryAccent.Blue) { open(LibrarySection.PLEX) },
-                    LibraryTile(LibrarySection.TOP.label, "Plus écoutés", AppIcons.TrendingUp, LibraryAccent.Orange) { open(LibrarySection.TOP) },
+                    LibraryTile("Mon top $topLength", "Plus écoutés", AppIcons.TrendingUp, LibraryAccent.Orange) { open(LibrarySection.TOP) },
                     LibraryTile(LibrarySection.HISTORY.label, songsText(data.history.size), AppIcons.History, LibraryAccent.Violet) { open(LibrarySection.HISTORY) },
                     LibraryTile("Intelligentes", "Playlists auto", AppIcons.AutoAwesome, LibraryAccent.Pink) { open(LibrarySection.SMART) },
                     LibraryTile(LibrarySection.STATS.label, "Tes écoutes", AppIcons.BarChart, LibraryAccent.Amber) { open(LibrarySection.STATS) },
@@ -137,6 +159,7 @@ fun LibraryScreen(
                     items(playlists, key = { it.id }) { playlist ->
                         LibraryCard(
                             title = playlist.title,
+                            item = playlist.toItem(),
                             subtitle = playlist.songCountText ?: playlist.author.orEmpty(),
                             cover = playlist.thumbnail,
                             size = LibraryCardSize,
@@ -153,6 +176,7 @@ fun LibraryScreen(
                     items(recent, key = { it.id }) { song ->
                         LibraryCard(
                             title = song.title,
+                            item = song.toSongItem(),
                             subtitle = song.artists.joinToString { it.name },
                             cover = albumCover(song.albumId, song.thumbnail),
                             size = LibrarySmallCardSize,
@@ -169,6 +193,7 @@ fun LibraryScreen(
                     items(data.albums.take(SHELF_SIZE), key = { it.browseId }) { album ->
                         LibraryCard(
                             title = album.title,
+                            item = album.toItem(),
                             subtitle = album.artists.joinToString { it.name },
                             cover = albumCover(album.browseId, album.thumbnail),
                             size = LibraryCardSize,
@@ -182,7 +207,7 @@ fun LibraryScreen(
                 LibrarySectionHeader(LibrarySection.ARTISTS.label) { open(LibrarySection.ARTISTS) }
                 LibraryShelf {
                     items(data.artists.take(SHELF_SIZE), key = { it.id }) { artist ->
-                        LibraryArtistCard(artist.name, artist.thumbnail) { navigator.push(Screen.Artist(artist.id)) }
+                        LibraryArtistCard(artist.name, artist.thumbnail, item = artist.toItem()) { navigator.push(Screen.Artist(artist.id)) }
                     }
                 }
             }
@@ -225,7 +250,10 @@ private fun LibraryChip(
     }
 }
 
-internal suspend fun PlayerController.playSavedPlaylist(playlist: SavedPlaylist) {
-    val songs = YouTube.playlistAllSongs(playlist.id).getOrNull()?.second.orEmpty()
+internal suspend fun PlayerController.playSavedPlaylist(
+    playlist: SavedPlaylist,
+    library: LibraryStore,
+) {
+    val songs = songsOf(playlist.toItem(), library)
     if (songs.isNotEmpty()) playQueue(songs, 0, title = playlist.title)
 }

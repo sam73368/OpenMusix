@@ -34,9 +34,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import moe.rukamori.archivetune.innertube.models.YouTubeClient
 import moe.rukamori.archivetune.innertube.models.YouTubeLocale
+import moe.rukamori.archivetune.innertube.models.body.PlaylistDeleteBody
 import moe.rukamori.archivetune.innertube.models.body.AccountMenuBody
 import moe.rukamori.archivetune.innertube.models.body.Action
 import moe.rukamori.archivetune.innertube.models.body.BrowseBody
+import moe.rukamori.archivetune.innertube.models.body.CreatePlaylistBody
 import moe.rukamori.archivetune.innertube.models.body.EditPlaylistBody
 import moe.rukamori.archivetune.innertube.models.body.GetQueueBody
 import moe.rukamori.archivetune.innertube.models.body.GetSearchSuggestionsBody
@@ -269,6 +271,41 @@ class KmpInnerTube(
                         actions = listOf(Action.MoveVideoAction(setVideoId = setVideoId, movedSetVideoIdSuccessor = successorSetVideoId)),
                     ),
                 )
+            }
+        }
+
+    suspend fun editPlaylist(
+        client: YouTubeClient,
+        playlistId: String,
+        actions: List<Action>,
+    ): HttpResponse =
+        withRetry {
+            httpClient.post("browse/edit_playlist") {
+                ytClient(client, setLogin = true)
+                setBody(EditPlaylistBody(client.toContext(locale, visitorData, dataSyncId), playlistId.removePrefix("VL"), actions))
+            }
+        }
+
+    suspend fun createPlaylist(
+        client: YouTubeClient,
+        title: String,
+        videoIds: List<String>,
+    ): HttpResponse =
+        withRetry {
+            httpClient.post("playlist/create") {
+                ytClient(client, setLogin = true)
+                setBody(CreatePlaylistBody(client.toContext(locale, visitorData, dataSyncId), title, videoIds))
+            }
+        }
+
+    suspend fun deletePlaylist(
+        client: YouTubeClient,
+        playlistId: String,
+    ): HttpResponse =
+        withRetry {
+            httpClient.post("playlist/delete") {
+                ytClient(client, setLogin = true)
+                setBody(PlaylistDeleteBody(client.toContext(locale, visitorData, dataSyncId), playlistId.removePrefix("VL")))
             }
         }
 

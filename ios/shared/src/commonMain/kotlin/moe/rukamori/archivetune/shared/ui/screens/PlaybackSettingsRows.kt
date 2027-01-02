@@ -25,7 +25,7 @@ import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.Tab
 import kotlin.math.roundToInt
 
-internal val tabChoices = listOf(Tab.HOME.name to "Accueil", Tab.SEARCH.name to "Recherche", Tab.LIBRARY.name to "Bibliothèque", Tab.PODCASTS.name to "Balados", Tab.RADIO.name to "Radio")
+internal val tabChoices = listOf(Tab.HOME.name to "Accueil", Tab.SEARCH.name to "Rechercher", Tab.LIBRARY.name to "Bibliothèque", Tab.PODCASTS.name to "Balados", Tab.RADIO.name to "Radio")
 
 internal val scaleChoices = listOf(0.85f, 0.9f, 1f, 1.1f, 1.2f).map { it to "${(it * 100).roundToInt()} %" }
 
@@ -64,6 +64,11 @@ internal fun LazyListScope.transitionRows(
 ) {
     settingsGroup("Lecteur") {
         row { CrossfadeRow(settings.crossfadeSeconds) { value -> store.update { it.copy(crossfadeSeconds = value) } } }
+        row {
+            SwitchRow("Pas de fondu dans les albums continus", "Aucun fondu entre les titres d'un même album joués à la suite : ils s'enchaînent déjà.", settings.noFadeInAlbums, AppIcons.Album) { value ->
+                store.update { it.copy(noFadeInAlbums = value) }
+            }
+        }
         row {
             SwitchRow(
                 "Automix",
@@ -110,6 +115,14 @@ internal fun LazyListScope.queueRows(
             SwitchRow("Continuer avec la radio", "Quand la file se termine, enchaîner avec des chansons semblables.", settings.radioWhenQueueEnds, AppIcons.Infinite) { value ->
                 store.update { it.copy(radioWhenQueueEnds = value) }
             }
+        }
+        row {
+            SwitchRow(
+                "Garder la file en lançant une chanson",
+                "Lancer une chanson depuis la recherche l'ajoute juste après celle en cours au lieu de remplacer toute la file d'attente.",
+                settings.playSongKeepsQueue,
+                AppIcons.Queue,
+            ) { value -> store.update { it.copy(playSongKeepsQueue = value) } }
         }
         row {
             SwitchRow("Lecture aléatoire permanente", "Mélange chaque album ou playlist que tu lances.", settings.permanentShuffle, AppIcons.Shuffle) { value ->

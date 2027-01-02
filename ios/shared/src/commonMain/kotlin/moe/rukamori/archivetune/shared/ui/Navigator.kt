@@ -55,6 +55,8 @@ enum class LibrarySection(
 }
 
 sealed interface Screen {
+    data object ReleaseNotes : Screen
+
     data class Album(
         val browseId: String,
     ) : Screen

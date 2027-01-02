@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared
 
+import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
@@ -108,11 +110,15 @@ fun MainViewController(
     AppFont.family = bundledFontFamily("poppins") ?: FontFamily.Default
     TextSharing.share = { text -> shareTextWithSystem(text) }
     LoopingVideo.content = { url, playing, modifier -> NativeLoopingVideo(video, url, playing, modifier) }
+    ImageSharing.decode = { bytes -> org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap() }
     GifLoader.decoder = { bytes -> SkiaGif(bytes) }
-    val library = LibraryStore(UserDefaultsStorage())
-    val account = AccountStore(platform, scope)
-    val downloads = DownloadStore(platform, UserDefaultsStorage())
     val settings = SettingsStore(UserDefaultsStorage())
+    val downloads = DownloadStore(platform, UserDefaultsStorage(), mayStart = { !settings.current.downloadOnWifiOnly || !platform.isMeteredNetwork() })
+    val library =
+        LibraryStore(UserDefaultsStorage()) { song ->
+            if (settings.current.downloadLiked && !song.id.isOutsideYouTube() && !song.id.isRadioMediaId()) downloads.download(song)
+        }
+    val account = AccountStore(platform, scope)
     val radioFavorites = RadioFavoritesStore(UserDefaultsStorage())
     RadioDirectory.storage = FileStorage()
     RadioLogos.shared = RadioLogos(FileStorage())
@@ -134,6 +140,7 @@ fun MainViewController(
                 if (settings.current.recordHistory) library.recordPlay(song)
                 PodcastLibrary.shared.recordPlay(song)
             },
+            rejected = { library.data.value.notRecommended.toSet() },
             radioWhenQueueEnds = { settings.current.radioWhenQueueEnds },
             outsideStreamUrl = { id ->
                 when {
@@ -152,6 +159,8 @@ fun MainViewController(
                     permanentShuffle = current.permanentShuffle && !guest,
                     autoMix = current.autoMix && !guest,
                     smartShuffleEvery = if (current.smartShuffle && !guest) current.smartShuffleEvery else 0,
+                    noFadeInAlbums = current.noFadeInAlbums,
+                    playSongKeepsQueue = current.playSongKeepsQueue,
                 )
             },
             mixPlan = autoMix::plan,
@@ -253,6 +262,7 @@ fun MainViewController(
             progressTracker.tick(song, key, player.isPlaying.value, player.isBuffering.value, player.positionMs.value, player.durationMs.value, nowMs)
             discord.onPlayback(player.currentSong, player.isPlaying.value, player.positionMs.value, player.durationMs.value)
             if (settings.current.keepQueue) queueStore.save(player)
+            downloads.retryWaiting()
             delay(1000)
         }
     }

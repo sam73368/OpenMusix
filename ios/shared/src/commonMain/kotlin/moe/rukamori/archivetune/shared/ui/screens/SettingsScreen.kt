@@ -88,8 +88,8 @@ private val groups: List<Pair<String?, List<SettingsEntry>>> =
                 SettingsEntry(AppIcons.PlaylistPlay, 0xFFEF5350, "Lecteur et audio", "Comportement audio, fondu enchaîné et lecture en arrière-plan", page(SettingsPage.PLAYBACK), "égaliseur automix silence sponsorblock voiture file aléatoire radio balayer canvas pochette animée données plex"),
                 SettingsEntry(AppIcons.Alarm, 0xFFFFB547, "Réveils musicaux", "Se réveiller avec ses chansons, playlists, artistes ou radios", Screen.Alarms, "alarme"),
                 SettingsEntry(AppIcons.Lyrics, 0xFF42A5F5, "Paroles", "Fournisseurs de paroles, préchargement et traduction", Screen.LyricsSettings, "romanisation ia"),
-                SettingsEntry(AppIcons.Language, 0xFFFFB300, "Contenu", "Clips et recherches récentes", page(SettingsPage.CONTENT), "vidéos"),
-                SettingsEntry(AppIcons.Swipe, 0xFF78909C, "Comportement", "Historique et paramètres de confidentialité", page(SettingsPage.BEHAVIOR), "effacer"),
+                SettingsEntry(AppIcons.Language, 0xFFFFB300, "Contenu", "Langue, pays, contenu explicite et recherche", page(SettingsPage.CONTENT), "vidéos clips mon top"),
+                SettingsEntry(AppIcons.Swipe, 0xFF78909C, "Comportement", "Historique et paramètres de confidentialité", page(SettingsPage.BEHAVIOR), "effacer verrou face id code"),
             ),
         "Connexions" to
             listOf(
@@ -103,7 +103,7 @@ private val groups: List<Pair<String?, List<SettingsEntry>>> =
             ),
         "Application" to
             listOf(
-                SettingsEntry(AppIcons.Refresh, 0xFF26A69A, "Mises à jour", "Version, signature et SideStore", page(SettingsPage.UPDATES), "sidestore version"),
+                SettingsEntry(AppIcons.Refresh, 0xFF26A69A, "Mises à jour", "Version, signature et SideStore", page(SettingsPage.UPDATES), "sidestore version notes nouveautés"),
                 SettingsEntry(AppIcons.Info, 0xFF29B6F6, "À propos", "Informations sur l'application, licences et contributeurs", page(SettingsPage.ABOUT), "code source github"),
             ),
     )

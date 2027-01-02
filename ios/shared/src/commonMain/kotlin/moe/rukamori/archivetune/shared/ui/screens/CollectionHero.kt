@@ -7,6 +7,11 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -104,6 +109,13 @@ internal fun HeroCircle(
     }
 }
 
+/** True once the names and buttons drawn over the cover reach the top of the page. */
+private fun LazyListState.isPastHero(): Boolean {
+    if (firstVisibleItemIndex > 0) return true
+    val hero = layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 } ?: return false
+    return firstVisibleItemScrollOffset > hero.size * 0.42f
+}
+
 @Composable
 internal fun HeroHeader(
     navigator: Navigator,
@@ -111,15 +123,27 @@ internal fun HeroHeader(
     liked: Boolean? = null,
     onLike: () -> Unit = {},
     menu: List<HeroMenuItem> = emptyList(),
+    title: String? = null,
+    list: LazyListState? = null,
 ) {
+    val filled by remember(list) { derivedStateOf { list != null && list.isPastHero() } }
+    val shade by animateFloatAsState(if (filled) 1f else 0f)
+    val background = MaterialTheme.colorScheme.background
     var open by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(top = topInset + 6.dp, start = 12.dp, end = 12.dp),
+        Modifier.fillMaxWidth().drawBehind { drawRect(background, alpha = shade) }.padding(top = topInset + 6.dp, start = 12.dp, end = 12.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HeroCircle(AppIcons.Back, "Retour", container = Color.Transparent, onClick = navigator::back)
-        Spacer(Modifier.weight(1f))
+        Text(
+            title.orEmpty(),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).graphicsLayer { alpha = shade },
+        )
         HeroCircle(AppIcons.Home, "Accueil", container = Color.Transparent, onClick = navigator::goHome)
         if (liked != null) {
             HeroCircle(
@@ -203,7 +227,7 @@ internal fun CollectionHero(
                 fontWeight = FontWeight.Bold,
                 color = scheme.onBackground,
                 textAlign = TextAlign.Center,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle.isNotBlank()) {
@@ -318,7 +342,7 @@ internal fun LatestReleaseCard(
             Text(album.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 if (album.explicit) ExplicitBadge()
-                album.year?.let { Text(it.toString(), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
+                Text(listOfNotNull("Album", album.year?.toString()).joinToString(" • "), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
         }
     }

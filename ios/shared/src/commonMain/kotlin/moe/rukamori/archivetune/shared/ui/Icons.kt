@@ -503,6 +503,25 @@ object AppIcons {
         stroke("m9 5l6 7l-6 7", 1.5f, roundCap = true, roundJoin = true),
     )
 
+    val ArrowDown by icon(
+        "arrow_downward",
+        24f,
+        stroke("M12 4v16m0 0l6-6m-6 6l-6-6", 1.5f, roundCap = true, roundJoin = true),
+    )
+
+    val ArrowUp by icon(
+        "arrow_upward",
+        24f,
+        stroke("M12 20V4m0 0l6 6m-6-6l-6 6", 1.5f, roundCap = true, roundJoin = true),
+    )
+
+    val Sort by icon(
+        "sort",
+        24f,
+        stroke("M4 8h9M6 13h7M8 18h5", 1.5f, roundCap = true),
+        stroke("M17 20V4l3 4", 1.5f, roundCap = true, roundJoin = true),
+    )
+
     val Check by icon(
         "done",
         24f,

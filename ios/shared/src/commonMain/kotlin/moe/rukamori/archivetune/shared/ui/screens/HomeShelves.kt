@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.ui.itemClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -156,7 +157,7 @@ private fun ShelfCard(
     val round = item is ArtistItem
     val shape = if (round) CircleShape else CardShape
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.width(150.dp).clickable(onClick = onClick), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
+    Column(Modifier.width(150.dp).itemClickable(item, onClick), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
         Box {
             Thumbnail(itemCover(item), 150.dp, shape = shape, modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.15f), shape))
             if (isCurrent) NowPlayingBadge(Modifier.align(Alignment.BottomStart).padding(8.dp))
@@ -232,7 +233,7 @@ private fun RecentRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(7.dp)
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().itemClickable(song, onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(contentAlignment = Alignment.Center) {
             Thumbnail(albumCover(song.album?.id, song.thumbnail), 48.dp, shape = shape, modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.15f), shape))
             if (isCurrent) NowPlayingBadge()

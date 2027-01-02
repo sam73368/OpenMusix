@@ -372,7 +372,7 @@ fun SearchScreen(
         query = q
         submitted = q
         live = LiveSuggestions()
-        library.recordSearch(q)
+        if (settings.recordSearches) library.recordSearch(q)
         focusManager.clearFocus()
     }
 
@@ -390,11 +390,13 @@ fun SearchScreen(
     ) {
         if (navigator.open(item)) return
         if (item is SongItem) {
-            if (tab == SearchTab.SONGS) {
-                val songs = siblings.filterIsInstance<SongItem>()
-                player.playQueue(songs, songs.indexOf(item).coerceAtLeast(0), title = "Recherche : $submitted")
-            } else {
-                player.playRadio(item)
+            player.playKeepingQueue(item) {
+                if (tab == SearchTab.SONGS) {
+                    val songs = siblings.filterIsInstance<SongItem>()
+                    player.playQueue(songs, songs.indexOf(item).coerceAtLeast(0), title = "Recherche : $submitted")
+                } else {
+                    player.playRadio(item)
+                }
             }
         } else {
             player.playItem(item, siblings)

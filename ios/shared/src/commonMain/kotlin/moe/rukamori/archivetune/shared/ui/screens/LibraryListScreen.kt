@@ -7,6 +7,18 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.ui.SongRow
+import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
+import moe.rukamori.archivetune.shared.library.SavedSong
+import moe.rukamori.archivetune.shared.download.DownloadStore
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Row
+import moe.rukamori.archivetune.shared.settings.LocalSettings
+import moe.rukamori.archivetune.shared.ui.SongMenuAction
+import moe.rukamori.archivetune.shared.ui.CreatePlaylistDialog
+import moe.rukamori.archivetune.shared.library.toItem
 import moe.rukamori.archivetune.shared.covers.albumCover
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,22 +88,47 @@ fun LibraryListScreen(
     var showHidden by rememberSaveable { mutableStateOf(false) }
     var songFilter by rememberSaveable { mutableStateOf(SongFilter.ALL) }
     var period by rememberSaveable { mutableStateOf(StatsPeriod.ALL) }
+    var creating by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var exportMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    val topSongs = remember(stats, period) { StatsStore.summarize(stats, period, Clock.System.now().epochSeconds, TOP_COUNT).topSongs }
-    val liked = remember(data.likedSongs, order) { order.songs(data.likedSongs) }
-    val offline = remember(downloadedSongs, order) { order.songs(downloadedSongs) }
+    var searching by rememberSaveable { mutableStateOf(section == LibrarySection.SONGS) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var showWaiting by rememberSaveable { mutableStateOf(false) }
+    val settings by LocalSettings.current.settings.collectAsState()
+    val topSongs = remember(stats, period, settings.topLength) { StatsStore.summarize(stats, period, Clock.System.now().epochSeconds, settings.topLength).topSongs }
+    val liked = remember(data.likedSongs, order, query) { order.songs(data.likedSongs).matching(query) }
+    val offline = remember(downloadedSongs, order, query) { order.songs(downloadedSongs).matching(query) }
     val songs =
-        remember(data.likedSongs, downloadedSongs, order, songFilter) {
+        remember(data.likedSongs, downloadedSongs, order, songFilter, query) {
             order.songs(
                 when (songFilter) {
                     SongFilter.ALL -> (data.likedSongs + downloadedSongs).distinctBy { it.id }.sortedByDescending { it.addedAt }
                     SongFilter.LIKED -> data.likedSongs
                     SongFilter.DOWNLOADED -> downloadedSongs
                 },
-            )
+            ).matching(query)
         }
 
+    if (creating) {
+        CreatePlaylistDialog(
+            onCreated = { id ->
+                creating = false
+                navigator.push(Screen.Playlist(id))
+            },
+            onDismiss = { creating = false },
+        )
+    }
+    if (importing) {
+        ImportPlaylistDialog(
+            platform = platform,
+            onDone = { id ->
+                importing = false
+                navigator.push(Screen.Playlist(id))
+            },
+            onDismiss = { importing = false },
+        )
+    }
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -111,13 +148,33 @@ fun LibraryListScreen(
             LibraryBackBar(
                 onBack = navigator::back,
                 actions =
-                    if (section == LibrarySection.SMART) {
-                        { LibraryBarAction(AppIcons.Add, "Créer une playlist intelligente") { navigator.push(Screen.SmartPlaylistEditor(null)) } }
-                    } else {
-                        null
+                    when (section) {
+                        LibrarySection.SMART -> {
+                            { LibraryBarAction(AppIcons.Add, "Créer une playlist intelligente") { navigator.push(Screen.SmartPlaylistEditor(null)) } }
+                        }
+                        LibrarySection.PLAYLISTS -> {
+                            {
+                                LibraryBarAction(AppIcons.Folder, "Importer une playlist") { importing = true }
+                                LibraryBarAction(AppIcons.Add, "Créer une playlist") { creating = true }
+                            }
+                        }
+                        LibrarySection.LIKED, LibrarySection.TOP, LibrarySection.HISTORY, LibrarySection.DOWNLOADS, LibrarySection.SONGS -> {
+                            {
+                                if (section == LibrarySection.LIKED && liked.isNotEmpty()) {
+                                    LibraryBarAction(AppIcons.Share, "Exporter en CSV") { exportCsv(platform, section.label, liked.map { it.toSongItem() }) { exportMessage = it } }
+                                }
+                                LibraryBarAction(AppIcons.Home, "Accueil", navigator::goHome)
+                                LibraryBarAction(AppIcons.Search, "Chercher dans la liste") {
+                                    searching = !searching
+                                    if (!searching) query = ""
+                                }
+                            }
+                        }
+                        else -> null
                     },
             )
         }
+        if (searching) item(key = "search") { LibrarySearchField(query) { query = it } }
         when (section) {
             LibrarySection.YOUTUBE -> {
                 item(key = "heading") { LibraryHeading(section.label) }
@@ -153,12 +210,12 @@ fun LibraryListScreen(
             }
 
             LibrarySection.TOP -> {
-                val ranked = topSongs.map { it.song }
+                val ranked = topSongs.map { it.song }.matching(query)
                 val plays = topSongs.associate { it.song.id to it.plays }
-                libraryHeroItem(LibraryHeroStyle.Top, section.label, ranked, player)
+                libraryHeroItem(LibraryHeroStyle.Top, "Mon top ${settings.topLength}", ranked, player, actions = downloadAction(ranked, downloads))
                 item(key = "periods") { LibraryPills(PERIODS, period) { period = it } }
                 if (ranked.isEmpty()) item(key = "empty") { LibraryEmpty(AppIcons.TrendingUp, "Aucun titre écouté pendant cette période.") }
-                librarySongs(ranked, currentId, section.label, player, numbered = true) { song ->
+                librarySongs(ranked, currentId, "Mon top ${settings.topLength}", player, numbered = true) { song ->
                     plays[song.id]?.let { if (it < 2) "$it écoute" else "$it écoutes" }
                 }
             }
@@ -169,16 +226,7 @@ fun LibraryListScreen(
                     section.label,
                     liked,
                     player,
-                    actions =
-                        if (liked.isEmpty()) {
-                            null
-                        } else {
-                            {
-                                LibraryHeroAction(AppIcons.Share, "Exporter en CSV") {
-                                    exportCsv(platform, section.label, liked.map { it.toSongItem() }) { exportMessage = it }
-                                }
-                            }
-                        },
+                    actions = downloadAction(liked, downloads),
                 )
                 exportMessage?.let { text -> item(key = "export") { LibraryNote(text) } }
                 if (liked.isEmpty()) {
@@ -191,17 +239,24 @@ fun LibraryListScreen(
 
             LibrarySection.DOWNLOADS -> {
                 libraryHeroItem(LibraryHeroStyle.Offline, section.label, offline, player)
-                val active = downloadStates.count { it.value !is DownloadState.Failed }
-                val failed = downloadStates.count { it.value is DownloadState.Failed }
-                if (active > 0 || failed > 0) {
-                    item(key = "progress") {
-                        LibraryNote(
-                            listOfNotNull(
-                                "$active en cours".takeIf { active > 0 },
-                                "$failed en échec (touche ⬇ dans le lecteur pour réessayer)".takeIf { failed > 0 },
-                            ).joinToString(" • "),
+                item(key = "kinds") { LibraryPills(listOf(false to "Téléchargés", true to "En cours"), showWaiting) { showWaiting = it } }
+                if (showWaiting) {
+                    val waiting = downloads.waiting(downloadStates)
+                    if (waiting.isEmpty()) item(key = "nothing") { LibraryEmpty(AppIcons.Download, "Aucun téléchargement en cours.") }
+                    items(waiting, key = { "waiting-${it.first.id}" }) { (song, state) ->
+                        SongRow(
+                            song = song,
+                            isCurrent = song.id == currentId,
+                            onClick = { if (state is DownloadState.Failed) downloads.download(song) },
+                            note =
+                                when (state) {
+                                    is DownloadState.Running -> "${(state.fraction * 100).toInt()} %"
+                                    is DownloadState.Failed -> "Réessayer"
+                                    else -> "En attente"
+                                },
                         )
                     }
+                    return@LazyColumn
                 }
                 if (offline.isEmpty()) {
                     item(key = "empty") {
@@ -232,7 +287,18 @@ fun LibraryListScreen(
                 } else {
                     item(key = "space") { Spacer(Modifier.height(10.dp)) }
                 }
-                librarySongs(data.history, currentId, section.label, player) { song -> elapsedText(song.addedAt, now) }
+                val offset = PodcastLibrary.utcOffsetSec()
+                val heard = data.history.matching(query)
+                heard.groupBy { dayText(it.addedAt, now, offset) }.forEach { (day, songs) ->
+                    item(key = "day-$day") { LibraryDay(day, songs.size) }
+                    librarySongs(
+                        songs,
+                        currentId,
+                        day,
+                        player,
+                        actions = { song -> listOf(SongMenuAction(AppIcons.Delete, "Retirer de l'historique") { library.removeFromHistory(song.id, song.addedAt) }) },
+                    ) { song -> timeText(song.addedAt, offset) }
+                }
             }
 
             LibrarySection.ALBUMS -> {
@@ -248,11 +314,11 @@ fun LibraryListScreen(
                 }
                 if (isGrid) {
                     libraryGrid(albums, gridSize.columns, key = { it.browseId }) { album ->
-                        LibraryCard(album.title, details(album), albumCover(album.browseId, album.thumbnail), gridSize.cell) { navigator.push(Screen.Album(album.browseId)) }
+                        LibraryCard(album.title, details(album), albumCover(album.browseId, album.thumbnail), gridSize.cell, item = album.toItem()) { navigator.push(Screen.Album(album.browseId)) }
                     }
                 } else {
                     items(albums, key = { "album-${it.browseId}" }) { album ->
-                        LibraryCollectionRow(album.title, details(album), albumCover(album.browseId, album.thumbnail)) { navigator.push(Screen.Album(album.browseId)) }
+                        LibraryCollectionRow(album.title, details(album), albumCover(album.browseId, album.thumbnail), item = album.toItem()) { navigator.push(Screen.Album(album.browseId)) }
                     }
                 }
             }
@@ -267,11 +333,11 @@ fun LibraryListScreen(
                 }
                 if (isGrid) {
                     libraryGrid(artists, gridSize.columns, key = { it.id }) { artist ->
-                        LibraryArtistCard(artist.name, artist.thumbnail, gridSize.cell) { navigator.push(Screen.Artist(artist.id)) }
+                        LibraryArtistCard(artist.name, artist.thumbnail, gridSize.cell, item = artist.toItem()) { navigator.push(Screen.Artist(artist.id)) }
                     }
                 } else {
                     items(artists, key = { "artist-${it.id}" }) { artist ->
-                        LibraryCollectionRow(artist.name, "", artist.thumbnail, shape = CircleShape) { navigator.push(Screen.Artist(artist.id)) }
+                        LibraryCollectionRow(artist.name, "", artist.thumbnail, shape = CircleShape, item = artist.toItem()) { navigator.push(Screen.Artist(artist.id)) }
                     }
                 }
             }
@@ -295,21 +361,21 @@ fun LibraryListScreen(
                     }
                 }
                 if (playlists.isEmpty()) {
-                    item(key = "empty") { LibraryEmpty(AppIcons.LibraryMusic, "Ajoute une playlist depuis sa page pour la retrouver ici.") }
+                    item(key = "empty") { LibraryEmpty(AppIcons.LibraryMusic, "Touche + pour créer une playlist, ou ajoute-en une depuis sa page.") }
                 } else {
                     item(key = "controls") { LibraryControls(section, NAME_SORTS, canChangeView = true) }
                 }
                 val details: (SavedPlaylist) -> String = { listOfNotNull(it.author, it.songCountText).joinToString(" • ") }
-                val play: (SavedPlaylist) -> Unit = { playlist -> scope.launch { player.playSavedPlaylist(playlist) } }
+                val play: (SavedPlaylist) -> Unit = { playlist -> scope.launch { player.playSavedPlaylist(playlist, library) } }
                 if (isGrid) {
                     libraryGrid(playlists, gridSize.columns, key = { it.id }) { playlist ->
-                        LibraryCard(playlist.title, details(playlist), playlist.thumbnail, gridSize.cell, onPlay = { play(playlist) }) {
+                        LibraryCard(playlist.title, details(playlist), playlist.thumbnail, gridSize.cell, onPlay = { play(playlist) }, item = playlist.toItem()) {
                             navigator.push(Screen.Playlist(playlist.id))
                         }
                     }
                 } else {
                     items(playlists, key = { "playlist-${it.id}" }) { playlist ->
-                        LibraryCollectionRow(playlist.title, details(playlist), playlist.thumbnail, onPlay = { play(playlist) }) {
+                        LibraryCollectionRow(playlist.title, details(playlist), playlist.thumbnail, onPlay = { play(playlist) }, item = playlist.toItem()) {
                             navigator.push(Screen.Playlist(playlist.id))
                         }
                     }
@@ -327,12 +393,52 @@ private enum class SongFilter(
     DOWNLOADED("Téléchargés"),
 }
 
-private val PERIODS = listOf(StatsPeriod.ALL to "Toujours", StatsPeriod.WEEK to "Semaine", StatsPeriod.MONTH to "Mois", StatsPeriod.YEAR to "Année")
+private val PERIODS = listOf(StatsPeriod.ALL to "Toujours", StatsPeriod.DAY to "24 h", StatsPeriod.WEEK to "Semaine", StatsPeriod.MONTH to "Mois", StatsPeriod.YEAR to "Année")
 private val SONG_SORTS = listOf(LibrarySort.RECENT, LibrarySort.TITLE, LibrarySort.ARTIST)
 private val ALBUM_SORTS = listOf(LibrarySort.RECENT, LibrarySort.TITLE, LibrarySort.ARTIST, LibrarySort.YEAR)
 private val NAME_SORTS = listOf(LibrarySort.RECENT, LibrarySort.TITLE)
 
-internal const val TOP_COUNT = 50
+private fun downloadAction(
+    songs: List<SavedSong>,
+    downloads: DownloadStore,
+): (@Composable RowScope.() -> Unit)? = if (songs.isEmpty()) null else ({ LibraryHeroAction(AppIcons.Download, "Tout télécharger") { downloads.downloadAll(songs.map { it.toSongItem() }) } })
+
+private const val DAY_MS = 86_400_000L
+private val WEEKDAYS = listOf("Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi")
+
+internal fun dayText(
+    atMs: Long,
+    nowMs: Long,
+    offsetSec: Int,
+): String {
+    val day = (atMs + offsetSec * 1000L).floorDiv(DAY_MS)
+    return when (val ago = (nowMs + offsetSec * 1000L).floorDiv(DAY_MS) - day) {
+        0L -> "Aujourd'hui"
+        1L -> "Hier"
+        in 2L..6L -> WEEKDAYS[StatsStore.weekday(atMs / 1000, offsetSec)]
+        in 7L..13L -> "La semaine dernière"
+        in 14L..30L -> "Ce mois-ci"
+        else -> if (ago < 0 || ago > 365) "Plus ancien" else "Il y a plus d'un mois"
+    }
+}
+
+internal fun timeText(
+    atMs: Long,
+    offsetSec: Int,
+): String? {
+    if (atMs <= 0L) return null
+    val minutes = (atMs + offsetSec * 1000L).mod(DAY_MS) / 60_000L
+    return "${(minutes / 60).toString().padStart(2, '0')} h ${(minutes % 60).toString().padStart(2, '0')}"
+}
+
+@Composable
+private fun LibraryDay(
+    day: String,
+    count: Int,
+) = Row(Modifier.fillMaxWidth().padding(start = LibraryGutter, end = LibraryGutter, top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(day, color = MaterialTheme.colorScheme.onBackground, fontSize = 20.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    Text(songsText(count), color = librarySecondaryTextColor(), fontSize = 13.sp, letterSpacing = 0.sp)
+}
 
 private fun countText(
     count: Int,

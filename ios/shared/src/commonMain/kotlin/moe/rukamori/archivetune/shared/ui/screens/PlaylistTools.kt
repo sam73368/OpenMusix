@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import moe.rukamori.archivetune.shared.library.allPlaylists
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -84,7 +85,7 @@ internal fun PlaylistTools(
 ) {
     val library = LocalLibrary.current
     val data by library.data.collectAsState()
-    val saved = data.playlists.any { it.id == playlist.id }
+    val saved = data.allPlaylists().any { it.id == playlist.id }
     val hidden = playlist.id in data.hiddenPlaylists
     var tagging by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -105,7 +106,9 @@ internal fun PlaylistTools(
                 TextButton(onClick = { tagging = true }) { Text("Étiquettes") }
                 TextButton(onClick = { library.setPlaylistHidden(playlist.id, !hidden) }) { Text(if (hidden) "Ne plus masquer" else "Masquer") }
             }
-            TextButton(onClick = { exportCsv(platform, playlist.title, songs) { message = it } }, enabled = songs.isNotEmpty()) { Text("Exporter en CSV") }
+            if (locked != null || saved) {
+                TextButton(onClick = { exportCsv(platform, playlist.title, songs) { message = it } }, enabled = songs.isNotEmpty()) { Text("Exporter en CSV") }
+            }
         }
         (error ?: message)?.let {
             Text(

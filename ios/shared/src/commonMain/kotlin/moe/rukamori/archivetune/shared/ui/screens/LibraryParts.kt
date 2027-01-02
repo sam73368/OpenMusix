@@ -7,6 +7,11 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
+import androidx.compose.material3.OutlinedTextField
+import moe.rukamori.archivetune.shared.ui.SongMenuAction
+import moe.rukamori.archivetune.shared.ui.LocalSongMenuWith
+import moe.rukamori.archivetune.shared.ui.itemClickable
+import moe.rukamori.archivetune.innertube.models.YTItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +98,7 @@ internal enum class LibraryHeroStyle(
 internal enum class LibrarySort(
     val label: String,
 ) {
-    RECENT("Ajout récent"),
+    RECENT("Ajoutés récemment"),
     TITLE("De A à Z"),
     ARTIST("Artiste"),
     YEAR("Année"),
@@ -161,20 +166,6 @@ internal fun durationText(seconds: Int): String? {
 internal fun songsSummary(songs: List<SavedSong>): String =
     listOfNotNull(songsText(songs.size), durationText(songs.sumOf { it.duration ?: 0 })).joinToString("  •  ")
 
-internal fun elapsedText(
-    since: Long,
-    now: Long,
-): String? {
-    val minutes = (now - since) / 60_000
-    return when {
-        since <= 0L || minutes < 0 -> null
-        minutes < 1 -> "à l'instant"
-        minutes < 60 -> "$minutes min"
-        minutes < 1_440 -> "${minutes / 60} h"
-        else -> "${minutes / 1_440} j"
-    }
-}
-
 @Composable
 internal fun LibraryBackBar(
     onBack: () -> Unit,
@@ -208,6 +199,29 @@ internal fun LibraryBarAction(
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(24.dp))
     }
+}
+
+/** Filters the page's songs while the list stays in place. */
+@Composable
+internal fun LibrarySearchField(
+    query: String,
+    onQuery: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQuery,
+        singleLine = true,
+        placeholder = { Text("Rechercher ici") },
+        leadingIcon = { Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
+        shape = CircleShape,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = LibraryGutter, vertical = 4.dp),
+    )
+}
+
+internal fun List<SavedSong>.matching(query: String): List<SavedSong> {
+    val wanted = query.trim()
+    if (wanted.isEmpty()) return this
+    return filter { song -> song.title.contains(wanted, ignoreCase = true) || song.artists.any { it.name.contains(wanted, ignoreCase = true) } || song.albumName?.contains(wanted, ignoreCase = true) == true }
 }
 
 @Composable
@@ -279,7 +293,7 @@ internal fun LibraryHero(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                onPlay?.let { HeroButton(AppIcons.Play, "Lecture", Color.White, style.ink, Modifier.weight(1f), it) }
+                onPlay?.let { HeroButton(AppIcons.Play, "Lire", Color.White, style.ink, Modifier.weight(1f), it) }
                 onShuffle?.let { HeroButton(AppIcons.Shuffle, "Aléatoire", Color.Black.copy(alpha = 0.28f), Color.White, Modifier.weight(1f), it) }
                 actions?.invoke(this)
             }
@@ -353,7 +367,7 @@ internal fun LibraryPill(
     Row(
         Modifier
             .clip(CircleShape)
-            .background(if (selected) scheme.primary else libraryTileColor())
+            .background(if (selected) scheme.primaryContainer else libraryTileColor())
             .clickable(onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -362,7 +376,7 @@ internal fun LibraryPill(
         leading?.invoke()
         Text(
             label,
-            color = if (selected) scheme.onPrimary else scheme.onBackground,
+            color = if (selected) scheme.onPrimaryContainer else scheme.onBackground,
             fontSize = 14.sp,
             lineHeight = 20.sp,
             letterSpacing = 0.sp,
@@ -393,12 +407,14 @@ internal fun LibraryControls(
     ) {
         Box {
             Row(
-                Modifier.clip(CircleShape).clickable { expanded = true }.height(44.dp).padding(horizontal = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Modifier.padding(start = 10.dp, end = 4.dp).clip(CircleShape).background(libraryTileColor()).clickable { expanded = true }.height(42.dp).padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(order.sort.label, color = primary, fontSize = 15.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold)
-                Icon(AppIcons.ExpandMore, contentDescription = "Trier", tint = primary, modifier = Modifier.size(20.dp))
+                val ink = MaterialTheme.colorScheme.onBackground
+                Icon(AppIcons.Sort, contentDescription = null, tint = primary, modifier = Modifier.size(18.dp))
+                Text(order.sort.label, color = ink, fontSize = 14.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Medium)
+                Icon(AppIcons.ExpandMore, contentDescription = "Trier", tint = ink, modifier = Modifier.size(20.dp))
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 sorts.forEach { sort ->
@@ -411,16 +427,9 @@ internal fun LibraryControls(
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text("Inverser l'ordre") },
-                    trailingIcon = { if (order.reversed) Icon(AppIcons.Check, contentDescription = null, tint = primary, modifier = Modifier.size(20.dp)) },
-                    onClick = {
-                        expanded = false
-                        choose(order.sort, !order.reversed)
-                    },
-                )
             }
         }
+        LibraryRoundButton(if (order.reversed) AppIcons.ArrowUp else AppIcons.ArrowDown, "Inverser l'ordre") { choose(order.sort, !order.reversed) }
         Box(Modifier.weight(1f))
         trailing()
         if (canChangeView) {
@@ -486,6 +495,7 @@ internal fun LibraryCollectionRow(
     cover: String?,
     shape: Shape = RoundedCornerShape(12.dp),
     onPlay: (() -> Unit)? = null,
+    item: YTItem? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -493,7 +503,7 @@ internal fun LibraryCollectionRow(
             .padding(horizontal = LibraryGutter - 8.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .itemClickable(item, onClick)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -566,11 +576,14 @@ internal fun LazyListScope.librarySongs(
     title: String,
     player: PlayerController,
     numbered: Boolean = false,
+    actions: ((SavedSong) -> List<SongMenuAction>)? = null,
     note: (SavedSong) -> String? = { song -> song.duration?.takeIf { it > 0 }?.let { formatDuration(it * 1000L) } },
 ) {
     itemsIndexed(songs, key = { _, song -> "$title-${song.id}" }) { index, song ->
+        val menu = LocalSongMenuWith.current
         SongRow(
             song = song.toSongItem(),
+            onMore = if (actions != null && menu != null) ({ menu(song.toSongItem(), actions(song), null) }) else null,
             isCurrent = currentId == song.id,
             onClick = { player.playQueue(songs.map { it.toSongItem() }, index, title = title) },
             modifier = Modifier.padding(horizontal = 4.dp),
