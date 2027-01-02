@@ -65,6 +65,7 @@ import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.SettingsPage
 import moe.rukamori.archivetune.shared.ui.Tab
+import moe.rukamori.archivetune.shared.ui.TextSharing
 
 /**
  * Draws every page of the app, scrolled down, with its texts, to compare it with Android. Pictures land in build/pages.
@@ -216,6 +217,7 @@ class PagePicturesTest {
         repeat(160) { index -> stats.record(mixed[index * index % 20], System.currentTimeMillis() - index * 3_700_000L, 200_000L) }
         val player = PlayerController(SilentEngine(), MainScope())
         shownPlayer = player
+        TextSharing.share = {}
         ListenTogether.shared = ListenTogether(MainScope(), PlayerLtPlayer(player))
         try {
             SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 30.minutes, Density(2f)).runTest {
@@ -349,12 +351,15 @@ class PagePicturesTest {
             tap("Paroles")
             settle(260)
             shot("lecteur-paroles-0")
+            tap("Traduction et romanisation")
+            settle(30)
+            shot("lecteur-paroles-options-0")
             onAllNodesWithText("Exporter").onLast().performClick()
             settle(30)
             shot("paroles-export-0")
             onAllNodesWithText("Annuler").onLast().performClick()
             settle(20)
-            tap("Paroles")
+            tap("Fermer les paroles")
             settle(30)
         }
         step("queue") {

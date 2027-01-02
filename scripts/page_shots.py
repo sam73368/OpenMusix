@@ -57,11 +57,12 @@ def local_files():
     for f in sorted(x for x in os.listdir(".") if x.startswith("local") and x.endswith(".mp3")):
         adb("push", f, "/sdcard/Music/" + f)
         adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Music/" + f)
-    time.sleep(8)
+    time.sleep(15)
     rows = adb("shell", "content", "query", "--uri", "content://media/external/audio/media", "--projection", "_id:title:duration:_display_name")
     print("LOCAL", rows)
-    found = re.findall(r"_id=(\d+), title=(.*?), duration=(\d+), _display_name=(local\d+)", rows)
-    return sorted(((f"content://media/external/audio/media/{i}", t, int(d) // 1000, f) for i, t, d, f in found), key=lambda r: r[3])
+    found = re.findall(r"_id=(\d+), title=(.*?), duration=(\w+), _display_name=(local\d+)", rows)
+    real = {"local1": ("Papaoutai", 232), "local2": ("Formidable", 214), "local3": ("Tous les mêmes", 213), "local4": ("Ta fête", 176)}
+    return sorted(((f"content://media/external/audio/media/{i}", *real[f], f) for i, t, d, f in found), key=lambda r: r[3])
 
 
 def seed():

@@ -75,6 +75,7 @@ class LyricsRepository(
     private val youLyPlus = YouLyPlusSource(client)
     private val unison = UnisonSource(client)
 
+    private val sources = mutableMapOf<String, LyricsSource?>()
     private val origins = ArrayDeque<Pair<Lyrics, LyricsSource>>()
 
     private fun from(
@@ -92,11 +93,14 @@ class LyricsRepository(
         song: SongItem,
         lyrics: Lyrics,
     ) {
-        storage?.set(sourceKey(song), origins.lastOrNull { it.first === lyrics }?.second?.name.orEmpty())
+        val source = origins.lastOrNull { it.first === lyrics }?.second
+        sources[song.id] = source
+        storage?.set(sourceKey(song), source?.name.orEmpty())
     }
 
     /** Who gave the lyrics of this song; null for the ones written by hand. */
-    fun sourceOf(song: SongItem): LyricsSource? = storage?.get(sourceKey(song))?.let { name -> LyricsSource.entries.firstOrNull { it.name == name } }
+    fun sourceOf(song: SongItem): LyricsSource? =
+        sources.getOrPut(song.id) { storage?.get(sourceKey(song))?.let { name -> LyricsSource.entries.firstOrNull { it.name == name } } }
 
     private fun sourceKey(song: SongItem) = storageKey(song).replaceFirst("lyrics.", "lyrics-source.")
 

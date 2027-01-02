@@ -637,7 +637,7 @@ private fun RoomContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (playing) "▶" else "${index + 1}.",
+                    if (playing) "▶\uFE0E" else "${index + 1}.",
                     style = MaterialTheme.typography.labelMedium,
                     color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(28.dp),
