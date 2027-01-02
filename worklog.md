@@ -8309,3 +8309,16 @@ Work Log:
 
 Stage Summary:
 - Nothing was sent to Google Play. The package name is permanent from the first upload.
+
+---
+Task ID: ios-page-comparison-29.8
+Agent: main
+Task: Compare every page of the iPhone app with the Android phone app, with screenshots, and port what is missing
+
+Work Log:
+- Captured about 180 Android pictures (API 30 emulator, seeded library) and 110 iPhone pictures (Compose drawn on the JVM), compared them page by page, and compared the features in the code.
+- Ported to iPhone: own playlists (create, edit, sort, merge, import, export), pins, recommendations, complete menus, multi selection, song details, app lock, release notes, A-B loop, sleep timer options, listen-together blocking and custom server.
+- Aligned the look of statistics, moods, library, history, new releases, radio, alarms, recognition and collection headers.
+
+Stage Summary:
+- Deliberately not ported: Android Auto, AOD, TV, Spotify/Deezer/Apple Music/Tidal/Qobuz, Telegram, USB DSP, Liquid Glass styles, local files, BitChord/TikTok/SimpMusic/SpatialFlow players.
