@@ -166,20 +166,6 @@ internal fun durationText(seconds: Int): String? {
 internal fun songsSummary(songs: List<SavedSong>): String =
     listOfNotNull(songsText(songs.size), durationText(songs.sumOf { it.duration ?: 0 })).joinToString("  •  ")
 
-internal fun elapsedText(
-    since: Long,
-    now: Long,
-): String? {
-    val minutes = (now - since) / 60_000
-    return when {
-        since <= 0L || minutes < 0 -> null
-        minutes < 1 -> "à l'instant"
-        minutes < 60 -> "$minutes min"
-        minutes < 1_440 -> "${minutes / 60} h"
-        else -> "${minutes / 1_440} j"
-    }
-}
-
 @Composable
 internal fun LibraryBackBar(
     onBack: () -> Unit,

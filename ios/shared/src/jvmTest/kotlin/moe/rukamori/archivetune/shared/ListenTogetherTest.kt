@@ -202,10 +202,11 @@ class ListenTogetherTest {
         player.index = 0
         player.isPlaying = true
         player.positionMs = 5_000L
-        lt.createRoom("Samy")
+        lt.createRoom("Samy", " Salon du soir ")
         assertEquals(listOf("create_room"), connection.types())
         lt.handle("""{"type":"room_created","payload":{"room_code":"ABCD12","user_id":"h","session_token":"t"}}""")
         assertEquals(LtRole.HOST, lt.role.value)
+        assertEquals("Salon du soir", lt.roomName.value)
         lt.tick()
         val change = LtCodec.payload(connection.last("playback_action"), PlaybackActionPayload.serializer())!!
         assertEquals("change_track", change.action)
