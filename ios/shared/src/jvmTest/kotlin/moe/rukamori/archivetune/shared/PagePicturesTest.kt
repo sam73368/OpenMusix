@@ -309,9 +309,30 @@ class PagePicturesTest {
         ) = runCatching(work).onFailure { println("step $name: $it") }
 
         fun tap(label: String) = onAllNodesWithContentDescription(label).onLast().performClick()
+        runOnUiThread { shownPlayer?.playQueue(songs, 0, "Racine carrée") }
+        settle(40)
+        page("voiture", Screen.CarMode, 0, 60)
+        page("reveil-nouveau", Screen.AlarmEditor(null), 2)
+        page("r-paroles", Screen.LyricsSettings, 3)
+        page("r-egaliseur", Screen.Equalizer, 2)
+        step("room") {
+            val session = ListenTogether.shared ?: return@step
+            runOnUiThread {
+                session.updateSettings { it.copy(username = "Samy") }
+                session.handle("""{"type":"room_created","payload":{"room_code":"K7QX2M9P","user_id":"h","session_token":"t"}}""")
+                session.handle("""{"type":"user_joined","payload":{"user_id":"m","username":"Alex"}}""")
+                session.handle("""{"type":"join_request","payload":{"user_id":"z","username":"Camille"}}""")
+                listOf(LtCodec.control(ChatControlEvent(ChatControlEvent.VOLUME, volume = 1f)), "Bonne idée, celle-là !").forEachIndexed { index, text ->
+                    session.handle(LtCodec.encode(LtTypes.CHAT, ChatMessagePayload.serializer(), ChatMessagePayload("m", "Alex", text, index + 1L)))
+                }
+                session.tick()
+            }
+            page("salon", Screen.ListenTogether, 3, 40)
+        }
         step("player") {
             runOnUiThread { shownPlayer?.playQueue(songs, 0, "Racine carrée") }
             settle(60)
+            page("accueil", null)
             shot("avec-mini-0")
             onAllNodesWithText(songs[0].title).onLast().performClick()
             settle(100)
@@ -321,11 +342,8 @@ class PagePicturesTest {
             tap("Plus")
             settle(40)
             scrolled("lecteur-menu", 2)
-            onAllNodesWithText("Détails").onLast().performClick()
-            settle(30)
-            shot("lecteur-details-0")
-            onAllNodesWithText("Fermer").onLast().performClick()
-            settle(30)
+            onAllNodesWithText("Copier le lien").onLast().performClick()
+            settle(40)
         }
         step("lyrics") {
             tap("Paroles")
@@ -343,30 +361,12 @@ class PagePicturesTest {
             tap("File d'attente")
             settle(40)
             shot("lecteur-file-0")
-        }
-        step("room") {
-            val session = ListenTogether.shared ?: return@step
-            runOnUiThread {
-                session.updateSettings { it.copy(username = "Samy") }
-                session.handle("""{"type":"room_created","payload":{"room_code":"K7QX2M9P","user_id":"h","session_token":"t"}}""")
-                session.handle("""{"type":"user_joined","payload":{"user_id":"m","username":"Alex"}}""")
-                session.handle("""{"type":"join_request","payload":{"user_id":"z","username":"Camille"}}""")
-                listOf(LtCodec.control(ChatControlEvent(ChatControlEvent.VOLUME, volume = 1f)), "Bonne idée, celle-là !").forEachIndexed { index, text ->
-                    session.handle(LtCodec.encode(LtTypes.CHAT, ChatMessagePayload.serializer(), ChatMessagePayload("m", "Alex", text, index + 1L)))
-                }
-                session.tick()
-            }
-            page("salon", Screen.ListenTogether, 3, 40)
-            onAllNodesWithText("Partager un titre dans la discussion").onLast().performClick()
-            settle(40)
-            shot("salon-titre-0")
-            onAllNodes(isRoot()).onFirst().performTouchInput { swipe(Offset(300f, 60f), Offset(300f, 61f), 50) }
+            onAllNodesWithContentDescription("Plus").onLast().performClick()
             settle(30)
+            onAllNodesWithText("Sélectionner plusieurs titres").onLast().performClick()
+            settle(30)
+            shot("lecteur-file-selection-0")
         }
-        page("voiture", Screen.CarMode, 0, 60)
-        page("reveil-nouveau", Screen.AlarmEditor(null), 2)
-        page("r-paroles", Screen.LyricsSettings, 3)
-        page("r-egaliseur", Screen.Equalizer, 2)
     }
 
     private var shownPlayer: PlayerController? = null
