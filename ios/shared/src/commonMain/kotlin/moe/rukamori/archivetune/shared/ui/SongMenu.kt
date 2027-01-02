@@ -154,10 +154,11 @@ fun SongMenuSheet(
                 }
             }
             ImageSharing.share?.let { share ->
-                if (song.thumbnail.isNotBlank()) {
+                val cover = albumCover(song.album?.id, song.thumbnail).resizedThumbnail(1200)
+                if (!cover.isNullOrBlank()) {
                     MenuRow(AppIcons.Image, "Enregistrer la pochette") {
                         scope.launch {
-                            albumCover(song.album?.id, song.thumbnail).resizedThumbnail(1200)?.let { GifLoader.still(it) }?.let { share(it, PlaylistCsv.fileName(song.title).removeSuffix(".csv") + ".png") }
+                            GifLoader.still(cover)?.let { share(it, PlaylistCsv.fileName(song.title).removeSuffix(".csv") + ".png") }
                             onDismiss()
                         }
                     }

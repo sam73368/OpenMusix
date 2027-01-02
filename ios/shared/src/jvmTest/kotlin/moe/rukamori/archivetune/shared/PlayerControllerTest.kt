@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.shared
 
+import moe.rukamori.archivetune.shared.player.AbLoop
+import moe.rukamori.archivetune.innertube.models.Album
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import moe.rukamori.archivetune.innertube.models.Artist
@@ -115,6 +117,36 @@ class PlayerControllerTest {
         assertEquals(listOf("load a", "preload b", "fade 6.0", "load b"), engine.calls)
         progress(195_000)
         assertEquals("load b", engine.calls.last())
+    }
+
+    @Test
+    fun songsOfOneAlbumAreNotFaded() {
+        options = PlayerOptions(crossfadeSeconds = 6, noFadeInAlbums = true)
+        val album = Album("Album", "MPRE1")
+        player.playQueue(songs("a", "b").map { it.copy(album = album) })
+        progress(194_000)
+        assertTrue(engine.calls.none { it.startsWith("fade") })
+    }
+
+    @Test
+    fun theLoopGoesBackToItsStart() {
+        player.playQueue(songs("a", "b"))
+        progress(30_000)
+        player.cycleAbLoop()
+        progress(45_000)
+        player.cycleAbLoop()
+        assertEquals(AbLoop(30_000, 45_000), player.abLoop.value)
+        progress(45_200)
+        assertEquals(30_000, player.positionMs.value)
+        player.next()
+        assertEquals(null, player.abLoop.value)
+    }
+
+    @Test
+    fun anAlbumIsPlayedNextInItsOwnOrder() {
+        player.playQueue(songs("a", "z"))
+        player.playAllNext(songs("b", "c", "d"))
+        assertEquals(listOf("a", "b", "c", "d", "z"), player.queue.value.map { it.id })
     }
 
     @Test

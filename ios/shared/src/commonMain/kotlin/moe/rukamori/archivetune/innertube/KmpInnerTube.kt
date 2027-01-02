@@ -34,7 +34,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import moe.rukamori.archivetune.innertube.models.YouTubeClient
 import moe.rukamori.archivetune.innertube.models.YouTubeLocale
-import moe.rukamori.archivetune.innertube.models.PlaylistDeleteBody
+import moe.rukamori.archivetune.innertube.models.body.PlaylistDeleteBody
 import moe.rukamori.archivetune.innertube.models.body.AccountMenuBody
 import moe.rukamori.archivetune.innertube.models.body.Action
 import moe.rukamori.archivetune.innertube.models.body.BrowseBody
