@@ -7,14 +7,6 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
-import moe.rukamori.archivetune.shared.ui.Thumbnail
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.sync.Semaphore
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.runtime.produceState
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,6 +25,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,22 +35,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.pages.BrowseResult
 import moe.rukamori.archivetune.innertube.pages.MoodAndGenres
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.podcast.playItem
+import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.ErrorBox
 import moe.rukamori.archivetune.shared.ui.ItemCard
 import moe.rukamori.archivetune.shared.ui.LoadingBox
@@ -63,6 +65,7 @@ import moe.rukamori.archivetune.shared.ui.Navigator
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.SectionTitle
+import moe.rukamori.archivetune.shared.ui.Thumbnail
 
 object MoodsCache {
     private val mutex = Mutex()
@@ -147,7 +150,7 @@ private fun MoodCard(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Black,
             color = Color.White,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 92.dp, bottom = 16.dp),
         )
@@ -196,7 +199,7 @@ fun MoodsScreen(
         result = MoodsCache.load()
     }
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Ambiance et genres", onBack = navigator::back) }
+        item { ScreenHeader(title = "Ambiance et genres", onBack = navigator::back) { IconButton(onClick = navigator::goHome) { Icon(AppIcons.Home, contentDescription = "Accueil") } } }
         val current = result
         when {
             current == null -> item { LoadingBox() }

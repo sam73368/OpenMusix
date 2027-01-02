@@ -326,6 +326,7 @@ fun StatsScreen(
     LazyColumn(contentPadding = contentPadding) {
         item {
             ScreenHeader(title = "Statistiques", onBack = navigator::back) {
+                IconButton(onClick = navigator::goHome) { Icon(AppIcons.Home, contentDescription = "Accueil") }
                 IconButton(onClick = { navigator.push(Screen.YearInMusic) }) { Icon(AppIcons.AutoAwesome, contentDescription = "Mon année en musique") }
             }
         }

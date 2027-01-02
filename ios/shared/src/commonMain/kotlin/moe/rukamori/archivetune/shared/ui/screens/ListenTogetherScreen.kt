@@ -8,23 +8,29 @@
 package moe.rukamori.archivetune.shared.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -45,12 +51,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import moe.rukamori.archivetune.shared.account.AccountState
 import moe.rukamori.archivetune.shared.account.LocalAccount
 import moe.rukamori.archivetune.shared.listentogether.ListenTogether
@@ -70,7 +79,6 @@ import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
 import moe.rukamori.archivetune.shared.ui.OpenMusixPink
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.Thumbnail
-import kotlin.math.roundToInt
 
 @Composable
 fun ListenTogetherScreen(
@@ -122,20 +130,14 @@ private fun LobbyContent(
     val accountState by LocalAccount.current.state.collectAsState()
     val accountName = (accountState as? AccountState.SignedIn)?.info?.name
     var name by remember { mutableStateOf(settings.username.ifBlank { accountName.orEmpty() }) }
+    var roomName by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var waitingForHost by remember { mutableStateOf(false) }
     var customServer by remember { mutableStateOf(false) }
     val busy = connection == LtConnectionState.CONNECTING || (waitingForHost && connection == LtConnectionState.CONNECTED)
     LazyColumn(contentPadding = contentPadding) {
-        item { ScreenHeader(title = "Écoute partagée", onBack = navigator::back) }
-        item {
-            Text(
-                "Écoute la même musique en même temps que tes amis, sur iPhone ou Android. L'hôte choisit la musique, les invités suivent automatiquement et tout le monde peut discuter et proposer des chansons.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
+        item { ScreenHeader(title = "", onBack = navigator::back) }
+        item { LobbyHero() }
         notice?.let { message ->
             item {
                 NoticeRow(message) {
@@ -145,14 +147,49 @@ private fun LobbyContent(
             }
         }
         item {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(32) },
-                label = { Text("Ton nom") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+            Column(
+                Modifier
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LobbyField(name, { name = it.take(32) }, "Nom d'utilisateur", AppIcons.Person)
+                LobbyField(roomName, { roomName = it.take(64) }, "Nom du salon", AppIcons.Edit)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(AppIcons.Group, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Code du salon", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                RoomCodeField(code) { code = it }
+                val joining = code.isNotEmpty()
+                FilledTonalButton(
+                    onClick = {
+                        waitingForHost = joining
+                        if (joining) session.joinRoom(code, name) else session.createRoom(name, roomName)
+                    },
+                    enabled = name.isNotBlank() && (!joining || code.length >= 4) && !busy,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Icon(if (joining) AppIcons.Group else AppIcons.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (joining) "Rejoindre" else "Créer")
+                }
+            }
         }
+        if (busy) {
+            item {
+                Text(
+                    if (connection == LtConnectionState.CONNECTING) "Connexion au serveur…" else "Demande envoyée. En attente de l'accord de l'hôte…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = OpenMusixCyan,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+        item { SettingsSection("Photo de profil") }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -170,48 +207,6 @@ private fun LobbyContent(
                     )
                 }) { Text(if (settings.avatar == null) "Choisir une photo" else "Changer la photo") }
                 if (settings.avatar != null) TextButton(onClick = { session.setAvatar(null) }) { Text("Retirer") }
-            }
-        }
-        item {
-            Button(
-                onClick = {
-                    waitingForHost = false
-                    session.createRoom(name)
-                },
-                enabled = name.isNotBlank() && !busy,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            ) { Text("Créer un salon") }
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { value -> code = value.filter { it.isLetterOrDigit() }.uppercase().take(8) },
-                    label = { Text("Code du salon") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                FilledTonalButton(
-                    onClick = {
-                        waitingForHost = true
-                        session.joinRoom(code, name)
-                    },
-                    enabled = name.isNotBlank() && code.length >= 4 && !busy,
-                ) { Text("Rejoindre") }
-            }
-        }
-        if (busy) {
-            item {
-                Text(
-                    if (connection == LtConnectionState.CONNECTING) "Connexion au serveur…" else "Demande envoyée. En attente de l'accord de l'hôte…",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = OpenMusixCyan,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
             }
         }
         item { SettingsSection("Serveur") }
@@ -298,6 +293,79 @@ private fun LobbyContent(
         }
     }
 }
+
+@Composable
+private fun LobbyHero() {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(80.dp).clip(CircleShape).background(scheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(AppIcons.Group, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(40.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("ÉCOUTE PARTAGÉE", style = MaterialTheme.typography.labelMedium, color = scheme.primary)
+                Text("Écoute partagée", style = MaterialTheme.typography.headlineLarge, color = scheme.onSurface)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Écoutez de la musique avec vos amis en temps réel, sur iPhone ou Android. Créez un salon pour être l'hôte ou entrez un code pour en rejoindre un.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun LobbyField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    icon: ImageVector,
+) = OutlinedTextField(
+    value = value,
+    onValueChange = onChange,
+    placeholder = { Text(label) },
+    leadingIcon = { Icon(icon, contentDescription = label) },
+    singleLine = true,
+    shape = RoundedCornerShape(16.dp),
+    modifier = Modifier.fillMaxWidth(),
+)
+
+/** One box per character of the code, as on Android. */
+@Composable
+private fun RoomCodeField(
+    code: String,
+    onChange: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    BasicTextField(
+        value = code,
+        onValueChange = { value -> onChange(value.filter { it.isLetterOrDigit() }.uppercase().take(CODE_LENGTH)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Code du salon" },
+        decorationBox = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(CODE_LENGTH) { index ->
+                    val next = index == code.length.coerceAtMost(CODE_LENGTH - 1)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .border(if (next) 2.dp else 1.dp, if (next) scheme.primary else scheme.outlineVariant, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(code.getOrNull(index)?.toString().orEmpty(), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+                    }
+                }
+            }
+        },
+    )
+}
+
+private const val CODE_LENGTH = 8
 
 @Composable
 private fun RoomContent(

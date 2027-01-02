@@ -206,6 +206,9 @@ class ListenTogether(
     private val _roomName = MutableStateFlow<String?>(null)
     val roomName: StateFlow<String?> = _roomName.asStateFlow()
 
+    /** Name typed before the room exists. */
+    private var newRoomName: String? = null
+
     private val volumes = RoomVolumes()
     val myVolume: StateFlow<Float> = volumes.mine
     val memberVolumes: StateFlow<Map<String, Float>> = volumes.others
@@ -341,7 +344,11 @@ class ListenTogether(
     private val avatarIndex: Int
         get() = if (_settings.value.avatar != null) LtCodec.CUSTOM_AVATAR_INDEX else 0
 
-    fun createRoom(username: String) {
+    fun createRoom(
+        username: String,
+        name: String = "",
+    ) {
+        newRoomName = name.trim().take(64).ifEmpty { null }
         prepareSession(username)
         pendingAction = LtCodec.encode(LtTypes.CREATE_ROOM, CreateRoomPayload.serializer(), CreateRoomPayload(username.trim(), avatarIndex))
         sendOrConnect()
@@ -893,6 +900,9 @@ class ListenTogether(
                 sentTrackId = null
                 sentPlaying = null
                 enterRoom(payload.roomCode)
+                // The people who join receive it with their welcome.
+                _roomName.value = newRoomName
+                newRoomName = null
                 system("Salon ${payload.roomCode} créé. Partage ce code avec tes amis.")
             }
             LtTypes.JOIN_REQUEST -> {
