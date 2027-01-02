@@ -75,6 +75,31 @@ class LyricsRepository(
     private val youLyPlus = YouLyPlusSource(client)
     private val unison = UnisonSource(client)
 
+    private val origins = ArrayDeque<Pair<Lyrics, LyricsSource>>()
+
+    private fun from(
+        source: LyricsSource,
+        lyrics: Lyrics?,
+    ): Lyrics? {
+        if (lyrics != null) {
+            origins.addLast(lyrics to source)
+            if (origins.size > MAX_ORIGINS) origins.removeFirst()
+        }
+        return lyrics
+    }
+
+    private fun rememberOrigin(
+        song: SongItem,
+        lyrics: Lyrics,
+    ) {
+        storage?.set(sourceKey(song), origins.lastOrNull { it.first === lyrics }?.second?.name.orEmpty())
+    }
+
+    /** Who gave the lyrics of this song; null for the ones written by hand. */
+    fun sourceOf(song: SongItem): LyricsSource? = storage?.get(sourceKey(song))?.let { name -> LyricsSource.entries.firstOrNull { it.name == name } }
+
+    private fun sourceKey(song: SongItem) = storageKey(song).replaceFirst("lyrics.", "lyrics-source.")
+
     fun forget(song: SongItem) {
         cache.remove(song.id)
         storage?.set(storageKey(song), "")
@@ -96,6 +121,7 @@ class LyricsRepository(
         lyrics: Lyrics,
     ) {
         cache[song.id] = lyrics
+        rememberOrigin(song, lyrics)
         when (lyrics) {
             is Lyrics.Synced -> storage?.set(storageKey(song), storedJson.encodeToString(storedLines, lyrics.lines))
             is Lyrics.Plain -> storage?.set(storageKey(song), PLAIN_MARK + lyrics.text)
@@ -124,18 +150,20 @@ class LyricsRepository(
         val album = song.album?.name
         val duration = song.duration
         val isYouTube = VIDEO_ID.matches(song.id)
-        return when (source) {
-            LyricsSource.LRCLIB -> exact(title, artist, album, duration)?.toLyrics() ?: search(title, artist, duration)?.toLyrics()
-            LyricsSource.LRC_RED -> lrcRed.fetch(title, artist, duration)
-            LyricsSource.BINI -> bini.fetch(title, artist, album, duration)
-            LyricsSource.BETTER -> betterLyrics.fetch(title, artist, album, duration)
-            LyricsSource.BETTER_PORTATO -> betterLyrics.fetch(title, artist, album, duration, BetterLyricsSource.PORTATO_PATH)
-            LyricsSource.YOULY_PLUS -> youLyPlus.fetch(title, artist, album, duration)
-            LyricsSource.UNISON -> unison.fetch(title, artist, album, duration)
-            LyricsSource.SIMPMUSIC -> if (isYouTube) simpMusic(song.id, duration) else null
-            LyricsSource.KUGOU -> kuGou.fetch(title, artist, duration)
-            LyricsSource.YOUTUBE -> if (isYouTube) youTubeMusic(song.id) else null
-        }
+        val lyrics =
+            when (source) {
+                LyricsSource.LRCLIB -> exact(title, artist, album, duration)?.toLyrics() ?: search(title, artist, duration)?.toLyrics()
+                LyricsSource.LRC_RED -> lrcRed.fetch(title, artist, duration)
+                LyricsSource.BINI -> bini.fetch(title, artist, album, duration)
+                LyricsSource.BETTER -> betterLyrics.fetch(title, artist, album, duration)
+                LyricsSource.BETTER_PORTATO -> betterLyrics.fetch(title, artist, album, duration, BetterLyricsSource.PORTATO_PATH)
+                LyricsSource.YOULY_PLUS -> youLyPlus.fetch(title, artist, album, duration)
+                LyricsSource.UNISON -> unison.fetch(title, artist, album, duration)
+                LyricsSource.SIMPMUSIC -> if (isYouTube) simpMusic(song.id, duration) else null
+                LyricsSource.KUGOU -> kuGou.fetch(title, artist, duration)
+                LyricsSource.YOUTUBE -> if (isYouTube) youTubeMusic(song.id) else null
+            }
+        return from(source, lyrics)
     }
 
     /** Everything the sources know for a title and an artist typed by hand. */
@@ -177,14 +205,15 @@ class LyricsRepository(
             coroutineScope {
                 val timed = if (wordByWord) timedSources(title, artist, song.album?.name, duration).map { async { withTimeoutOrNull(TIMED_SOURCE_MS) { attempt(it) } } } else emptyList()
                 val usual =
-                    (if (on(LyricsSource.LRCLIB)) attempt { exact(title, artist, song.album?.name, duration)?.toLyrics() } else null)
-                        ?: (if (isYouTube && on(LyricsSource.SIMPMUSIC)) attempt { simpMusic(song.id, duration) } else null)
-                        ?: (if (on(LyricsSource.LRCLIB)) attempt { search(title, artist, duration)?.toLyrics() } else null)
+                    (if (on(LyricsSource.LRCLIB)) attempt { from(LyricsSource.LRCLIB, exact(title, artist, song.album?.name, duration)?.toLyrics()) } else null)
+                        ?: (if (isYouTube && on(LyricsSource.SIMPMUSIC)) attempt { from(LyricsSource.SIMPMUSIC, simpMusic(song.id, duration)) } else null)
+                        ?: (if (on(LyricsSource.LRCLIB)) attempt { from(LyricsSource.LRCLIB, search(title, artist, duration)?.toLyrics()) } else null)
                 val candidates = timed.awaitAll().filterIsInstance<Lyrics.Synced>()
                 val reference = if (candidates.isEmpty()) null else usual ?: if (isYouTube) attempt { youTubeMusic(song.id) } else null
                 choose(usual, reference, candidates) ?: lastResort(song, title, artist, duration, isYouTube)
             }
         cache[song.id] = result
+        if (result != null) rememberOrigin(song, result)
         if (result is Lyrics.Synced) storage?.set(storageKey(song), storedJson.encodeToString(storedLines, result.lines))
         return result
     }
@@ -214,7 +243,7 @@ class LyricsRepository(
             LyricsSource.BETTER_PORTATO to suspend { betterLyrics.fetch(title, artist, album, duration, BetterLyricsSource.PORTATO_PATH) },
             LyricsSource.YOULY_PLUS to suspend { youLyPlus.fetch(title, artist, album, duration) },
             LyricsSource.UNISON to suspend { unison.fetch(title, artist, album, duration) },
-        ).filter { on(it.first) }.map { it.second }
+        ).filter { on(it.first) }.map { (source, load) -> suspend { from(source, load()) } }
 
     private fun on(source: LyricsSource): Boolean = source !in offSources
 
@@ -225,15 +254,15 @@ class LyricsRepository(
         duration: Int?,
         isYouTube: Boolean,
     ): Lyrics? {
-        val official = if (isYouTube) attempt { youTubeMusic(song.id) } else null
+        val official = if (isYouTube) attempt { from(LyricsSource.YOUTUBE, youTubeMusic(song.id)) } else null
         val officialText = (official as? Lyrics.Plain)?.text
 
         fun accepted(lyrics: Lyrics?): Lyrics? {
             val synced = lyrics as? Lyrics.Synced ?: return null
             return synced.takeIf { officialText == null || LyricsTitleMatch.sameLyrics(officialText, it.lines.joinToString("\n") { line -> line.text }) }
         }
-        return accepted(if (on(LyricsSource.BETTER)) attempt { betterLyrics.fetch(title, artist, song.album?.name, duration) } else null)
-            ?: accepted(if (on(LyricsSource.KUGOU)) attempt { kuGou.fetch(title, artist, duration) } else null)
+        return accepted(if (on(LyricsSource.BETTER)) attempt { from(LyricsSource.BETTER, betterLyrics.fetch(title, artist, song.album?.name, duration)) } else null)
+            ?: accepted(if (on(LyricsSource.KUGOU)) attempt { from(LyricsSource.KUGOU, kuGou.fetch(title, artist, duration)) } else null)
             ?: official.takeIf { on(LyricsSource.YOUTUBE) }
     }
 
@@ -318,6 +347,7 @@ class LyricsRepository(
     }
 
     companion object {
+        private const val MAX_ORIGINS = 60
         private const val TIMED_SOURCE_MS = 7_000L
         private const val MANUAL_SEARCH_MS = 12_000L
         private const val PLAIN_MARK = "text:"

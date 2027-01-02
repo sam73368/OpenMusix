@@ -161,6 +161,7 @@ class PlayerController(
         title: String? = null,
         continueWithRadio: Boolean = true,
         autoplay: Boolean = true,
+        startPositionMs: Long = 0L,
     ) {
         if (songs.isEmpty()) return
         radioJob?.cancel()
@@ -171,10 +172,10 @@ class PlayerController(
         if (options().permanentShuffle && autoplay && songs.size > 1) {
             shuffled = true
             _queue.value = listOf(songs[start]) + (songs.take(start) + songs.drop(start + 1)).shuffled()
-            playIndex(0)
+            this.startIndex(0, autoplay = true, fromMs = startPositionMs)
         } else {
             _queue.value = songs
-            playIndex(start, autoplay)
+            this.startIndex(start, autoplay, startPositionMs)
         }
     }
 
@@ -488,6 +489,19 @@ class PlayerController(
         list.removeAt(index)
         _queue.value = list
         if (index < _currentIndex.value) _currentIndex.value -= 1
+        updateNavigation()
+    }
+
+    /** Puts back a song taken out of the queue by mistake. */
+    fun insertInQueue(
+        index: Int,
+        song: SongItem,
+    ) {
+        val list = _queue.value.toMutableList()
+        val place = index.coerceIn(0, list.size)
+        list.add(place, song)
+        _queue.value = list
+        if (place <= _currentIndex.value) _currentIndex.value += 1
         updateNavigation()
     }
 

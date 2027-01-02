@@ -7,62 +7,55 @@
 
 package moe.rukamori.archivetune.shared
 
-import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
+import kotlin.time.Clock
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.models.SongItem
-import moe.rukamori.archivetune.shared.radio.isRadioMediaId
-import moe.rukamori.archivetune.shared.scrobble.ListenListener
-import moe.rukamori.archivetune.shared.scrobble.ListenTracker
-import moe.rukamori.archivetune.shared.scrobble.ScrobbleStore
-import moe.rukamori.archivetune.shared.stats.StatsStore
-import kotlin.time.Clock
-import moe.rukamori.archivetune.shared.catalog.AlbumEditionService
-import moe.rukamori.archivetune.shared.catalog.AlbumKindRepository
-import moe.rukamori.archivetune.shared.catalog.NewReleasesLoader
-import moe.rukamori.archivetune.shared.catalog.SharedCatalog
+import moe.rukamori.archivetune.shared.account.AccountStore
 import moe.rukamori.archivetune.shared.alarm.AlarmStore
-import moe.rukamori.archivetune.shared.listentogether.ListenTogether
-import moe.rukamori.archivetune.shared.listentogether.PlatformLtNotifier
-import moe.rukamori.archivetune.shared.discord.DiscordStore
-import moe.rukamori.archivetune.shared.shazam.MusicRecognitionStore
-import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
-import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
+import moe.rukamori.archivetune.shared.alarm.MusicAlarm
 import moe.rukamori.archivetune.shared.automix.AutoMix
 import moe.rukamori.archivetune.shared.automix.SongAnalyzer
 import moe.rukamori.archivetune.shared.backup.AutoBackup
 import moe.rukamori.archivetune.shared.backup.Backup
+import moe.rukamori.archivetune.shared.catalog.AlbumEditionService
+import moe.rukamori.archivetune.shared.catalog.AlbumKindRepository
+import moe.rukamori.archivetune.shared.catalog.NewReleasesLoader
+import moe.rukamori.archivetune.shared.catalog.SharedCatalog
 import moe.rukamori.archivetune.shared.covers.CoverStore
+import moe.rukamori.archivetune.shared.discord.DiscordStore
+import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.equalizer.Equalizer
 import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
-import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
-import moe.rukamori.archivetune.shared.account.AccountStore
-import moe.rukamori.archivetune.shared.download.DownloadStore
 import moe.rukamori.archivetune.shared.library.FileStorage
+import moe.rukamori.archivetune.shared.library.LibraryStore
+import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.library.deleteStoredFiles
 import moe.rukamori.archivetune.shared.library.folderBytes
 import moe.rukamori.archivetune.shared.library.freeDiskBytes
+import moe.rukamori.archivetune.shared.listentogether.ListenTogether
+import moe.rukamori.archivetune.shared.listentogether.LtRole
+import moe.rukamori.archivetune.shared.listentogether.PlatformLtNotifier
+import moe.rukamori.archivetune.shared.listentogether.PlayerLtPlayer
+import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
 import moe.rukamori.archivetune.shared.platform.DeviceStorage
-import moe.rukamori.archivetune.shared.theme.AppFont
-import moe.rukamori.archivetune.shared.views.ViewCounts
-import moe.rukamori.archivetune.shared.ui.ImageSharing
-import moe.rukamori.archivetune.shared.ui.TextSharing
-import moe.rukamori.archivetune.shared.ui.bundledFontFamily
-import moe.rukamori.archivetune.shared.ui.shareTextWithSystem
-import moe.rukamori.archivetune.shared.ui.player.SharedLyrics
-import moe.rukamori.archivetune.shared.ui.shareImageWithSystem
-import moe.rukamori.archivetune.shared.library.LibraryStore
-import moe.rukamori.archivetune.shared.library.UserDefaultsStorage
 import moe.rukamori.archivetune.shared.platform.PlatformServices
+import moe.rukamori.archivetune.shared.player.AudioEngine
+import moe.rukamori.archivetune.shared.player.PlayState
+import moe.rukamori.archivetune.shared.player.PlaybackProgressTracker
+import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.player.PlayerOptions
+import moe.rukamori.archivetune.shared.player.QueueStore
 import moe.rukamori.archivetune.shared.plex.PlexStore
 import moe.rukamori.archivetune.shared.plex.PlexSync
 import moe.rukamori.archivetune.shared.plex.PlexTimeline
@@ -75,26 +68,38 @@ import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.shared.radio.RadioDirectory
 import moe.rukamori.archivetune.shared.radio.RadioFavoritesStore
 import moe.rukamori.archivetune.shared.radio.RadioLogos
+import moe.rukamori.archivetune.shared.radio.isRadioMediaId
+import moe.rukamori.archivetune.shared.scrobble.ListenListener
+import moe.rukamori.archivetune.shared.scrobble.ListenTracker
+import moe.rukamori.archivetune.shared.scrobble.ScrobbleStore
+import moe.rukamori.archivetune.shared.settings.AiContentFilter
 import moe.rukamori.archivetune.shared.settings.SettingsStore
-import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
-import moe.rukamori.archivetune.shared.player.AudioEngine
-import moe.rukamori.archivetune.shared.player.PlayState
-import moe.rukamori.archivetune.shared.player.PlaybackProgressTracker
-import moe.rukamori.archivetune.shared.player.PlayerController
-import moe.rukamori.archivetune.shared.player.PlayerOptions
-import moe.rukamori.archivetune.shared.player.QueueStore
+import moe.rukamori.archivetune.shared.shazam.MusicRecognitionStore
+import moe.rukamori.archivetune.shared.smart.SmartPlaylistStore
 import moe.rukamori.archivetune.shared.soundcloud.SoundCloud
+import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.soundcloud.isSoundCloudId
-import moe.rukamori.archivetune.shared.listentogether.LtRole
+import moe.rukamori.archivetune.shared.sponsorblock.SponsorBlock
+import moe.rukamori.archivetune.shared.stats.StatsStore
+import moe.rukamori.archivetune.shared.theme.AppFont
 import moe.rukamori.archivetune.shared.ui.GifLoader
+import moe.rukamori.archivetune.shared.ui.ImageSharing
 import moe.rukamori.archivetune.shared.ui.LoopingVideo
 import moe.rukamori.archivetune.shared.ui.NativeLoopingVideo
 import moe.rukamori.archivetune.shared.ui.SkiaGif
+import moe.rukamori.archivetune.shared.ui.TextSharing
 import moe.rukamori.archivetune.shared.ui.VideoViewFactory
+import moe.rukamori.archivetune.shared.ui.bundledFontFamily
+import moe.rukamori.archivetune.shared.ui.player.SharedLyrics
+import moe.rukamori.archivetune.shared.ui.shareImageWithSystem
+import moe.rukamori.archivetune.shared.ui.shareTextWithSystem
+import moe.rukamori.archivetune.shared.views.ViewCounts
 import platform.Foundation.NSTimeZone
 import platform.Foundation.localTimeZone
 import platform.Foundation.secondsFromGMT
 import platform.UIKit.UIViewController
+
+private const val LYRICS_PRELOAD_AFTER_MS = 8_000L
 
 /**
  * Entry point used by the Swift app:
@@ -137,7 +142,7 @@ fun MainViewController(
             engine,
             scope,
             onSongStarted = { song ->
-                if (settings.current.recordHistory) library.recordPlay(song)
+                if (settings.current.recordHistory && settings.current.historySeconds == 0) library.recordPlay(song)
                 PodcastLibrary.shared.recordPlay(song)
             },
             rejected = { library.data.value.notRecommended.toSet() },
@@ -181,6 +186,8 @@ fun MainViewController(
     Backup.storage = UserDefaultsStorage()
     AutoBackup.shared = AutoBackup(platform, UserDefaultsStorage()).also { it.start(scope) }
     AlarmStore.shared = AlarmStore(UserDefaultsStorage())
+    AiContentFilter.shared = AiContentFilter(FileStorage())
+    if (settings.current.hideAiContent) scope.launch { AiContentFilter.shared.refresh(Clock.System.now().toEpochMilliseconds()) }
     MusicRecognitionStore.shared = MusicRecognitionStore(UserDefaultsStorage())
     LyricsExtras.shared = LyricsExtras(platform)
     SharedLyrics.storage = FileStorage()
@@ -220,7 +227,9 @@ fun MainViewController(
     val tracker =
         ListenTracker(
             object : ListenListener {
-                override fun onNowPlaying(song: SongItem) = scrobble.nowPlaying(song)
+                override fun onNowPlaying(song: SongItem) {
+                    if (settings.current.scrobbleNowPlaying) scrobble.nowPlaying(song)
+                }
 
                 override fun onScrobble(
                     song: SongItem,
@@ -232,7 +241,10 @@ fun MainViewController(
                     startedAtMs: Long,
                     listenedMs: Long,
                 ) {
-                    if (settings.current.recordHistory) stats.record(song, startedAtMs, listenedMs)
+                    val wanted = settings.current.historySeconds * 1000L
+                    if (!settings.current.recordHistory || listenedMs < wanted) return
+                    if (wanted > 0) library.recordPlay(song)
+                    stats.record(song, startedAtMs, listenedMs)
                 }
             },
             timing = { scrobble.settings.value.timing },
@@ -247,13 +259,36 @@ fun MainViewController(
             }
         }
     scope.launch {
+        // The words of the next songs are ready before their turn.
+        player.currentIndex.collectLatest { index ->
+            delay(LYRICS_PRELOAD_AFTER_MS)
+            val count = settings.current.lyricsPreload
+            if (count == 0 || !platform.isOnline()) return@collectLatest
+            player.queue.value.drop(index + 1).take(count).filterNot { it.isPodcast || it.id.isRadioMediaId() }.forEach { song ->
+                runCatching { SharedLyrics.repository.lyricsFor(song, settings.current.lyricsWordByWord) }
+            }
+        }
+    }
+    scope.launch {
         scrobble.flushPending()
         while (isActive) {
             platform.consumeTriggeredAlarm()?.let { id ->
                 val alarm = AlarmStore.shared.alarm(id)
                 AlarmStore.shared.markFired(id)
-                val wake = alarm?.song?.let { listOf(it.toSongItem()) } ?: library.data.value.likedSongs.shuffled().take(50).map { it.toSongItem() }
-                if (wake.isNotEmpty()) player.playQueue(wake, 0, title = alarm?.title ?: "Réveil", continueWithRadio = alarm?.continueWithRadio ?: true)
+                val data = library.data.value
+                val wake =
+                    (alarm ?: MusicAlarm(id))
+                        .wakeSongs(data.likedSongs, downloads.songs.value, data.ownPlaylists, platform.isOnline())
+                        .map { it.toSongItem() }
+                if (wake.isNotEmpty()) {
+                    player.playQueue(
+                        wake,
+                        0,
+                        title = alarm?.title ?: "Réveil",
+                        continueWithRadio = alarm?.continueWithRadio ?: true,
+                        startPositionMs = (alarm?.startSeconds ?: 0) * 1000L,
+                    )
+                }
             }
             val song = player.currentSong?.takeUnless { it.id.isRadioMediaId() }
             val key = song?.let { "${player.playGeneration}:${it.id}" }

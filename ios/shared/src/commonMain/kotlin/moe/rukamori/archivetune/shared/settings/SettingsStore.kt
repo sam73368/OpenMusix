@@ -26,6 +26,8 @@ private const val ANDROID_LOOK_THEME = "ocean_blue"
 data class AppSettings(
     val radioWhenQueueEnds: Boolean = true,
     val recordHistory: Boolean = true,
+    val historySeconds: Int = 0,
+    val lyricsPreload: Int = 3,
     val showLyricsButton: Boolean = true,
     val queueLocked: Boolean = true,
     val playlistLocked: Boolean = true,
@@ -92,6 +94,13 @@ data class AppSettings(
     val recommendationRecency: Float = 0.5f,
     val appLock: Boolean = false,
     val appLockDelaySeconds: Int = 0,
+    val canvasOffSongs: Set<String> = emptySet(),
+    val hideAiContent: Boolean = false,
+    val hideAiModerate: Boolean = false,
+    val hiddenLibraryCards: Set<String> = emptySet(),
+    val hideNavLabels: Boolean = false,
+    val lyricsBlur: Boolean = false,
+    val scrobbleNowPlaying: Boolean = true,
 )
 
 internal fun AppSettings.withAndroidLook(): AppSettings =

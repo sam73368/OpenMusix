@@ -71,7 +71,9 @@ fun LibraryScreen(
     contentPadding: PaddingValues,
 ) {
     val library = LocalLibrary.current
-    val topLength = LocalSettings.current.settings.collectAsState().value.topLength
+    val settings by LocalSettings.current.settings.collectAsState()
+    val topLength = settings.topLength
+    val shown: (LibraryCard) -> Boolean = { it.name !in settings.hiddenLibraryCards }
     val data by library.data.collectAsState()
     val downloaded by LocalDownloads.current.songs.collectAsState()
     val plexIndex by (PlexSync.shared?.index ?: noPlexIndex).collectAsState()
@@ -124,21 +126,23 @@ fun LibraryScreen(
                 item { LibraryChip(LibrarySection.YOUTUBE.label, null) { open(LibrarySection.YOUTUBE) } }
             }
         }
-        item(key = "favorites") {
-            LibraryFavoritesCard(
-                count = data.likedSongs.size,
-                covers = data.likedSongs.take(8).map { albumCover(it.albumId, it.thumbnail) }.distinct().take(2),
-                onClick = { open(LibrarySection.LIKED) },
-                onPlay = { play(data.likedSongs, 0, "Favoris") },
-                onShuffle = { play(data.likedSongs.shuffled(), 0, "Favoris") },
-            )
+        if (shown(LibraryCard.LIKED)) {
+            item(key = "favorites") {
+                LibraryFavoritesCard(
+                    count = data.likedSongs.size,
+                    covers = data.likedSongs.take(8).map { albumCover(it.albumId, it.thumbnail) }.distinct().take(2),
+                    onClick = { open(LibrarySection.LIKED) },
+                    onPlay = { play(data.likedSongs, 0, "Favoris") },
+                    onShuffle = { play(data.likedSongs.shuffled(), 0, "Favoris") },
+                )
+            }
         }
         item(key = "tiles") {
             LibraryTileGrid(
-                listOf(
-                    LibraryTile(LibrarySection.DOWNLOADS.label, songsText(downloaded.size), AppIcons.Offline, LibraryAccent.Green) { open(LibrarySection.DOWNLOADS) },
-                    LibraryTile(LibrarySection.PLEX.label, songsText(plexIndex.tracks.size), AppIcons.Folder, LibraryAccent.Blue) { open(LibrarySection.PLEX) },
-                    LibraryTile("Mon top $topLength", "Plus écoutés", AppIcons.TrendingUp, LibraryAccent.Orange) { open(LibrarySection.TOP) },
+                listOfNotNull(
+                    LibraryTile(LibrarySection.DOWNLOADS.label, songsText(downloaded.size), AppIcons.Offline, LibraryAccent.Green) { open(LibrarySection.DOWNLOADS) }.takeIf { shown(LibraryCard.OFFLINE) },
+                    LibraryTile(LibrarySection.PLEX.label, songsText(plexIndex.tracks.size), AppIcons.Folder, LibraryAccent.Blue) { open(LibrarySection.PLEX) }.takeIf { shown(LibraryCard.PLEX) },
+                    LibraryTile("Mon top $topLength", "Plus écoutés", AppIcons.TrendingUp, LibraryAccent.Orange) { open(LibrarySection.TOP) }.takeIf { shown(LibraryCard.TOP) },
                     LibraryTile(LibrarySection.HISTORY.label, songsText(data.history.size), AppIcons.History, LibraryAccent.Violet) { open(LibrarySection.HISTORY) },
                     LibraryTile("Intelligentes", "Playlists auto", AppIcons.AutoAwesome, LibraryAccent.Pink) { open(LibrarySection.SMART) },
                     LibraryTile(LibrarySection.STATS.label, "Tes écoutes", AppIcons.BarChart, LibraryAccent.Amber) { open(LibrarySection.STATS) },

@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.shared.alarm
 
+import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,8 +16,13 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import moe.rukamori.archivetune.shared.library.InMemoryStorage
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
+import moe.rukamori.archivetune.shared.library.OwnPlaylist
 import moe.rukamori.archivetune.shared.library.SavedSong
-import kotlin.random.Random
+
+private const val MAX_SONGS = 100
+
+@Serializable
+enum class AlarmSource { SONG, LIKED, DOWNLOADS, PLAYLIST }
 
 @Serializable
 data class MusicAlarm(
@@ -28,7 +34,50 @@ data class MusicAlarm(
     val label: String = "",
     val enabled: Boolean = true,
     val continueWithRadio: Boolean = true,
+    val source: AlarmSource = if (song != null) AlarmSource.SONG else AlarmSource.LIKED,
+    val playlistId: String? = null,
+    val playlistName: String = "",
+    val shuffle: Boolean = true,
+    val startSeconds: Int = 0,
+    val offlineFallback: Boolean = true,
 ) {
+    val sourceLabel: String
+        get() =
+            when (source) {
+                AlarmSource.SONG -> song?.title ?: "Chansons aimées"
+                AlarmSource.LIKED -> if (shuffle) "Mes favoris au hasard" else "Chansons aimées"
+                AlarmSource.DOWNLOADS -> "Mes téléchargements"
+                AlarmSource.PLAYLIST -> playlistName.ifBlank { "Liste de lecture" }
+            }
+
+    /**
+     * What plays when the alarm opens the app. Without network, [offlineFallback] keeps the songs that are on the phone,
+     * or takes any of them.
+     */
+    fun wakeSongs(
+        liked: List<SavedSong>,
+        downloaded: List<SavedSong>,
+        playlists: List<OwnPlaylist>,
+        online: Boolean,
+        random: Random = Random.Default,
+    ): List<SavedSong> {
+        val chosen =
+            when (source) {
+                AlarmSource.SONG -> listOfNotNull(song)
+                AlarmSource.LIKED -> liked
+                AlarmSource.DOWNLOADS -> downloaded
+                AlarmSource.PLAYLIST -> playlists.firstOrNull { it.id == playlistId }?.songs.orEmpty()
+            }
+        val kept = downloaded.mapTo(HashSet()) { it.id }
+        val playable =
+            if (online || !offlineFallback) {
+                chosen.ifEmpty { liked }.ifEmpty { downloaded }
+            } else {
+                chosen.filter { it.id in kept }.ifEmpty { downloaded }
+            }
+        return (if (shuffle && playable.size > 1) playable.shuffled(random) else playable).take(MAX_SONGS)
+    }
+
     val timeLabel: String get() = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
 
     val daysLabel: String

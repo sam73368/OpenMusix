@@ -87,6 +87,8 @@ interface PlatformServices : SongFiles {
     /** Mobile data, a personal hotspot, or iOS's own Low Data Mode. */
     fun isMeteredNetwork(): Boolean = false
 
+    fun isOnline(): Boolean = true
+
     /** Asks for Face ID, Touch ID or the phone's code. */
     fun authenticateOwner(
         reason: String,

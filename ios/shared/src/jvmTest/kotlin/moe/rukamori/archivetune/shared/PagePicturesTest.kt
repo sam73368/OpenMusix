@@ -211,11 +211,16 @@ class PagePicturesTest {
         val stats = StatsStore(InMemoryStorage())
         repeat(160) { index -> stats.record(mixed[index * index % 20], System.currentTimeMillis() - index * 3_700_000L, 200_000L) }
         val player = PlayerController(SilentEngine(), MainScope())
+        shownPlayer = player
         ListenTogether.shared = ListenTogether(MainScope(), PlayerLtPlayer(player))
         try {
             SkikoComposeUiTest(WIDTH * 2, HEIGHT * 2, EmptyCoroutineContext, EmptyCoroutineContext, 30.minutes, Density(2f)).runTest {
                 mainClock.autoAdvance = false
                 setContent { App(player = player, platform = Platform, library = library, stats = stats, navigator = navigator) }
+                if (System.getenv("PAGE_PICTURES") == "player") {
+                    playerPages()
+                    return@runTest
+                }
                 page("accueil", null, 4, 120)
                 page("recherche", null, 2, 60, Tab.SEARCH)
                 runOnUiThread { navigator.search("Stromae") }
@@ -290,6 +295,58 @@ class PagePicturesTest {
             File(folder, "texts.txt").writeText(texts.toString())
         }
     }
+
+    private fun SkikoComposeUiTest.playerPages() {
+        val songs = runBlocking { listOf("Papaoutai", "Formidable", "Tous les mêmes", "Ta fête").mapNotNull { YouTube.search("$it Stromae", SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().filterIsInstance<SongItem>().firstOrNull() } }
+
+        fun step(
+            name: String,
+            work: () -> Unit,
+        ) = runCatching(work).onFailure { println("step $name: $it") }
+
+        fun tap(label: String) = onAllNodesWithContentDescription(label).onLast().performClick()
+        step("player") {
+            runOnUiThread { shownPlayer?.playQueue(songs, 0, "Racine carrée") }
+            settle(60)
+            shot("avec-mini-0")
+            onAllNodesWithText(songs[0].title).onLast().performClick()
+            settle(100)
+            shot("lecteur-0")
+        }
+        step("menu") {
+            tap("Plus")
+            settle(40)
+            scrolled("lecteur-menu", 2)
+            onAllNodesWithText("Détails").onLast().performClick()
+            settle(30)
+            shot("lecteur-details-0")
+            onAllNodesWithText("Fermer").onLast().performClick()
+            settle(30)
+        }
+        step("lyrics") {
+            tap("Paroles")
+            settle(260)
+            shot("lecteur-paroles-0")
+            onAllNodesWithText("Exporter").onLast().performClick()
+            settle(30)
+            shot("paroles-export-0")
+            onAllNodesWithText("Annuler").onLast().performClick()
+            settle(20)
+            tap("Paroles")
+            settle(30)
+        }
+        step("queue") {
+            tap("File d'attente")
+            settle(40)
+            shot("lecteur-file-0")
+        }
+        page("voiture", Screen.CarMode, 0, 60)
+        page("reveil-nouveau", Screen.AlarmEditor(null), 2)
+        page("r-paroles", Screen.LyricsSettings, 3)
+        page("r-egaliseur", Screen.Equalizer, 2)
+    }
+
+    private var shownPlayer: PlayerController? = null
 
     private fun fillLibrary(
         library: LibraryStore,

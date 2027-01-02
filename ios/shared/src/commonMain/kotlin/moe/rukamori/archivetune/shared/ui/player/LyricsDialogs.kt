@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.lyrics.FoundLyrics
@@ -41,9 +42,10 @@ import moe.rukamori.archivetune.shared.lyrics.Lyrics
 import moe.rukamori.archivetune.shared.lyrics.LyricsRepository
 import moe.rukamori.archivetune.shared.lyrics.asLrc
 import moe.rukamori.archivetune.shared.lyrics.asText
-import kotlin.math.abs
+import moe.rukamori.archivetune.shared.ui.TextSharing
+import moe.rukamori.archivetune.shared.ui.screens.SwitchRow
 
-internal enum class LyricsDialog { SEARCH, EDIT, OFFSET }
+internal enum class LyricsDialog { SEARCH, EDIT, OFFSET, EXPORT }
 
 /** « +0,5 s » */
 internal fun offsetText(ms: Long): String {
@@ -65,6 +67,7 @@ internal fun LyricsDialogs(
         LyricsDialog.SEARCH -> SearchDialog(song, onChosen, onDismiss)
         LyricsDialog.EDIT -> EditDialog(lyrics, onChosen, onDismiss)
         LyricsDialog.OFFSET -> OffsetDialog(offsetMs, onOffset, onDismiss)
+        LyricsDialog.EXPORT -> ExportDialog(song, lyrics, onDismiss)
     }
 }
 
@@ -151,6 +154,45 @@ private fun EditDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }
+
+@Composable
+private fun ExportDialog(
+    song: SongItem,
+    lyrics: Lyrics?,
+    onDismiss: () -> Unit,
+) {
+    val timed = lyrics is Lyrics.Synced
+    var clean by remember { mutableStateOf(false) }
+    val text = remember(lyrics, clean) { if (clean) lyrics?.asText().orEmpty() else lyrics?.asLrc().orEmpty() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Exporter les paroles") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Source : ${SharedLyrics.repository.sourceOf(song)?.label ?: "inconnue"}", style = MaterialTheme.typography.bodyMedium)
+                SwitchRow(
+                    "Mise en forme propre",
+                    if (timed) "Retire les temps, garde seulement le texte." else "Disponible seulement pour les paroles synchronisées.",
+                    clean && timed,
+                ) { if (timed) clean = it }
+                Text("Aperçu", style = MaterialTheme.typography.labelLarge)
+                Text(text.lineSequence().take(PREVIEW_LINES).joinToString("\n"), style = MaterialTheme.typography.bodySmall, maxLines = PREVIEW_LINES)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    TextSharing.share?.invoke(text)
+                    onDismiss()
+                },
+                enabled = text.isNotBlank(),
+            ) { Text("Exporter") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
+}
+
+private const val PREVIEW_LINES = 8
 
 @Composable
 private fun OffsetDialog(

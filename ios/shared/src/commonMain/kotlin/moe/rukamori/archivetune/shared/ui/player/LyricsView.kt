@@ -7,17 +7,14 @@
 
 package moe.rukamori.archivetune.shared.ui.player
 
-import moe.rukamori.archivetune.shared.ui.TextSharing
-import moe.rukamori.archivetune.shared.lyrics.asLrc
-import moe.rukamori.archivetune.shared.lyrics.LyricsSource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,26 +31,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.ai.AiException
 import moe.rukamori.archivetune.shared.library.KeyValueStorage
@@ -62,8 +62,9 @@ import moe.rukamori.archivetune.shared.lyrics.LyricWord
 import moe.rukamori.archivetune.shared.lyrics.Lyrics
 import moe.rukamori.archivetune.shared.lyrics.LyricsExtras
 import moe.rukamori.archivetune.shared.lyrics.LyricsRepository
+import moe.rukamori.archivetune.shared.lyrics.LyricsSource
 import moe.rukamori.archivetune.shared.settings.LocalSettings
-import kotlin.math.abs
+import moe.rukamori.archivetune.shared.ui.TextSharing
 
 object SharedLyrics {
     var storage: KeyValueStorage? = null
@@ -164,9 +165,8 @@ fun LyricsView(
                     if (lyrics is Lyrics.Synced) {
                         AssistChip(onClick = { dialog = LyricsDialog.OFFSET }, label = { Text(if (offset == 0L) "Décalage" else "Décalage ${offsetText(offset)}") })
                     }
-                    val share = TextSharing.share
-                    if (lyrics != null && lyrics != Lyrics.Instrumental && share != null) {
-                        AssistChip(onClick = { share(lyrics.asLrc()) }, label = { Text("Exporter") })
+                    if (lyrics != null && lyrics != Lyrics.Instrumental && TextSharing.share != null) {
+                        AssistChip(onClick = { dialog = LyricsDialog.EXPORT }, label = { Text("Exporter") })
                     }
                 }
             }
@@ -179,6 +179,16 @@ fun LyricsView(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 )
             }
+        }
+        val origin = remember(song?.id, lyrics) { song?.takeIf { lyrics != null && lyrics != Lyrics.Instrumental }?.let(SharedLyrics.repository::sourceOf) }
+        origin?.let {
+            Text(
+                "Paroles de ${it.label}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                textAlign = if (settings.lyricsCentered) TextAlign.Center else TextAlign.Start,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
         }
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             when (val current = state) {
@@ -311,6 +321,7 @@ private fun SyncedLyrics(
                 Modifier
                     .fillMaxWidth()
                     .clickable(enabled = settings.lyricsTapToSeek) { onSeek(line.timeMs) }
+                    .then(if (settings.lyricsBlur && !active && currentIndex >= 0 && !listState.isScrollInProgress) Modifier.blur((distance * 1.2f).coerceAtMost(5f).dp, BlurredEdgeTreatment.Unbounded) else Modifier)
                     .padding(vertical = 10.dp * settings.lyricsSpacing),
             ) {
                 val words = line.words

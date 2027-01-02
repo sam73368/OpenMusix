@@ -61,6 +61,7 @@ internal fun SelectionBar(
     player: PlayerController,
     onAddToPlaylist: (List<SongItem>) -> Unit,
     modifier: Modifier = Modifier,
+    onRemove: ((List<SongItem>) -> Unit)? = null,
 ) {
     val library = LocalLibrary.current
     val downloads = LocalDownloads.current
@@ -92,5 +93,6 @@ internal fun SelectionBar(
         action(AppIcons.PlaylistAdd, "Ajouter à une playlist", onAddToPlaylist)
         action(AppIcons.Favorite, "Ajouter aux favoris") { songs -> songs.filterNot { library.isLiked(it.id) }.forEach(library::toggleLike) }
         action(AppIcons.Download, "Télécharger", downloads::downloadAll)
+        onRemove?.let { action(AppIcons.Delete, "Retirer de la file d'attente", it) }
     }
 }

@@ -7,8 +7,6 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
-import moe.rukamori.archivetune.shared.platform.authenticate
-import moe.rukamori.archivetune.shared.settings.ContentPreferences
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -18,13 +16,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
+import kotlin.time.Clock
+import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
 import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.platform.PlatformServices
+import moe.rukamori.archivetune.shared.platform.authenticate
 import moe.rukamori.archivetune.shared.scrobble.LocalScrobble
+import moe.rukamori.archivetune.shared.settings.AiContentFilter
+import moe.rukamori.archivetune.shared.settings.ContentPreferences
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.theme.ThemeCatalog
 import moe.rukamori.archivetune.shared.ui.AppIcons
@@ -52,6 +56,9 @@ fun SettingsPageScreen(
     var confirmDeleteDownloads by remember { mutableStateOf(false) }
     var lockMessage by remember { mutableStateOf<String?>(null) }
     var confirmClearHistory by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val aiLists by AiContentFilter.shared.size.collectAsState()
+    var aiMessage by remember { mutableStateOf<String?>(null) }
 
     SettingsLayout(page.title, navigator::back, contentPadding) {
         when (page) {
@@ -100,6 +107,20 @@ fun SettingsPageScreen(
                             checked = settings.showLyricsButton,
                             icon = AppIcons.Lyrics,
                         ) { value -> settingsStore.update { it.copy(showLyricsButton = value) } }
+                    }
+                    row {
+                        SwitchRow("Masquer les libellés de la barre de navigation", "Seules les icônes restent en bas de l'écran.", settings.hideNavLabels, AppIcons.NavBar) { value ->
+                            settingsStore.update { it.copy(hideNavLabels = value) }
+                        }
+                    }
+                }
+                settingsGroup("Extras de la bibliothèque") {
+                    LibraryCard.entries.forEach { card ->
+                        row {
+                            SwitchRow(card.hideLabel, "", card.name in settings.hiddenLibraryCards, AppIcons.Library) { value ->
+                                settingsStore.update { it.copy(hiddenLibraryCards = if (value) it.hiddenLibraryCards + card.name else it.hiddenLibraryCards - card.name) }
+                            }
+                        }
                     }
                 }
             }
@@ -178,6 +199,37 @@ fun SettingsPageScreen(
                         row { ActionRow("Oublier mes avis", "Supprime les « pas pour moi » et les titres à ne plus recommander.", icon = AppIcons.Delete) { library.clearRecommendationFeedback() } }
                     }
                 }
+                settingsGroup("Filtre de contenu IA") {
+                    row {
+                        SwitchRow(
+                            "Masquer le contenu généré par IA",
+                            "Retire de la recherche, de l'accueil et de la radio les chaînes de la liste communautaire AiSList.",
+                            settings.hideAiContent,
+                            AppIcons.AutoAwesome,
+                        ) { value ->
+                            settingsStore.update { it.copy(hideAiContent = value) }
+                            if (value) scope.launch { AiContentFilter.shared.refresh(Clock.System.now().toEpochMilliseconds()) }
+                        }
+                    }
+                    if (settings.hideAiContent) {
+                        row {
+                            SwitchRow("Inclure les chaînes à confiance modérée", "Masque aussi les chaînes soupçonnées, avec plus de risques d'erreur.", settings.hideAiModerate, AppIcons.Info) { value ->
+                                settingsStore.update { it.copy(hideAiModerate = value) }
+                            }
+                        }
+                        row {
+                            val (sure, unsure) = aiLists
+                            ActionRow("Mettre à jour les listes de chaînes", aiMessage ?: "$sure chaînes sûres, $unsure à confiance modérée", icon = AppIcons.Refresh) {
+                                aiMessage = "Mise à jour…"
+                                scope.launch {
+                                    val done = AiContentFilter.shared.refresh(Clock.System.now().toEpochMilliseconds(), force = true)
+                                    aiMessage = if (done) null else "Les listes n'ont pas pu être mises à jour."
+                                }
+                            }
+                        }
+                        row { ActionRow("À propos d'AiSList", "aisloplist.com", icon = AppIcons.Link) { uriHandler.openUri("https://aisloplist.com") } }
+                    }
+                }
                 settingsGroup("Recherche") {
                     row {
                         SwitchRow(
@@ -199,6 +251,11 @@ fun SettingsPageScreen(
                             checked = settings.recordHistory,
                             icon = AppIcons.History,
                         ) { value -> settingsStore.update { it.copy(recordHistory = value) } }
+                    }
+                    row {
+                        ChoiceRow("Durée de l'historique", "Temps d'écoute avant qu'une chanson compte comme écoutée.", historyChoices, settings.historySeconds, AppIcons.Timer) { value ->
+                            settingsStore.update { it.copy(historySeconds = value) }
+                        }
                     }
                     row { ActionRow("Effacer l'historique", "Vide la liste des chansons écoutées.", icon = AppIcons.Delete) { confirmClearHistory = true } }
                 }
@@ -235,6 +292,13 @@ fun SettingsPageScreen(
                     }
                 }
                 item { ScrobbleCards() }
+                settingsGroup("Options de scrobbling") {
+                    row {
+                        SwitchRow("Mise à jour de la lecture en cours", "Montre la chanson sur ton profil dès qu'elle commence.", settings.scrobbleNowPlaying, AppIcons.MusicNote) { value ->
+                            settingsStore.update { it.copy(scrobbleNowPlaying = value) }
+                        }
+                    }
+                }
             }
             SettingsPage.STORAGE -> item { StorageSettings { confirmDeleteDownloads = true } }
             SettingsPage.DOWNLOADS ->
@@ -318,6 +382,16 @@ fun SettingsPageScreen(
     }
 }
 
+/** Cards of the library page that can be taken off, as in Android's extras. */
+internal enum class LibraryCard(
+    val hideLabel: String,
+) {
+    LIKED("Masquer la carte Titres aimés"),
+    OFFLINE("Masquer la carte Hors ligne"),
+    PLEX("Masquer la carte Plex"),
+    TOP("Masquer la carte Mon top"),
+}
+
 private val lockDelays = listOf(0 to "Immédiatement", 30 to "Après 30 secondes", 60 to "Après 1 min", 300 to "Après 5 min", 900 to "Après 15 min")
 
 @Composable
@@ -336,3 +410,5 @@ private fun ConfirmDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }
+
+private val historyChoices = listOf(0 to "Dès le début") + listOf(10, 20, 30, 45, 60).map { it to "$it s" }

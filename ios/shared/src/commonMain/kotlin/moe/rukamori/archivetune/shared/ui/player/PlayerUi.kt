@@ -7,26 +7,11 @@
 
 package moe.rukamori.archivetune.shared.ui.player
 
-import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
-import moe.rukamori.archivetune.shared.covers.albumCover
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
-import kotlinx.coroutines.delay
-import kotlin.time.Clock
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.platform.LocalDensity
-import moe.rukamori.archivetune.shared.player.RepeatMode
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,39 +28,55 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.time.Clock
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.isSignedIn
 import moe.rukamori.archivetune.innertube.likeVideo
 import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.shared.canvas.CanvasSource
+import moe.rukamori.archivetune.shared.covers.albumCover
 import moe.rukamori.archivetune.shared.download.DownloadState
 import moe.rukamori.archivetune.shared.download.LocalDownloads
+import moe.rukamori.archivetune.shared.equalizer.EqualizerStore
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.player.RepeatMode
 import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
-import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
 import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.settings.PlayerBackdrop
@@ -83,13 +84,12 @@ import moe.rukamori.archivetune.shared.settings.PlayerDesign
 import moe.rukamori.archivetune.shared.settings.backdrop
 import moe.rukamori.archivetune.shared.settings.design
 import moe.rukamori.archivetune.shared.settings.slider
+import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 import moe.rukamori.archivetune.shared.theme.ThemeCatalog
-import moe.rukamori.archivetune.shared.player.PlayerController
-import moe.rukamori.archivetune.shared.canvas.CanvasSource
 import moe.rukamori.archivetune.shared.ui.AppIcons
-import moe.rukamori.archivetune.shared.ui.LocalSongMenu
 import moe.rukamori.archivetune.shared.ui.LocalSongPlaying
 import moe.rukamori.archivetune.shared.ui.Screen
+import moe.rukamori.archivetune.shared.ui.SongMenuAction
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 import moe.rukamori.archivetune.shared.ui.formatDuration
 
@@ -101,7 +101,8 @@ fun FullPlayer(
     onOpenEqualizer: () -> Unit = {},
     onOpenCarMode: () -> Unit = {},
     onOpen: (Screen) -> Unit = {},
-    onSongMenu: (SongItem) -> Unit = {},
+    onSongMenu: (SongItem, List<SongMenuAction>) -> Unit = { _, _ -> },
+    onAddToPlaylist: (List<SongItem>) -> Unit = {},
 ) {
     val queue by player.queue.collectAsState()
     val index by player.currentIndex.collectAsState()
@@ -151,9 +152,10 @@ fun FullPlayer(
     val lightOnDark = design.coversScreen || backdrop != PlayerBackdrop.THEME
     val artwork = albumCover(song?.album?.id, song?.thumbnail)
     var canvas by remember { mutableStateOf<Pair<String, String>?>(null) }
-    LaunchedEffect(song?.id, immersive, appSettings.canvas) {
+    val canvasReloads by CanvasSource.reloads.collectAsState()
+    LaunchedEffect(song?.id, immersive, appSettings.canvas, appSettings.canvasOffSongs, canvasReloads) {
         canvas = null
-        if (song != null && !isPodcast && immersive && appSettings.canvas) canvas = CanvasSource.videoFor(song)?.let { song.id to it }
+        if (song != null && !isPodcast && immersive && appSettings.canvas && song.id !in appSettings.canvasOffSongs) canvas = CanvasSource.videoFor(song)?.let { song.id to it }
     }
     val canvasUrl = canvas?.takeIf { it.first == song?.id }?.second
     val themeColors = MaterialTheme.colorScheme
@@ -261,8 +263,8 @@ fun FullPlayer(
                     val queueColors = if (themeColors.background.luminance() < 0.5f) themeColors.copy(background = Color.Black) else themeColors
                     MaterialTheme(colorScheme = queueColors) {
                         Surface(color = queueColors.background, contentColor = queueColors.onBackground, modifier = Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(LocalSongMenu provides onSongMenu, LocalSongPlaying provides isPlaying) {
-                                QueuePage(face, queue, index, smartPicks, toggleLike, onClose = { showQueue = false }, modifier = safe)
+                            CompositionLocalProvider(LocalSongPlaying provides isPlaying) {
+                                QueuePage(face, queue, index, smartPicks, toggleLike, onSongMenu, onAddToPlaylist, onClose = { showQueue = false }, modifier = safe)
                             }
                         }
                     }
@@ -272,7 +274,7 @@ fun FullPlayer(
                     ImmersivePage(
                         face = face,
                         onLike = toggleLike,
-                        onMenu = { song?.let(onSongMenu) },
+                        onMenu = { song?.let { onSongMenu(it, emptyList()) } },
                         onEqualizer = onOpenEqualizer,
                         onCarMode = onOpenCarMode,
                         isRadio = isRadio,

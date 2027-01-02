@@ -403,7 +403,8 @@ fun App(
                                 playerExpanded = false
                                 navigator.push(it)
                             },
-                            onSongMenu = { openSongMenu(it, emptyList(), null) },
+                            onSongMenu = { chosen, more -> openSongMenu(chosen, more, null) },
+                            onAddToPlaylist = { songsToAdd = it },
                         )
                     }
                     menuSong?.let { chosen ->

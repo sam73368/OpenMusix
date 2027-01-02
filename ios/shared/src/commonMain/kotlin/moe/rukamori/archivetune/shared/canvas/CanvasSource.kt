@@ -16,7 +16,10 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -29,8 +32,6 @@ import kotlinx.serialization.json.jsonObject
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.lyrics.LyricsTitleMatch
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
-import kotlin.io.encoding.Base64
-import kotlin.time.Clock
 
 data class CanvasCandidate(
     val albumId: String?,
@@ -77,6 +78,14 @@ object CanvasSource {
             expectSuccess = false
         }
     }
+
+    /** The next [videoFor] asks again. */
+    fun forget(songId: String) {
+        cache.remove(songId)
+        reloads.value++
+    }
+
+    val reloads = MutableStateFlow(0)
 
     suspend fun videoFor(song: SongItem): String? {
         val artist = song.artists.firstOrNull()?.name.orEmpty()

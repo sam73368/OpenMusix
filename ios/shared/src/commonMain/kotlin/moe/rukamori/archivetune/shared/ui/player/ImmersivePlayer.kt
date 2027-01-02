@@ -9,12 +9,16 @@ package moe.rukamori.archivetune.shared.ui.player
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +44,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +52,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,12 +66,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.innertube.models.SongItem
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.player.RepeatMode
@@ -74,9 +83,14 @@ import moe.rukamori.archivetune.shared.theme.backdropTone
 import moe.rukamori.archivetune.shared.theme.rememberArtworkTone
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.ExplicitBadge
+import moe.rukamori.archivetune.shared.ui.LocalSongMenu
+import moe.rukamori.archivetune.shared.ui.LocalSongSelection
 import moe.rukamori.archivetune.shared.ui.LocalSwipePlayer
 import moe.rukamori.archivetune.shared.ui.LoopingVideo
+import moe.rukamori.archivetune.shared.ui.SelectionBar
+import moe.rukamori.archivetune.shared.ui.SongMenuAction
 import moe.rukamori.archivetune.shared.ui.SongRow
+import moe.rukamori.archivetune.shared.ui.SongSelection
 import moe.rukamori.archivetune.shared.ui.Thumbnail
 import moe.rukamori.archivetune.shared.ui.formatDuration
 import moe.rukamori.archivetune.shared.ui.resizedThumbnail
@@ -411,9 +425,19 @@ internal fun QueuePage(
     index: Int,
     smartPicks: Set<String>,
     onLike: () -> Unit,
+    onSongMenu: (SongItem, List<SongMenuAction>) -> Unit,
+    onAddToPlaylist: (List<SongItem>) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier,
 ) {
+    val selection = remember { SongSelection() }
+    var removed by remember { mutableStateOf<Pair<Int, SongItem>?>(null) }
+    LaunchedEffect(removed) {
+        if (removed != null) {
+            delay(UNDO_MS)
+            removed = null
+        }
+    }
     val scheme = MaterialTheme.colorScheme
     val store = LocalSettings.current
     val settings by store.settings.collectAsState()
@@ -460,6 +484,10 @@ internal fun QueuePage(
                 Modifier.size(44.dp).clip(CircleShape).clickable(enabled = index < queue.size - 1, onClick = face.player::clearUpcoming),
                 contentAlignment = Alignment.Center,
             ) { Icon(AppIcons.Delete, contentDescription = "Vider la suite", tint = scheme.error, modifier = Modifier.size(20.dp)) }
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable(enabled = queue.isNotEmpty()) { onAddToPlaylist(queue.filterNot { it.id.isRadioMediaId() }) },
+                contentAlignment = Alignment.Center,
+            ) { Icon(AppIcons.PlaylistAdd, contentDescription = "Ajouter la file à une playlist", tint = scheme.onSurface, modifier = Modifier.size(22.dp)) }
             Spacer(Modifier.weight(1f))
             val seconds = queue.sumOf { (it.duration ?: 0).toLong() }
             Text(
@@ -488,22 +516,37 @@ internal fun QueuePage(
             itemsIndexed(reorder.rows, key = { _, row -> row.key }) { _, row ->
                 val item = row.song
                 val moving = reorder.dragged == row.key
-                CompositionLocalProvider(LocalSwipePlayer provides null) {
+                CompositionLocalProvider(
+                    LocalSwipePlayer provides null,
+                    LocalSongSelection provides selection,
+                    LocalSongMenu provides { song -> onSongMenu(song, listOf(SongMenuAction(AppIcons.Check, "Sélectionner plusieurs titres") { selection.start(song) })) },
+                ) {
                     Column(
                         (if (moving) Modifier else Modifier.animateItem())
                             .zIndex(if (moving) 1f else 0f)
                             .graphicsLayer { translationY = reorder.offsetOf(row.key) }
                             .background(if (moving) scheme.surfaceContainerHigh else Color.Transparent),
                     ) {
-                        SongRow(
-                            song = item,
-                            isCurrent = row.key == currentKey,
-                            onClick = {
+                        SwipeToRemove(
+                            enabled = !settings.queueLocked && row.key != currentKey,
+                            onRemove = {
                                 val place = queueRows(songsNow).indexOfFirst { it.key == row.key }
-                                if (place >= 0) face.player.playIndex(place)
+                                if (place >= 0) {
+                                    face.player.removeFromQueue(place)
+                                    removed = place to item
+                                }
                             },
-                            trailing = if (settings.queueLocked) null else ({ tint -> ReorderHandle(reorder, row.key, tint) { reorder.finish(songsNow)?.let { face.player.moveInQueue(it.from, it.to) } } }),
-                        )
+                        ) {
+                            SongRow(
+                                song = item,
+                                isCurrent = row.key == currentKey,
+                                onClick = {
+                                    val place = queueRows(songsNow).indexOfFirst { it.key == row.key }
+                                    if (place >= 0) face.player.playIndex(place)
+                                },
+                                trailing = if (settings.queueLocked) null else ({ tint -> ReorderHandle(reorder, row.key, tint) { reorder.finish(songsNow)?.let { face.player.moveInQueue(it.from, it.to) } } }),
+                            )
+                        }
                         if (item.id in smartPicks) {
                             Text("✦ Smart Shuffle", style = MaterialTheme.typography.labelSmall, color = scheme.primary, modifier = Modifier.padding(start = 86.dp, bottom = 4.dp))
                         }
@@ -511,8 +554,80 @@ internal fun QueuePage(
                 }
             }
         }
+        removed?.let { (place, song) ->
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.inverseSurface).padding(start = 16.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "« ${song.title} » retiré de la file d'attente",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.inverseOnSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = {
+                    face.player.insertInQueue(place, song)
+                    removed = null
+                }) { Text("Annuler", color = scheme.inversePrimary) }
+            }
+        }
+        if (selection.active) {
+            SelectionBar(
+                selection,
+                face.player,
+                onAddToPlaylist,
+                Modifier.padding(vertical = 8.dp),
+                onRemove = { songs ->
+                    songs.forEach { song ->
+                        val place = face.player.queue.value.indexOfLast { it.id == song.id }
+                        if (place >= 0) face.player.removeFromQueue(place)
+                    }
+                },
+            )
+        }
     }
 }
+
+/** A swipe to the left takes the song out of the queue, as on Android. */
+@Composable
+private fun SwipeToRemove(
+    enabled: Boolean,
+    onRemove: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val offset = remember { Animatable(0f) }
+    var width by remember { mutableStateOf(0) }
+    val drag = rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceAtMost(0f)) } }
+    Box(
+        Modifier
+            .onSizeChanged { width = it.width }
+            .draggable(
+                state = drag,
+                orientation = Orientation.Horizontal,
+                enabled = enabled,
+                onDragStopped = {
+                    if (width > 0 && offset.value < -width * 0.4f) {
+                        offset.animateTo(-width.toFloat())
+                        onRemove()
+                    }
+                    offset.animateTo(0f)
+                },
+            ),
+    ) {
+        if (offset.value != 0f) {
+            Box(Modifier.matchParentSize().background(scheme.errorContainer), contentAlignment = Alignment.CenterEnd) {
+                Icon(AppIcons.Delete, contentDescription = null, tint = scheme.onErrorContainer, modifier = Modifier.padding(end = 24.dp).size(22.dp))
+            }
+        }
+        Box(Modifier.graphicsLayer { translationX = offset.value }.background(if (offset.value != 0f) scheme.background else Color.Transparent)) { content() }
+    }
+}
+
+private const val UNDO_MS = 5_000L
 
 @Composable
 private fun QueueButton(

@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.rukamori.archivetune.shared.covers.albumCover
 import moe.rukamori.archivetune.shared.player.PlayerController
+import moe.rukamori.archivetune.shared.settings.LocalSettings
 
 object Bars {
     val NavHeight = 78.dp
@@ -163,6 +164,7 @@ fun FloatingNavBar(
     val color = if (scheme.background == Color.Black) Color.Black else scheme.surfaceContainer
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val width = (maxWidth - 24.dp).coerceAtMost(600.dp)
+        val labels = !LocalSettings.current.settings.collectAsState().value.hideNavLabels
         val labelSize = navLabelSize((width - 12.dp) / navItems.size)
         Row(
             modifier =
@@ -176,7 +178,7 @@ fun FloatingNavBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             navItems.forEach { item ->
-                NavBarItem(item, labelSize, selected = navigator.tab.value == item.tab) { navigator.selectTab(item.tab) }
+                NavBarItem(item, labelSize.takeIf { labels }, selected = navigator.tab.value == item.tab) { navigator.selectTab(item.tab) }
             }
         }
     }
@@ -200,7 +202,7 @@ private fun navLabelSize(tabWidth: Dp): TextUnit {
 @Composable
 private fun RowScope.NavBarItem(
     item: NavItem,
-    labelSize: TextUnit,
+    labelSize: TextUnit?,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -227,8 +229,9 @@ private fun RowScope.NavBarItem(
                     }.clip(CircleShape)
                     .background(scheme.primary.copy(alpha = 0.3f)),
             )
-            Icon(if (selected) item.selectedIcon else item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+            Icon(if (selected) item.selectedIcon else item.icon, contentDescription = item.label.takeIf { labelSize == null }, tint = tint, modifier = Modifier.size(24.dp))
         }
+        if (labelSize == null) return@Column
         Spacer(Modifier.height(2.dp))
         Text(
             item.label,

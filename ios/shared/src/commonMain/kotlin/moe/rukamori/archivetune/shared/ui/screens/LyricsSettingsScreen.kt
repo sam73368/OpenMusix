@@ -58,10 +58,22 @@ fun LyricsSettingsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
+        settingsGroup("Préchargement") {
+            row {
+                ChoiceChips("Paroles des prochaines chansons", listOf(0 to "Non", 1 to "1", 3 to "3", 5 to "5", 10 to "10"), settings.lyricsPreload) { value ->
+                    store.update { it.copy(lyricsPreload = value) }
+                }
+            }
+        }
         settingsGroup("Affichage") {
             row {
                 SwitchRow("Mot à mot", "Allume chaque mot quand il est chanté, si la chanson le permet.", settings.lyricsWordByWord) { value ->
                     store.update { it.copy(lyricsWordByWord = value) }
+                }
+            }
+            row {
+                SwitchRow("Lignes de paroles floues", "Floute les lignes qui ne sont pas chantées.", settings.lyricsBlur) { value ->
+                    store.update { it.copy(lyricsBlur = value) }
                 }
             }
             row {

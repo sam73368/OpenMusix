@@ -7,22 +7,10 @@
 
 package moe.rukamori.archivetune.shared.ui.screens
 
-import kotlin.time.Clock
-import moe.rukamori.archivetune.shared.ui.OpenMusixPink
-import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
-import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.draw.clip
-import androidx.compose.material3.Button
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,9 +18,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -52,10 +45,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.time.Clock
+import moe.rukamori.archivetune.shared.alarm.AlarmSource
 import moe.rukamori.archivetune.shared.alarm.AlarmStore
 import moe.rukamori.archivetune.shared.alarm.MusicAlarm
 import moe.rukamori.archivetune.shared.alarm.MusicAlarms
@@ -64,8 +63,11 @@ import moe.rukamori.archivetune.shared.library.LocalLibrary
 import moe.rukamori.archivetune.shared.library.SavedSong
 import moe.rukamori.archivetune.shared.platform.AlarmCallback
 import moe.rukamori.archivetune.shared.platform.PlatformServices
+import moe.rukamori.archivetune.shared.podcast.PodcastLibrary
 import moe.rukamori.archivetune.shared.ui.AppIcons
 import moe.rukamori.archivetune.shared.ui.Navigator
+import moe.rukamori.archivetune.shared.ui.OpenMusixCyan
+import moe.rukamori.archivetune.shared.ui.OpenMusixPink
 import moe.rukamori.archivetune.shared.ui.Screen
 import moe.rukamori.archivetune.shared.ui.ScreenHeader
 import moe.rukamori.archivetune.shared.ui.Thumbnail
@@ -86,7 +88,7 @@ private fun schedule(
         alarm.minute,
         alarm.weekdays.toIntArray(),
         alarm.title,
-        alarm.song?.id,
+        alarm.song?.id?.takeIf { alarm.source == AlarmSource.SONG },
         object : AlarmCallback {
             override fun onResult(error: String?) = done(error)
         },
@@ -140,7 +142,7 @@ fun AlarmsScreen(
                         color = if (alarm.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        listOf(alarm.daysLabel, alarm.song?.title ?: "Mes favoris au hasard").joinToString(" · "),
+                        listOf(alarm.daysLabel, alarm.sourceLabel).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -163,6 +165,8 @@ fun AlarmsScreen(
         }
     }
 }
+
+private val startChoices = listOf(0 to "Depuis le début") + listOf(5, 10, 15, 20, 30, 45, 60, 90).map { it to "Après $it s" }
 
 private val AlarmGlow = Brush.linearGradient(listOf(Color(0xFF0B2A33), Color(0xFF10121F), Color(0xFF3A1026)))
 private val AlarmEdge = Brush.linearGradient(listOf(OpenMusixCyan.copy(alpha = 0.7f), OpenMusixPink.copy(alpha = 0.7f)))
@@ -198,7 +202,7 @@ private fun NextAlarmCard(
         )
         next?.let {
             Text(
-                "Sonne dans ${MusicAlarms.untilText(MusicAlarms.minutesUntil(it, now))} · ${it.song?.title ?: "Mes favoris au hasard"}",
+                "Sonne dans ${MusicAlarms.untilText(MusicAlarms.minutesUntil(it, now))} · ${it.sourceLabel}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.8f),
                 maxLines = 1,
@@ -285,9 +289,9 @@ fun AlarmEditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Chanson", style = MaterialTheme.typography.bodyLarge)
+                    Text("Musique", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        alarm.song?.let { song -> song.title + if (song.id in downloadedIds) " (téléchargée : sonnerie)" else "" } ?: "Mes favoris au hasard",
+                        alarm.sourceLabel + if (alarm.source == AlarmSource.SONG && alarm.song?.id in downloadedIds) " (téléchargée : sonnerie)" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -304,19 +308,23 @@ fun AlarmEditorScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            item {
+            val sources =
+                listOf(MusicAlarm(alarm.id, source = AlarmSource.LIKED, shuffle = false).sourceLabel to alarm.copy(song = null, source = AlarmSource.LIKED)) +
+                    listOf("Mes téléchargements" to alarm.copy(song = null, source = AlarmSource.DOWNLOADS)) +
+                    liked.ownPlaylists.map { it.name to alarm.copy(song = null, source = AlarmSource.PLAYLIST, playlistId = it.id, playlistName = it.name) }
+            itemsIndexed(sources, key = { index, _ -> "source-$index" }) { _, (label, choice) ->
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable {
-                        alarm = alarm.copy(song = null)
+                        alarm = choice
                         choosing = false
                     }.padding(horizontal = 16.dp, vertical = 10.dp),
-                ) { Text("Mes favoris au hasard", style = MaterialTheme.typography.bodyLarge) }
+                ) { Text(label, style = MaterialTheme.typography.bodyLarge) }
             }
             items(candidates, key = { "pick-" + it.id }) { song ->
                 Row(
                     modifier =
                         Modifier.fillMaxWidth().clickable {
-                            alarm = alarm.copy(song = song)
+                            alarm = alarm.copy(song = song, source = AlarmSource.SONG)
                             choosing = false
                         }.padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -342,6 +350,17 @@ fun AlarmEditorScreen(
                 checked = alarm.continueWithRadio,
                 onChange = { value -> alarm = alarm.copy(continueWithRadio = value) },
             )
+        }
+        if (alarm.source != AlarmSource.SONG) {
+            item {
+                SwitchRow("Lecture aléatoire", "Commence par une chanson différente chaque matin.", alarm.shuffle) { value -> alarm = alarm.copy(shuffle = value) }
+            }
+        }
+        item {
+            ChoiceRow("Position de départ", "Sauter l'intro de la première chanson", startChoices, alarm.startSeconds) { value -> alarm = alarm.copy(startSeconds = value) }
+        }
+        item {
+            SwitchRow("Secours hors ligne", "Sans internet, joue plutôt tes chansons téléchargées.", alarm.offlineFallback) { value -> alarm = alarm.copy(offlineFallback = value) }
         }
         error?.let { message ->
             item { Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }

@@ -7,8 +7,6 @@
 
 package moe.rukamori.archivetune.shared.ui
 
-import moe.rukamori.archivetune.shared.library.PlaylistCsv
-import moe.rukamori.archivetune.shared.library.Pin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +35,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,14 +45,18 @@ import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.innertube.isSignedIn
 import moe.rukamori.archivetune.innertube.likeVideo
 import moe.rukamori.archivetune.innertube.models.SongItem
+import moe.rukamori.archivetune.shared.canvas.CanvasSource
 import moe.rukamori.archivetune.shared.covers.albumCover
 import moe.rukamori.archivetune.shared.download.LocalDownloads
 import moe.rukamori.archivetune.shared.library.LocalLibrary
+import moe.rukamori.archivetune.shared.library.Pin
+import moe.rukamori.archivetune.shared.library.PlaylistCsv
 import moe.rukamori.archivetune.shared.player.PlayerController
 import moe.rukamori.archivetune.shared.podcast.Ohdio
 import moe.rukamori.archivetune.shared.podcast.episodeLink
 import moe.rukamori.archivetune.shared.podcast.isPodcastMediaId
 import moe.rukamori.archivetune.shared.radio.isRadioMediaId
+import moe.rukamori.archivetune.shared.settings.LocalSettings
 import moe.rukamori.archivetune.shared.soundcloud.isOutsideYouTube
 
 val LocalSongMenu = staticCompositionLocalOf<((SongItem) -> Unit)?> { null }
@@ -89,6 +93,9 @@ fun SongMenuSheet(
     val queue by player.queue.collectAsState()
     val index by player.currentIndex.collectAsState()
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val settingsStore = LocalSettings.current
+    val settings by settingsStore.settings.collectAsState()
     val liked = data.likedSongs.any { it.id == song.id }
     val saved = downloaded.any { it.id == song.id }
     val outside = song.id.isOutsideYouTube() || song.id.isRadioMediaId()
@@ -145,6 +152,7 @@ fun SongMenuSheet(
                     }
                 }
                 song.album?.let { album -> MenuRow(AppIcons.Album, "Voir l'album") { run { onOpen(Screen.Album(album.id)) } } }
+                MenuRow(AppIcons.Link, "Copier le lien") { run { clipboard.setText(AnnotatedString(if (episode) episodeLink(song.id) else song.shareLink)) } }
                 TextSharing.share?.let { share -> MenuRow(AppIcons.Share, "Partager") { run { share(if (episode) episodeLink(song.id) else song.shareLink) } } }
             }
             if (!outside) {
@@ -178,6 +186,18 @@ fun SongMenuSheet(
                         else -> "Effacer la boucle A-B (${formatDuration(loop?.startMs ?: 0L)} à ${formatDuration(end)})"
                     }
                 MenuRow(AppIcons.Repeat, label) { run(player::cycleAbLoop) }
+                if (settings.canvas && !outside && !song.isPodcast) {
+                    val off = song.id in settings.canvasOffSongs
+                    MenuRow(AppIcons.MotionPhotos, if (off) "Activer le canvas" else "Désactiver le canvas") {
+                        run { settingsStore.update { it.copy(canvasOffSongs = if (off) it.canvasOffSongs - song.id else it.canvasOffSongs + song.id) } }
+                    }
+                    if (!off) MenuRow(AppIcons.Refresh, "Récupérer de nouveau le canvas") { run { CanvasSource.forget(song.id) } }
+                }
+                MenuRow(AppIcons.Equalizer, "Égaliseur") { run { onOpen(Screen.Equalizer) } }
+                MenuRow(AppIcons.Mic, if (settings.karaoke) "Mode karaoké activé, touche pour désactiver" else "Mode karaoké : atténuer la voix principale") {
+                    run { settingsStore.update { it.copy(karaoke = !it.karaoke) } }
+                }
+                MenuRow(AppIcons.Car, "Mode voiture") { run { onOpen(Screen.CarMode) } }
             }
             MenuRow(AppIcons.Bedtime, "Minuterie de sommeil") { run(onSleepTimer) }
             if (!song.id.isRadioMediaId()) MenuRow(AppIcons.Info, "Détails") { run { onDetails(song) } }

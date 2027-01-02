@@ -29,6 +29,10 @@ final class PlatformServicesImpl: NSObject, PlatformServices {
         return path.isExpensive || path.isConstrained || path.usesInterfaceType(.cellular)
     }
 
+    func isOnline() -> Bool {
+        networkMonitor.currentPath.status == .satisfied
+    }
+
     func signingExpiryEpochMs() -> Int64 {
         guard let date = ProvisioningProfile.expirationDate() else { return 0 }
         return Int64(date.timeIntervalSince1970 * 1000)

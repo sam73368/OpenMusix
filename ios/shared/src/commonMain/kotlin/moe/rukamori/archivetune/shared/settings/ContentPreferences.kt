@@ -16,13 +16,23 @@ object ContentPreferences {
     var hideExplicit = false
         private set
 
+    private var hideAi = false
+    private var hideAiModerate = false
+
     fun apply(settings: AppSettings) {
         hideExplicit = settings.hideExplicit
+        hideAi = settings.hideAiContent
+        hideAiModerate = settings.hideAiModerate
         val locale = YouTubeLocale(gl = settings.contentCountry, hl = settings.contentLanguage)
         if (YouTube.innerTube.locale != locale) YouTube.innerTube.locale = locale
     }
 
-    fun <T : YTItem> allowed(items: List<T>): List<T> = if (hideExplicit) items.filterNot { it.explicit } else items
+    fun <T : YTItem> allowed(items: List<T>): List<T> =
+        if (!hideExplicit && !hideAi) {
+            items
+        } else {
+            items.filterNot { (hideExplicit && it.explicit) || (hideAi && AiContentFilter.shared.hides(it, hideAiModerate)) }
+        }
 
     val languages =
         listOf(
